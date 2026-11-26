@@ -22,6 +22,7 @@ import static com.google.errorprone.refaster.Unifier.unifyNullable;
 import com.google.auto.value.AutoValue;
 import com.google.common.base.Predicates;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Iterables;
 import com.sun.source.tree.AnnotationTree;
 import com.sun.source.tree.NewArrayTree;
@@ -62,6 +63,18 @@ abstract class UNewArray extends UExpression implements NewArrayTree {
     return unifyNullable(unifier, getType(), newArray.getType())
         .flatMap(unifications(getDimensions(), newArray.getDimensions()))
         .flatMap(unifications(getInitializers(), newArray.getInitializers(), hasRepeated));
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(getType(), argTypes, out);
+    collectRequirements(getDimensions(), argTypes, out);
+    collectRequirements(getInitializers(), argTypes, out);
+  }
+
+  @Override
+  RootDispatch classifyRootDispatch() {
+    return RootDispatch.ofKind(Kind.NEW_ARRAY);
   }
 
   @Override

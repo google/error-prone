@@ -19,6 +19,7 @@ package com.google.errorprone.refaster;
 import static com.google.errorprone.refaster.Unifier.unifications;
 
 import com.google.auto.value.AutoValue;
+import com.google.common.collect.ImmutableMap;
 import com.sun.source.tree.SynchronizedTree;
 import com.sun.source.tree.TreeVisitor;
 import com.sun.tools.javac.tree.JCTree.JCSynchronized;
@@ -60,5 +61,16 @@ abstract class USynchronized extends USimpleStatement implements SynchronizedTre
     return getExpression()
         .unify(synced.getExpression(), unifier)
         .flatMap(unifications(getBlock(), synced.getBlock()));
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(getExpression(), argTypes, out);
+    collectRequirements(getBlock(), argTypes, out);
+  }
+
+  @Override
+  Kind requiredStatementKind() {
+    return Kind.SYNCHRONIZED;
   }
 }

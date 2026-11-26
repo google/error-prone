@@ -19,6 +19,7 @@ package com.google.errorprone.refaster;
 import static com.google.errorprone.refaster.Unifier.unifications;
 
 import com.google.auto.value.AutoValue;
+import com.google.common.collect.ImmutableMap;
 import com.sun.source.tree.ArrayAccessTree;
 import com.sun.source.tree.TreeVisitor;
 import com.sun.tools.javac.tree.JCTree.JCArrayAccess;
@@ -43,6 +44,17 @@ abstract class UArrayAccess extends UExpression implements ArrayAccessTree {
     return getExpression()
         .unify(arrayAccess.getExpression(), unifier)
         .flatMap(unifications(getIndex(), arrayAccess.getIndex()));
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(getExpression(), argTypes, out);
+    collectRequirements(getIndex(), argTypes, out);
+  }
+
+  @Override
+  RootDispatch classifyRootDispatch() {
+    return RootDispatch.ofKind(Kind.ARRAY_ACCESS);
   }
 
   @Override

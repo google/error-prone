@@ -21,6 +21,7 @@ import com.google.common.base.Function;
 import com.google.common.collect.ContiguousSet;
 import com.google.common.collect.DiscreteDomain;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Range;
 import com.google.errorprone.util.ASTHelpers;
 import com.sun.source.tree.ClassTree;
@@ -115,6 +116,14 @@ abstract class UClassDecl extends USimpleStatement implements ClassTree {
     return path.filter(s -> s.remainingMembers().isEmpty())
         .map(UnifierWithRemainingMembers::unifier);
   }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(getMembers(), argTypes, out);
+  }
+
+  // Inherits null requiredStatementKind(): ClassTree matches
+  // CLASS/INTERFACE/ENUM/RECORD/ANNOTATION_TYPE.
 
   @Override
   public JCClassDecl inline(Inliner inliner) throws CouldNotResolveImportException {

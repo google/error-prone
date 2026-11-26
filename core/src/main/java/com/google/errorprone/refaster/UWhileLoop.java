@@ -19,6 +19,7 @@ package com.google.errorprone.refaster;
 import static com.google.errorprone.refaster.Unifier.unifications;
 
 import com.google.auto.value.AutoValue;
+import com.google.common.collect.ImmutableMap;
 import com.sun.source.tree.TreeVisitor;
 import com.sun.source.tree.WhileLoopTree;
 import com.sun.tools.javac.tree.JCTree.JCWhileLoop;
@@ -50,6 +51,17 @@ abstract class UWhileLoop extends USimpleStatement implements WhileLoopTree {
     return getCondition()
         .unify(loop.getCondition(), unifier)
         .flatMap(unifications(getStatement(), loop.getStatement()));
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(getCondition(), argTypes, out);
+    collectRequirements(getStatement(), argTypes, out);
+  }
+
+  @Override
+  Kind requiredStatementKind() {
+    return Kind.WHILE_LOOP;
   }
 
   @Override

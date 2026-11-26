@@ -21,6 +21,7 @@ import static com.google.errorprone.refaster.Unifier.unifyList;
 
 import com.google.auto.value.AutoValue;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import com.sun.source.tree.AnnotatedTypeTree;
 import com.sun.source.tree.TreeVisitor;
 import com.sun.tools.javac.tree.JCTree.JCAnnotatedType;
@@ -50,6 +51,16 @@ abstract class UAnnotatedType extends UExpression implements AnnotatedTypeTree {
   public Choice<Unifier> visitAnnotatedType(AnnotatedTypeTree node, Unifier unifier) {
     return unifyList(unifier, getAnnotations(), node.getAnnotations())
         .flatMap(unifications(getUnderlyingType(), node.getUnderlyingType()));
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(getUnderlyingType(), argTypes, out);
+  }
+
+  @Override
+  RootDispatch classifyRootDispatch() {
+    return RootDispatch.ofKind(Kind.ANNOTATED_TYPE);
   }
 
   @Override

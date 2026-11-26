@@ -79,6 +79,11 @@ final class UBreak extends USimpleStatement implements BreakTree {
   }
 
   @Override
+  Kind requiredStatementKind() {
+    return Kind.BREAK;
+  }
+
+  @Override
   public int hashCode() {
     return Objects.hashCode(label);
   }

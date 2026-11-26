@@ -17,6 +17,7 @@
 package com.google.errorprone.refaster;
 
 import com.google.auto.value.AutoValue;
+import com.google.common.collect.ImmutableMap;
 import com.sun.source.tree.LabeledStatementTree;
 import com.sun.source.tree.TreeVisitor;
 import com.sun.tools.javac.tree.JCTree.JCLabeledStatement;
@@ -77,5 +78,15 @@ abstract class ULabeledStatement extends USimpleStatement implements LabeledStat
   public Choice<Unifier> visitLabeledStatement(LabeledStatementTree node, Unifier unifier) {
     unifier.putBinding(key(), node.getLabel());
     return getStatement().unify(node.getStatement(), unifier);
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(getStatement(), argTypes, out);
+  }
+
+  @Override
+  Kind requiredStatementKind() {
+    return Kind.LABELED_STATEMENT;
   }
 }

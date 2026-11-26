@@ -19,6 +19,7 @@ import static com.google.errorprone.refaster.Unifier.unifyList;
 
 import com.google.auto.value.AutoValue;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import com.sun.source.tree.TreeVisitor;
 import com.sun.source.tree.TryTree;
 import com.sun.tools.javac.tree.JCTree;
@@ -91,5 +92,18 @@ abstract class UTry extends USimpleStatement implements TryTree {
         .flatMap(unifications(getBlock(), node.getBlock()))
         .flatMap(unifications(getCatches(), node.getCatches()))
         .flatMap(unifications(getFinallyBlock(), node.getFinallyBlock()));
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(getResources(), argTypes, out);
+    collectRequirements(getBlock(), argTypes, out);
+    collectRequirements(getCatches(), argTypes, out);
+    collectRequirements(getFinallyBlock(), argTypes, out);
+  }
+
+  @Override
+  Kind requiredStatementKind() {
+    return Kind.TRY;
   }
 }

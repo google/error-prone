@@ -19,6 +19,7 @@ package com.google.errorprone.refaster;
 import static com.google.errorprone.util.ASTHelpers.stripParentheses;
 
 import com.google.auto.value.AutoValue;
+import com.google.common.collect.ImmutableMap;
 import com.sun.source.tree.ParenthesizedTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.TreeVisitor;
@@ -39,6 +40,16 @@ abstract class UParens extends UExpression implements ParenthesizedTree {
   @Override
   protected Choice<Unifier> defaultAction(Tree tree, Unifier unifier) {
     return getExpression().unify(stripParentheses(tree), unifier);
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(getExpression(), argTypes, out);
+  }
+
+  @Override
+  RootDispatch classifyRootDispatch() {
+    return getExpression().classifyRootDispatch().withParenthesized();
   }
 
   @Override

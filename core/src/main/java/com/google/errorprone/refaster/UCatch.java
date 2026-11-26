@@ -19,6 +19,7 @@ package com.google.errorprone.refaster;
 import static com.google.errorprone.refaster.Unifier.unifications;
 
 import com.google.auto.value.AutoValue;
+import com.google.common.collect.ImmutableMap;
 import com.sun.source.tree.CatchTree;
 import com.sun.source.tree.TreeVisitor;
 import com.sun.tools.javac.tree.JCTree.JCCatch;
@@ -59,5 +60,11 @@ abstract class UCatch extends UTree<JCCatch> implements CatchTree {
     return getParameter()
         .unify(node.getParameter(), unifier)
         .flatMap(unifications(getBlock(), node.getBlock()));
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(getParameter(), argTypes, out);
+    collectRequirements(getBlock(), argTypes, out);
   }
 }

@@ -21,6 +21,7 @@ import static com.google.errorprone.refaster.Unifier.unifyList;
 
 import com.google.auto.value.AutoValue;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import com.sun.source.tree.BlockTree;
 import com.sun.source.tree.LambdaExpressionTree;
 import com.sun.source.tree.TreeVisitor;
@@ -59,6 +60,17 @@ abstract class ULambda extends UExpression implements LambdaExpressionTree {
   public Choice<Unifier> visitLambdaExpression(LambdaExpressionTree node, Unifier unifier) {
     return unifyList(unifier, getParameters(), node.getParameters())
         .flatMap(unifications(getBody(), node.getBody()));
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(getParameters(), argTypes, out);
+    collectRequirements(getBody(), argTypes, out);
+  }
+
+  @Override
+  RootDispatch classifyRootDispatch() {
+    return RootDispatch.ofKind(Kind.LAMBDA_EXPRESSION);
   }
 
   @Override
