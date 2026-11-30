@@ -35,6 +35,7 @@ import com.google.errorprone.ClassName;
 import com.google.errorprone.ErrorProneFlags;
 import com.google.errorprone.VisitorState;
 import com.google.errorprone.bugpatterns.BugChecker.MethodInvocationTreeMatcher;
+import com.google.errorprone.bugpatterns.BugChecker.MemberReferenceTreeMatcher;
 import com.google.errorprone.bugpatterns.BugChecker.NewClassTreeMatcher;
 import com.google.errorprone.fixes.Fix;
 import com.google.errorprone.fixes.SuggestedFix;
@@ -46,6 +47,7 @@ import com.google.errorprone.util.ASTHelpers;
 import com.sun.source.tree.AssignmentTree;
 import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.ImportTree;
+import com.sun.source.tree.MemberReferenceTree;
 import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.NewClassTree;
 import com.sun.source.tree.Tree;
@@ -70,7 +72,7 @@ import javax.inject.Inject;
     severity = WARNING,
     tags = StandardTags.FRAGILE_CODE)
 public class DefaultCharset extends BugChecker
-    implements MethodInvocationTreeMatcher, NewClassTreeMatcher {
+    implements MethodInvocationTreeMatcher, NewClassTreeMatcher, MemberReferenceTreeMatcher {
 
   enum CharsetFix {
     UTF_8_FIX("UTF_8", "Specify UTF-8") {
@@ -138,6 +140,14 @@ public class DefaultCharset extends BugChecker
               .forClass("java.io.InputStreamReader")
               .withParametersOfType(ClassName.of("java.io.InputStream")));
 
+  private static final Matcher<ExpressionTree> CTOR_METHOD_REFERENCE =
+      anyOf(
+          constructor()
+              .forClass("java.io.InputStreamReader")
+              .withParametersOfType(ClassName.of("java.io.InputStream")),
+          constructor()
+              .forClass("java.io.OutputStreamWriter")
+              .withParametersOfType(ClassName.of("java.io.OutputStream")));
   private static final Matcher<ExpressionTree> BYTESTRING_COPY_FROM =
       staticMethod().onClass(BYTE_STRING).named("copyFrom");
 
@@ -245,6 +255,18 @@ public class DefaultCharset extends BugChecker
     return fix;
   }
 
+  @Override
+  public Description matchMemberReference(MemberReferenceTree tree, VisitorState state) {
+    if (state.isAndroidCompatible()) {
+      return NO_MATCH;
+    }
+    if (CTOR_METHOD_REFERENCE.matches(tree, state)) {
+      return buildDescription(tree)
+          .setMessage("Using the default charset in a constructor method reference")
+          .build();
+    }
+    return NO_MATCH;
+  }
   @Override
   public Description matchNewClass(NewClassTree tree, VisitorState state) {
     if (state.isAndroidCompatible()) {

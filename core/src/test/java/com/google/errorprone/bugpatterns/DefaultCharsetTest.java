@@ -655,4 +655,24 @@ class Test {
             """)
         .doTest();
   }
+
+  @Test
+  public void constructorMethodReference() {
+    compilationHelper
+        .addSourceLines(
+            "Test.java",
+            """
+            import java.io.*;
+            import java.util.Optional;
+            class Test {
+              void f(InputStream in, OutputStream out) {
+                // BUG: Diagnostic contains: default charset
+                Optional.ofNullable(in).map(InputStreamReader::new);
+                // BUG: Diagnostic contains: default charset
+                Optional.ofNullable(out).map(OutputStreamWriter::new);
+              }
+            }
+            """)
+        .doTest();
+  }
 }
