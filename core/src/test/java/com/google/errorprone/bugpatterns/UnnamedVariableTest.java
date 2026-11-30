@@ -373,8 +373,6 @@ public class UnnamedVariableTest {
         .doTest();
   }
 
-  // TODO(b/585664542): The output doesn't compile, since javac can't infer the generic methods'
-  // type variables without a target type. The explicit types should be kept.
   @Test
   public void localVariable_polyExpressionArgumentToGenericMethod() {
     refactoringHelper
@@ -388,6 +386,10 @@ public class UnnamedVariableTest {
               void f() {
                 List<Runnable> unused = List.of(() -> {});
                 Optional<Runnable> unused2 = Optional.of(this::f);
+                Object unused3 =
+                    new Object() {
+                      Runnable r = () -> {};
+                    };
               }
             }
             """)
@@ -399,12 +401,76 @@ public class UnnamedVariableTest {
 
             class Test {
               void f() {
-                var _ = List.of(() -> {});
-                var _ = Optional.of(this::f);
+                List<Runnable> _ = List.of(() -> {});
+                Optional<Runnable> _ = Optional.of(this::f);
+                var _ =
+                    new Object() {
+                      Runnable r = () -> {};
+                    };
               }
             }
             """)
-        .allowBreakingChanges()
+        .doTest();
+  }
+
+  @Test
+  @SuppressWarnings("MisformattedTestData")
+  public void localVariable_anonymousClassWithDiamond() {
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            import java.util.ArrayList;
+            import java.util.Comparator;
+            import java.util.List;
+
+            class Test {
+              void f() {
+                Comparator<String> unused =
+                    new Comparator<>() {
+                      @Override
+                      public int compare(String a, String b) {
+                        return 0;
+                      }
+                    };
+                Comparator<String> unused2 =
+                    new Comparator<String>() {
+                      @Override
+                      public int compare(String a, String b) {
+                        return 0;
+                      }
+                    };
+                List<String> unused3 = new ArrayList<>();
+              }
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            import java.util.ArrayList;
+            import java.util.Comparator;
+            import java.util.List;
+
+            class Test {
+              void f() {
+                Comparator<String> _ =
+                    new Comparator<>() {
+                      @Override
+                      public int compare(String a, String b) {
+                        return 0;
+                      }
+                    };
+                var _ =
+                    new Comparator<String>() {
+                      @Override
+                      public int compare(String a, String b) {
+                        return 0;
+                      }
+                    };
+                var _ = new ArrayList<>();
+              }
+            }
+            """)
         .doTest();
   }
 
@@ -857,7 +923,7 @@ public class UnnamedVariableTest {
                       default -> "d";
                     };
                 var _ = (Runnable) () -> {};
-                var _ = new Thread(this::bar);
+                Thread _ = new Thread(this::bar);
               }
             }
             """)

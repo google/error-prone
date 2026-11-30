@@ -34,6 +34,7 @@ import com.google.errorprone.util.SourceVersion;
 import com.sun.source.tree.AnnotationTree;
 import com.sun.source.tree.AssignmentTree;
 import com.sun.source.tree.BlockTree;
+import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.tree.EnhancedForLoopTree;
 import com.sun.source.tree.ExpressionTree;
@@ -41,9 +42,9 @@ import com.sun.source.tree.ForLoopTree;
 import com.sun.source.tree.IdentifierTree;
 import com.sun.source.tree.LambdaExpressionTree;
 import com.sun.source.tree.MemberReferenceTree;
-import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.NewArrayTree;
 import com.sun.source.tree.NewClassTree;
+import com.sun.source.tree.ParameterizedTypeTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.TryTree;
 import com.sun.source.tree.TypeCastTree;
@@ -176,13 +177,19 @@ public final class UnnamedVariable extends BugChecker implements CompilationUnit
 
   /// Returns true if javac can infer a type for `var` from the given initializer (JLS 14.4.1).
   ///
-  /// The initializer must not have the null type, and must not contain a lambda expression, method
-  /// reference, or array initializer that isn't nested inside a method invocation, class instance
-  /// creation, or cast. This mirrors javac's `Attr.LocalInitScanner`, which is syntactic, e.g. it
-  /// also rejects a lambda in a variable declaration inside a switch expression block.
+  /// The initializer must not have the null type, must not be an array initializer, and must not
+  /// contain (outside of a cast, an anonymous class body, or an array creation with an explicit
+  /// element type):
   ///
-  /// TODO(b/585664542): Passing javac's syntactic check isn't sufficient: e.g. `var x = List.of(()
-  /// -> {})` still fails type inference without a target type.
+  /// - a lambda expression or method reference, or
+  /// - an anonymous class instance creation using the diamond operator.
+  ///
+  /// This is stricter than javac's syntactic check (`Attr.LocalInitScanner`), which also allows
+  /// lambdas and method references nested in method invocations and class instance creations. Those
+  /// can still fail type inference without a target type, e.g. `var x = List.of(() -> {})`, so we
+  /// conservatively keep the explicit type for them. Similarly, without a target type, `new
+  /// Comparator<>() {...}` infers `Comparator<Object>`, so methods in the class body may no longer
+  /// override the interface's methods.
   private static boolean hasValidVarInitializer(ExpressionTree initializer) {
     if (getType(initializer).hasTag(TypeTag.BOT)) {
       return false;
@@ -211,20 +218,24 @@ public final class UnnamedVariable extends BugChecker implements CompilationUnit
             return null;
           }
 
-          // Like javac's syntactic check, don't look inside method invocations, class instance
-          // creations, or casts. TODO(b/585664542): Unlike casts, method arguments and class
-          // instance creations don't always provide a usable target type, e.g. for a lambda passed
-          // to a type-variable parameter like `List.of(() -> {})`.
-          @Override
-          public Void visitMethodInvocation(MethodInvocationTree tree, Void unused) {
-            return null;
-          }
-
           @Override
           public Void visitNewClass(NewClassTree tree, Void unused) {
+            if (tree.getClassBody() != null
+                && tree.getIdentifier() instanceof ParameterizedTypeTree parameterizedType
+                && parameterizedType.getTypeArguments().isEmpty()) {
+              needsExplicitType = true;
+            }
+            return super.visitNewClass(tree, null);
+          }
+
+          // Poly expressions in an anonymous class body don't affect the type of the instance
+          // creation expression.
+          @Override
+          public Void visitClass(ClassTree tree, Void unused) {
             return null;
           }
 
+          // A cast provides a target type for any nested poly expressions.
           @Override
           public Void visitTypeCast(TypeCastTree tree, Void unused) {
             return null;
