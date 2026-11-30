@@ -675,4 +675,45 @@ class Test {
             """)
         .doTest();
   }
+
+  @Test
+  public void stringConstructorMethodReferences() {
+    compilationHelper
+        .addSourceLines(
+            "Test.java",
+            """
+            import java.util.function.Function;
+
+            class Test {
+              interface RangeDecoder {
+                String decode(byte[] bytes, int offset, int length);
+              }
+
+              // BUG: Diagnostic contains: default charset
+              Function<byte[], String> decode = String::new;
+              // BUG: Diagnostic contains: default charset
+              RangeDecoder decodeRange = String::new;
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void constructorMethodReferencesWithExplicitCharset() {
+    compilationHelper
+        .addSourceLines(
+            "Test.java",
+            """
+            import java.io.*;
+            import java.nio.charset.Charset;
+            import java.util.function.BiFunction;
+
+            class Test {
+              BiFunction<InputStream, Charset, InputStreamReader> reader = InputStreamReader::new;
+              BiFunction<OutputStream, Charset, OutputStreamWriter> writer = OutputStreamWriter::new;
+              BiFunction<byte[], Charset, String> decode = String::new;
+            }
+            """)
+        .doTest();
+  }
 }
