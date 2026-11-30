@@ -14,38 +14,42 @@
  * limitations under the License.
  */
 package com.google.errorprone.bugpatterns;
+
 import static com.google.errorprone.BugPattern.SeverityLevel.WARNING;
 import static com.google.errorprone.matchers.Matchers.allOf;
 import static com.google.errorprone.matchers.Matchers.hasAnnotation;
+import static com.google.errorprone.matchers.Matchers.isSameType;
 import static com.google.errorprone.matchers.Matchers.isSubtypeOf;
-import static com.google.errorprone.matchers.Matchers.methodHasArity;
+import static com.google.errorprone.matchers.Matchers.methodHasParameters;
 import static com.google.errorprone.matchers.Matchers.methodIsNamed;
 import static com.google.errorprone.matchers.Matchers.methodReturns;
 import static com.google.errorprone.suppliers.Suppliers.BYTE_TYPE;
 import static com.google.errorprone.suppliers.Suppliers.INT_TYPE;
 import static com.google.errorprone.suppliers.Suppliers.VOID_TYPE;
 import static com.google.errorprone.suppliers.Suppliers.arrayOf;
+import static com.google.errorprone.util.ASTHelpers.hasClassName;
+
 import com.google.common.collect.ImmutableList;
 import com.google.errorprone.BugPattern;
 import com.google.errorprone.BugPattern.StandardTags;
+import com.google.errorprone.ClassName;
 import com.google.errorprone.VisitorState;
 import com.google.errorprone.bugpatterns.BugChecker.ClassTreeMatcher;
 import com.google.errorprone.matchers.Description;
 import com.google.errorprone.matchers.JUnitMatchers;
 import com.google.errorprone.matchers.Matcher;
-import com.google.errorprone.matchers.Matchers;
 import com.google.errorprone.suppliers.Supplier;
 import com.google.errorprone.util.ASTHelpers;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.MethodTree;
 import com.sun.source.util.TreePath;
-import com.sun.tools.javac.code.Symbol.MethodSymbol;
 import com.sun.tools.javac.code.Symbol.ClassSymbol;
+import com.sun.tools.javac.code.Symbol.MethodSymbol;
 import com.sun.tools.javac.code.Type;
 import com.sun.tools.javac.util.Name;
 import javax.lang.model.element.ElementKind;
 
-/** Checks that OutputStreams should override void write(byte[], int, int); */
+/// Checks for output streams that inherit a byte-at-a-time bulk write.
 @BugPattern(
     summary =
         "Please also override void write(byte[], int, int), otherwise multi-byte writes to this "
@@ -53,63 +57,55 @@ import javax.lang.model.element.ElementKind;
     severity = WARNING,
     tags = StandardTags.PERFORMANCE)
 public class OutputStreamSlowMultibyteWrite extends BugChecker implements ClassTreeMatcher {
-  private static final Matcher<ClassTree> IS_OUTPUT_STREAM = isSubtypeOf("java.io.OutputStream");
+
+  private static final ClassName OUTPUT_STREAM = ClassName.of("java.io.OutputStream");
+  private static final ClassName FILTER_OUTPUT_STREAM = ClassName.of("java.io.FilterOutputStream");
+  private static final Matcher<ClassTree> IS_OUTPUT_STREAM = isSubtypeOf(OUTPUT_STREAM);
   private static final Matcher<MethodTree> WRITE_INT_METHOD =
-      allOf(methodIsNamed("write"), methodReturns(VOID_TYPE), methodHasArity(1));
+      allOf(
+          methodIsNamed("write"),
+          methodReturns(VOID_TYPE),
+          methodHasParameters(isSameType(INT_TYPE)));
 
   @Override
   public Description matchClass(ClassTree classTree, VisitorState state) {
     if (!IS_OUTPUT_STREAM.matches(classTree, state)) {
       return Description.NO_MATCH;
     }
-    ClassSymbol thisClassSymbol = ASTHelpers.getSymbol(classTree);
-    if (thisClassSymbol.getKind() != ElementKind.CLASS) {
+    ClassSymbol classSymbol = ASTHelpers.getSymbol(classTree);
+    if (classSymbol.getKind() != ElementKind.CLASS) {
       return Description.NO_MATCH;
     }
-    MethodTree writeByteMethod =
+    MethodTree writeInt =
         classTree.getMembers().stream()
             .filter(MethodTree.class::isInstance)
             .map(MethodTree.class::cast)
             .filter(m -> WRITE_INT_METHOD.matches(m, state))
-            .filter(m -> isIntParameter(m, state))
             .findFirst()
             .orElse(null);
-    Type byteArrayType = BYTE_ARRAY_TYPE.get(state);
+    if (writeInt == null
+        && !hasClassName(classSymbol.getSuperclass().tsym, FILTER_OUTPUT_STREAM, state)) {
+      return Description.NO_MATCH;
+    }
+
     Type intType = state.getSymtab().intType;
-    MethodSymbol multiByteWriteMethod =
+    MethodSymbol bulkWrite =
         ASTHelpers.resolveExistingMethod(
             state,
-            thisClassSymbol,
+            classSymbol,
             WRITE.get(state),
-            ImmutableList.of(byteArrayType, intType, intType),
+            ImmutableList.of(BYTE_ARRAY_TYPE.get(state), intType, intType),
             ImmutableList.of());
-    boolean overridesMultiByteWrite =
-        multiByteWriteMethod != null && multiByteWriteMethod.owner.equals(thisClassSymbol);
-    if (writeByteMethod != null) {
-      return overridesMultiByteWrite
-          ? Description.NO_MATCH
-          : maybeMatchWriteByte(writeByteMethod, state);
-    }
-    if (overridesMultiByteWrite) {
+    if (bulkWrite == null
+        || !(hasClassName(bulkWrite.owner, OUTPUT_STREAM, state)
+            || hasClassName(bulkWrite.owner, FILTER_OUTPUT_STREAM, state))
+        || isInJUnitTest(state)) {
       return Description.NO_MATCH;
     }
-    Type superclass = thisClassSymbol.getSuperclass();
-    if (superclass == null
-        || !superclass.tsym.getQualifiedName().contentEquals("java.io.FilterOutputStream")) {
-      return Description.NO_MATCH;
+    if (writeInt == null) {
+      return describeMatch(classTree);
     }
-    return isInJUnitTest(state) ? Description.NO_MATCH : describeMatch(classTree);
-  }
-
-  private static boolean isIntParameter(MethodTree method, VisitorState state) {
-    MethodSymbol symbol = ASTHelpers.getSymbol(method);
-    return symbol != null
-        && !symbol.type.getParameterTypes().isEmpty()
-        && symbol.type.getParameterTypes().get(0).equals(state.getSymtab().intType);
-  }
-
-  private Description maybeMatchWriteByte(MethodTree writeByteMethod, VisitorState state) {
-    return isInJUnitTest(state) ? Description.NO_MATCH : describeMatch(writeByteMethod);
+    return isSuppressed(writeInt, state) ? Description.NO_MATCH : describeMatch(writeInt);
   }
 
   private static boolean isInJUnitTest(VisitorState state) {

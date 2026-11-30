@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 package com.google.errorprone.bugpatterns;
+
 import com.google.errorprone.CompilationTestHelper;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -117,6 +118,41 @@ public class OutputStreamSlowMultibyteWriteTest {
                   public void write(int b) {}
                 };
               }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void inheritedBulkWrite() {
+    compilationHelper
+        .addSourceLines(
+            "TestClass.java",
+            """
+            import java.io.ByteArrayOutputStream;
+
+            class TestClass extends ByteArrayOutputStream {
+              @Override
+              public void write(int b) {
+                super.write(b);
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void suppressedOnWriteInt() {
+    compilationHelper
+        .addSourceLines(
+            "TestClass.java",
+            """
+            import java.io.OutputStream;
+
+            class TestClass extends OutputStream {
+              @Override
+              @SuppressWarnings("OutputStreamSlowMultibyteWrite")
+              public void write(int b) {}
             }
             """)
         .doTest();
