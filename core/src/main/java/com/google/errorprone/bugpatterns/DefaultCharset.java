@@ -179,6 +179,17 @@ public class DefaultCharset extends BugChecker
               .forClass("java.util.Scanner")
               .withParameters("java.nio.channels.ReadableByteChannel"));
 
+  private static final Matcher<ExpressionTree> DEFAULT_CHARSET_REFERENCE =
+      anyOf(
+          CTOR,
+          FILE_READER,
+          FILE_WRITER,
+          PRINT_WRITER,
+          PRINT_WRITER_OUTPUTSTREAM,
+          SCANNER_MATCHER,
+          STRING_GET_BYTES,
+          FILE_NEW_WRITER);
+
   private final boolean byteArrayOutputStreamToString;
 
   @Inject
@@ -204,7 +215,7 @@ public class DefaultCharset extends BugChecker
     if (FILE_NEW_WRITER.matches(tree, state)) {
       return appendCharsets(tree, tree.getMethodSelect(), tree.getArguments(), state);
     }
-    if (byteArrayOutputStreamToString && BYTE_ARRAY_OUTPUT_STREAM_TO_STRING.matches(tree, state)) {
+    if (matchesByteArrayOutputStreamToString(tree, state)) {
       return appendCharsets(tree, tree.getMethodSelect(), tree.getArguments(), state);
     }
     return NO_MATCH;
@@ -247,12 +258,19 @@ public class DefaultCharset extends BugChecker
     return fix;
   }
 
+  private boolean matchesByteArrayOutputStreamToString(ExpressionTree tree, VisitorState state) {
+    return byteArrayOutputStreamToString && BYTE_ARRAY_OUTPUT_STREAM_TO_STRING.matches(tree, state);
+  }
+
   @Override
   public Description matchMemberReference(MemberReferenceTree tree, VisitorState state) {
-    if (state.isAndroidCompatible() || !CTOR.matches(tree, state)) {
+    if (state.isAndroidCompatible()) {
       return NO_MATCH;
     }
-    return describeMatch(tree);
+    return DEFAULT_CHARSET_REFERENCE.matches(tree, state)
+            || matchesByteArrayOutputStreamToString(tree, state)
+        ? describeMatch(tree)
+        : NO_MATCH;
   }
 
   @Override
