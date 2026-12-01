@@ -166,7 +166,7 @@ public final class WellKnownThreadSafety implements ThreadSafetyKnownTypes {
         // Channels are communication primitives where elements are transferred point-to-point and
         // received at most once, rather than persistent containers.
         .add("kotlinx.coroutines.channels.Channel")
-        .add("kotlinx.coroutines.channels.ProducerScope", "E")
+        .add("kotlinx.coroutines.channels.ProducerScope")
         .add("kotlinx.coroutines.channels.ReceiveChannel")
         .add("kotlinx.coroutines.channels.SendChannel")
         .add("kotlinx.coroutines.flow.Flow", "T")
