@@ -19,18 +19,21 @@ package com.google.errorprone.bugpatterns;
 import static com.google.errorprone.BugPattern.LinkType.NONE;
 import static com.google.errorprone.BugPattern.SeverityLevel.ERROR;
 import static com.google.errorprone.matchers.Matchers.allOf;
-import static com.google.errorprone.matchers.Matchers.anyOf;
 import static com.google.errorprone.matchers.Matchers.instanceMethod;
 import static com.google.errorprone.matchers.Matchers.not;
 import static com.google.errorprone.matchers.Matchers.packageStartsWith;
+import static com.google.errorprone.util.ASTHelpers.getSymbol;
 
+import com.google.common.collect.ImmutableList;
 import com.google.errorprone.BugPattern;
 import com.google.errorprone.VisitorState;
 import com.google.errorprone.bugpatterns.BugChecker.MethodInvocationTreeMatcher;
 import com.google.errorprone.matchers.Description;
 import com.google.errorprone.matchers.Matcher;
+import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.MethodInvocationTree;
-import org.safere.Pattern;
+import com.sun.tools.javac.code.Symbol.MethodSymbol;
+import com.sun.tools.javac.util.Name;
 
 /// Check for disallowed access to private_do_not_access_or_else proto fields.
 @BugPattern(
@@ -43,30 +46,30 @@ import org.safere.Pattern;
 public class PrivateSecurityContractProtoAccess extends BugChecker
     implements MethodInvocationTreeMatcher {
 
-  private static final Pattern PRIVATE_DO_NOT_ACCESS_OR_ELSE =
-      Pattern.compile(".*PrivateDoNotAccessOrElse.*");
+  private static final String PRIVATE_DO_NOT_ACCESS_OR_ELSE = "PrivateDoNotAccessOrElse";
 
   private static final Matcher<MethodInvocationTree> SAFEHTML_PRIVATE_FIELD_ACCESS =
       allOf(
-          anyOf(
-              createFieldMatcher("com.google.common.html.types.SafeHtmlProto"),
-              createFieldMatcher("com.google.common.html.types.SafeUrlProto"),
-              createFieldMatcher("com.google.common.html.types.TrustedResourceUrlProto"),
-              createFieldMatcher("com.google.common.html.types.SafeScriptProto"),
-              createFieldMatcher("com.google.common.html.types.SafeStyleProto"),
-              createFieldMatcher("com.google.common.html.types.SafeStyleSheetProto")),
+          createFieldMatcher(
+              "com.google.common.html.types.SafeHtmlProto",
+              "com.google.common.html.types.SafeUrlProto",
+              "com.google.common.html.types.TrustedResourceUrlProto",
+              "com.google.common.html.types.SafeScriptProto",
+              "com.google.common.html.types.SafeStyleProto",
+              "com.google.common.html.types.SafeStyleSheetProto"),
           not(packageStartsWith("com.google.common.html.types")));
 
   private static final String MESSAGE = "Forbidden access to a private proto field. See ";
   private static final String SAFEHTML_LINK =
       "https://github.com/google/safe-html-types/blob/master/doc/safehtml-types.md#protocol-buffer-conversion";
 
-  // Matches instance methods with PrivateDoNotAccessOrElse in their names.
-  private static Matcher<MethodInvocationTree> createFieldMatcher(String className) {
-    String builderName = className + ".Builder";
-    return anyOf(
-        instanceMethod().onExactClass(className).withNameMatching(PRIVATE_DO_NOT_ACCESS_OR_ELSE),
-        instanceMethod().onExactClass(builderName).withNameMatching(PRIVATE_DO_NOT_ACCESS_OR_ELSE));
+  // Matches instance methods on the given proto classes and their Builders.
+  private static Matcher<ExpressionTree> createFieldMatcher(String... classNames) {
+    ImmutableList.Builder<String> classes = ImmutableList.builder();
+    for (String className : classNames) {
+      classes.add(className, className + ".Builder");
+    }
+    return instanceMethod().onExactClassAny(classes.build()).withAnyName();
   }
 
   private Description buildErrorMessage(MethodInvocationTree tree, String link) {
@@ -78,6 +81,15 @@ public class PrivateSecurityContractProtoAccess extends BugChecker
 
   @Override
   public Description matchMethodInvocation(MethodInvocationTree tree, VisitorState state) {
+    MethodSymbol sym = getSymbol(tree);
+    if (sym.isStatic()) {
+      return Description.NO_MATCH;
+    }
+    Name name = sym.getSimpleName();
+    if (name.length() < PRIVATE_DO_NOT_ACCESS_OR_ELSE.length()
+        || !name.toString().contains(PRIVATE_DO_NOT_ACCESS_OR_ELSE)) {
+      return Description.NO_MATCH;
+    }
     if (SAFEHTML_PRIVATE_FIELD_ACCESS.matches(tree, state)) {
       return buildErrorMessage(tree, SAFEHTML_LINK);
     }

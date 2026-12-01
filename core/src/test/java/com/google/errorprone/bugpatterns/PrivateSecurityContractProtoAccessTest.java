@@ -139,4 +139,26 @@ public class PrivateSecurityContractProtoAccessPositiveCases {
             """)
         .doTest();
   }
+
+  @Test
+  public void unrelatedClassWithPrivateDoNotAccessOrElseMethod() {
+    compilationHelper
+        .addSourceLines(
+            "Test.java",
+            """
+            package com.google.errorprone.bugpatterns.testdata;
+
+            class Test {
+              void getPrivateDoNotAccessOrElseValue() {}
+
+              static void staticPrivateDoNotAccessOrElseValue() {}
+
+              void call() {
+                getPrivateDoNotAccessOrElseValue();
+                staticPrivateDoNotAccessOrElseValue();
+              }
+            }
+            """)
+        .doTest();
+  }
 }
