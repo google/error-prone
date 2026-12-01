@@ -347,6 +347,7 @@ public final class WellKnownMutability implements ThreadSafetyKnownTypes {
         .addAll(knownMutables)
         .addAll(ImmutableCollections.MUTABLE_TO_IMMUTABLE_CLASS_NAME_MAP.keySet())
         .add("com.google.common.util.concurrent.AtomicDouble")
+        .add("com.google.common.util.concurrent.AtomicLongMap")
         .add("com.google.protobuf.util.FieldMaskUtil.MergeOptions")
         .add(java.util.BitSet.class.getName())
         .add(java.util.Calendar.class.getName())
@@ -370,8 +371,16 @@ public final class WellKnownMutability implements ThreadSafetyKnownTypes {
         .add(java.util.Vector.class.getName())
         .add(java.util.Set.class.getName())
         .add(java.util.concurrent.atomic.AtomicBoolean.class.getName())
-        .add(java.util.concurrent.atomic.AtomicReference.class.getName())
+        .add(java.util.concurrent.atomic.AtomicInteger.class.getName())
+        .add(java.util.concurrent.atomic.AtomicIntegerArray.class.getName())
         .add(java.util.concurrent.atomic.AtomicLong.class.getName())
+        .add(java.util.concurrent.atomic.AtomicLongArray.class.getName())
+        .add(java.util.concurrent.atomic.AtomicMarkableReference.class.getName())
+        .add(java.util.concurrent.atomic.AtomicReference.class.getName())
+        .add(java.util.concurrent.atomic.DoubleAccumulator.class.getName())
+        .add(java.util.concurrent.atomic.DoubleAdder.class.getName())
+        .add(java.util.concurrent.atomic.LongAccumulator.class.getName())
+        .add(java.util.concurrent.atomic.LongAdder.class.getName())
         .build();
   }
 
