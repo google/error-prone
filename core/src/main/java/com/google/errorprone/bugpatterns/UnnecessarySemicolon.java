@@ -18,7 +18,9 @@ package com.google.errorprone.bugpatterns;
 
 import static com.google.errorprone.BugPattern.SeverityLevel.WARNING;
 import static com.google.errorprone.matchers.Description.NO_MATCH;
+import static com.google.errorprone.util.ASTHelpers.getGeneratedBy;
 import static com.google.errorprone.util.ASTHelpers.getStartPosition;
+import static com.google.errorprone.util.ASTHelpers.getSymbol;
 import static com.google.errorprone.util.ASTHelpers.hasExplicitSource;
 import static com.google.errorprone.util.ASTHelpers.isEnumConstant;
 
@@ -35,6 +37,7 @@ import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.EmptyStatementTree;
 import com.sun.source.tree.StatementTree;
 import com.sun.source.tree.Tree;
+import com.sun.tools.javac.code.Symbol;
 import com.sun.tools.javac.parser.Tokens;
 
 /// A [BugChecker]; see the associated [BugPattern] annotation for details.
@@ -65,7 +68,7 @@ public final class UnnecessarySemicolon extends BugChecker
   public Description matchClass(ClassTree tree, VisitorState state) {
     for (int i = 0; i < tree.getMembers().size(); i++) {
       Tree current = tree.getMembers().get(i);
-      if (!hasExplicitSource(current, state)) {
+      if (!hasExplicitSource(current, state) || isGenerated(current)) {
         continue;
       }
       int from = state.getEndPosition(current);
@@ -79,7 +82,7 @@ public final class UnnecessarySemicolon extends BugChecker
         to = state.getEndPosition(tree);
       } else {
         Tree next = tree.getMembers().get(i + 1);
-        if (!hasExplicitSource(next, state)) {
+        if (!hasExplicitSource(next, state) || isGenerated(next)) {
           continue;
         }
         if (isEnumConstant(current) && !isEnumConstant(next)) {
@@ -107,6 +110,11 @@ public final class UnnecessarySemicolon extends BugChecker
       }
     }
     return NO_MATCH;
+  }
+
+  private static boolean isGenerated(Tree tree) {
+    Symbol symbol = getSymbol(tree);
+    return symbol != null && !getGeneratedBy(symbol).isEmpty();
   }
 
   private static final CharMatcher WHITESPACE = CharMatcher.whitespace();

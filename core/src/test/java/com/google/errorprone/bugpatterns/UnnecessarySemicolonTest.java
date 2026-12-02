@@ -182,4 +182,25 @@ public class UnnecessarySemicolonTest {
             """)
         .doTest();
   }
+
+  @Test
+  public void negativeLombokAccessors() {
+    testHelper
+        .setArgs("-proc:full")
+        .addInputLines(
+            "Test.java",
+            """
+            import lombok.Getter;
+            import lombok.Setter;
+
+            @Getter
+            @Setter
+            class Test {
+              private String first = "";
+              private String second = "";
+            }
+            """)
+        .expectUnchanged()
+        .doTest();
+  }
 }
