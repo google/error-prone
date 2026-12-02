@@ -588,8 +588,11 @@ public final class UnusedVariable extends BugChecker implements CompilationUnitT
     int index = methodSymbol.params.indexOf(varSymbol);
     RangeSet<Integer> deletions = TreeRangeSet.create();
     for (TreePath path : usagePaths) {
-      deletions.add(
-          Range.closed(getStartPosition(path.getLeaf()), state.getEndPosition(path.getLeaf())));
+      Tree leaf = path.getLeaf();
+      if (!hasExplicitSource(leaf, state)) {
+        continue;
+      }
+      deletions.add(Range.closed(getStartPosition(leaf), state.getEndPosition(leaf)));
     }
     new TreePathScanner<Void, Void>() {
       @Override
@@ -634,7 +637,7 @@ public final class UnusedVariable extends BugChecker implements CompilationUnitT
         if (index == methodSymbol.params().size() - 1 && methodSymbol.isVarArgs()) {
           endPos = state.getEndPosition(getLast(trees));
         }
-        if (startPos == Position.NOPOS || endPos == Position.NOPOS) {
+        if (startPos == Position.NOPOS || endPos == Position.NOPOS || startPos >= endPos) {
           // TODO(b/118437729): handle bogus source positions in enum declarations
           return;
         }
@@ -683,6 +686,9 @@ public final class UnusedVariable extends BugChecker implements CompilationUnitT
     }
 
     private void handleVariable(VariableTree variableTree) {
+      if (!hasExplicitSource(variableTree, state)) {
+        return;
+      }
       if (exemptedByName(variableTree.getName())) {
         return;
       }

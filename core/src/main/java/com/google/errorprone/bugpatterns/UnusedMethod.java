@@ -32,6 +32,7 @@ import static com.google.errorprone.util.ASTHelpers.getEnclosedElements;
 import static com.google.errorprone.util.ASTHelpers.getSymbol;
 import static com.google.errorprone.util.ASTHelpers.getType;
 import static com.google.errorprone.util.ASTHelpers.hasAnnotation;
+import static com.google.errorprone.util.ASTHelpers.hasExplicitSource;
 import static com.google.errorprone.util.ASTHelpers.isGeneratedConstructor;
 import static com.google.errorprone.util.ASTHelpers.isRecord;
 import static com.google.errorprone.util.ASTHelpers.isSubtype;
@@ -198,6 +199,9 @@ public final class UnusedMethod extends BugChecker implements CompilationUnitTre
 
       private boolean isMethodSymbolEligibleForChecking(
           MethodTree tree, Set<ClassSymbol> classesMadeVisible) {
+        if (!hasExplicitSource(tree, state)) {
+          return false;
+        }
         if (exemptedByName(tree.getName())) {
           return false;
         }

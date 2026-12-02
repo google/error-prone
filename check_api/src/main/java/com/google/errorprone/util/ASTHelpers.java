@@ -2202,7 +2202,7 @@ public final class ASTHelpers {
   public static boolean hasExplicitSource(Tree tree, VisitorState state) {
     int pos = getStartPosition(tree);
     int endPos = state.getEndPosition(tree);
-    return pos != Position.NOPOS && endPos != Position.NOPOS && pos != endPos;
+    return pos != Position.NOPOS && endPos != Position.NOPOS && pos < endPos;
   }
 
   /// Returns `true` if this symbol was declared in Kotlin source.

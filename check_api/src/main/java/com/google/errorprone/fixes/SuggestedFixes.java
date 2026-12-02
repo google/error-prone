@@ -1753,6 +1753,9 @@ public final class SuggestedFixes {
       if (member.equals(tree)) {
         break;
       }
+      if (!hasExplicitSource(member, state)) {
+        continue;
+      }
       previousMember = member;
     }
     if (previousMember != null) {
