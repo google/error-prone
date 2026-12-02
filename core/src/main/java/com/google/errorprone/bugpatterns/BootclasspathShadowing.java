@@ -27,7 +27,8 @@ import javax.tools.StandardLocation;
 @BugPattern(
     altNames = "PlatformClassShadowing",
     summary = "Top-level class shadows a class on the compilation bootclasspath or platform",
-    severity = WARNING)
+    severity = WARNING,
+    disableable = false)
 public final class BootclasspathShadowing extends AbstractClassShadowing {
 
   @Inject
