@@ -493,6 +493,29 @@ public class UnnecessarySemicolonTest {
   }
 
   @Test
+  public void diagnosticAfterExplicitGeneratedFields() {
+    CompilationTestHelper.newInstance(UnnecessarySemicolon.class, getClass())
+        .setArgs("-proc:full")
+        .addSourceLines(
+            "Test.java",
+            """
+            import javax.annotation.processing.Generated;
+            import lombok.Getter;
+
+            @Getter
+            class Test {
+              // BUG: Diagnostic contains: Unnecessary semicolons should be omitted
+              @Generated("test") private int first;
+              ;
+              // BUG: Diagnostic contains: Unnecessary semicolons should be omitted
+              @lombok.Generated private int last;
+              ;
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
   public void diagnosticLombokBetweenFields() {
     CompilationTestHelper.newInstance(InterleavedGeneratedMemberChecker.class, getClass())
         .setArgs("-proc:full")
