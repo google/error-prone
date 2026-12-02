@@ -38,10 +38,13 @@ import com.google.errorprone.matchers.Description;
 import com.google.errorprone.matchers.Matcher;
 import com.google.errorprone.suppliers.Supplier;
 import com.sun.source.tree.BinaryTree;
+import com.sun.source.tree.BindingPatternTree;
 import com.sun.source.tree.BlockTree;
+import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.IdentifierTree;
 import com.sun.source.tree.IfTree;
+import com.sun.source.tree.LambdaExpressionTree;
 import com.sun.source.tree.LiteralTree;
 import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.MethodTree;
@@ -114,6 +117,12 @@ public final class PreferPreconditions extends BugChecker implements IfTreeMatch
     // Don't refactor conditions with logical operators, as they can become quite complex and
     // difficult to read when negated.
     if (isHardToNegate(condition)) {
+      return NO_MATCH;
+    }
+
+    // Don't refactor conditions that declare pattern variables, because moving the condition into a
+    // Preconditions call would take them out of scope.
+    if (declaresPatternVariable(condition)) {
       return NO_MATCH;
     }
 
@@ -378,6 +387,43 @@ public final class PreferPreconditions extends BugChecker implements IfTreeMatch
         };
     scanner.scan(condition, null);
     return scanner.foundComplex;
+  }
+
+  /// Returns true if `condition` declares any named pattern variable (e.g., `x instanceof Foo f` or
+  /// `x instanceof Foo(Bar b)`).
+  ///
+  /// A pattern variable inside a lambda or anonymous class within `condition` does not count, since
+  /// its scope is limited to the lambda or class.
+  private static boolean declaresPatternVariable(ExpressionTree condition) {
+    var scanner =
+        new TreeScanner<Void, Void>() {
+          private boolean foundPatternVariable;
+
+          @Override
+          public Void scan(Tree tree, Void unused) {
+            return foundPatternVariable ? null : super.scan(tree, null);
+          }
+
+          @Override
+          public Void visitBindingPattern(BindingPatternTree node, Void unused) {
+            if (!node.getVariable().getName().isEmpty()) {
+              foundPatternVariable = true;
+            }
+            return null;
+          }
+
+          @Override
+          public Void visitLambdaExpression(LambdaExpressionTree node, Void unused) {
+            return null;
+          }
+
+          @Override
+          public Void visitClass(ClassTree node, Void unused) {
+            return null;
+          }
+        };
+    scanner.scan(condition, null);
+    return scanner.foundPatternVariable;
   }
 
   private static final Matcher<ExpressionTree> STRING_FORMAT =

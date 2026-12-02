@@ -16,6 +16,8 @@
 
 package com.google.errorprone.bugpatterns;
 
+import static com.google.common.truth.TruthJUnit.assume;
+
 import com.google.errorprone.BugCheckerRefactoringTestHelper;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -764,6 +766,257 @@ public final class PreferPreconditionsTest {
             }
             """)
         .expectUnchanged()
+        .doTest();
+  }
+
+  @Test
+  public void instanceofWithoutPattern() {
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            class Test {
+              void m(Object o) {
+                if (!(o instanceof String)) {
+                  throw new IllegalArgumentException();
+                }
+              }
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            import static com.google.common.base.Preconditions.checkArgument;
+
+            class Test {
+              void m(Object o) {
+                checkArgument(o instanceof String);
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void instanceofWithBindingPattern() {
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            class Test {
+              int m(Object o) {
+                if (!(o instanceof String s)) {
+                  throw new IllegalArgumentException();
+                }
+                return s.length();
+              }
+            }
+            """)
+        .expectUnchanged()
+        .doTest();
+  }
+
+  @Test
+  public void instanceofWithBindingPatternUsedInThrow() {
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            class Test {
+              void m(Object o) {
+                if (o instanceof String s) {
+                  throw new IllegalArgumentException(s);
+                }
+              }
+            }
+            """)
+        .expectUnchanged()
+        .doTest();
+  }
+
+  @Test
+  public void instanceofWithRecordPattern() {
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            import java.util.Set;
+
+            class Test {
+              record Cids(Set<Long> cids) {}
+
+              int m(Object o) {
+                if (!(o instanceof Cids(Set<Long> cids))) {
+                  throw new IllegalStateException();
+                }
+                return cids.size();
+              }
+            }
+            """)
+        .expectUnchanged()
+        .doTest();
+  }
+
+  @Test
+  public void instanceofWithNestedRecordPattern() {
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            class Test {
+              record Outer(Inner inner) {}
+
+              record Inner(String s) {}
+
+              int m(Object o) {
+                if (!(o instanceof Outer(Inner(var s)))) {
+                  throw new IllegalStateException();
+                }
+                return s.length();
+              }
+            }
+            """)
+        .expectUnchanged()
+        .doTest();
+  }
+
+  @Test
+  public void instanceofWithUnnamedPattern() {
+    assume().that(Runtime.version().feature()).isAtLeast(22);
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            class Test {
+              record Box(Object value) {}
+
+              void m(Object o) {
+                if (!(o instanceof Box(String _))) {
+                  throw new IllegalArgumentException();
+                }
+                if (!(o instanceof Box(_))) {
+                  throw new IllegalStateException();
+                }
+              }
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            import static com.google.common.base.Preconditions.checkArgument;
+            import static com.google.common.base.Preconditions.checkState;
+
+            class Test {
+              record Box(Object value) {}
+
+              void m(Object o) {
+                checkArgument(o instanceof Box(String _));
+                checkState(o instanceof Box(_));
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void instanceofWithMixedUnnamedAndNamedPattern() {
+    assume().that(Runtime.version().feature()).isAtLeast(22);
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            class Test {
+              record Pair(Object first, int second) {}
+
+              int m(Object o) {
+                if (!(o instanceof Pair(String _, int y))) {
+                  throw new IllegalStateException();
+                }
+                return y;
+              }
+            }
+            """)
+        .expectUnchanged()
+        .doTest();
+  }
+
+  @Test
+  public void instanceofWithPatternInsideLambdaAndAnonymousClass() {
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            import java.util.List;
+            import java.util.function.Predicate;
+
+            class Test {
+              void inLambda(List<Object> list) {
+                if (list.stream()
+                    .anyMatch(
+                        x -> {
+                          if (!(x instanceof String s)) {
+                            return false;
+                          }
+                          return s.isEmpty();
+                        })) {
+                  throw new IllegalArgumentException();
+                }
+              }
+
+              void inAnonymousClass(List<Object> list) {
+                if (list.stream()
+                    .anyMatch(
+                        new Predicate<Object>() {
+                          @Override
+                          public boolean test(Object x) {
+                            if (!(x instanceof String s)) {
+                              return false;
+                            }
+                            return s.isEmpty();
+                          }
+                        })) {
+                  throw new IllegalArgumentException();
+                }
+              }
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            import static com.google.common.base.Preconditions.checkArgument;
+
+            import java.util.List;
+            import java.util.function.Predicate;
+
+            class Test {
+              void inLambda(List<Object> list) {
+                checkArgument(
+                    !list.stream()
+                        .anyMatch(
+                            x -> {
+                              if (!(x instanceof String s)) {
+                                return false;
+                              }
+                              return s.isEmpty();
+                            }));
+              }
+
+              void inAnonymousClass(List<Object> list) {
+                checkArgument(
+                    !list.stream()
+                        .anyMatch(
+                            new Predicate<Object>() {
+                              @Override
+                              public boolean test(Object x) {
+                                if (!(x instanceof String s)) {
+                                  return false;
+                                }
+                                return s.isEmpty();
+                              }
+                            }));
+              }
+            }
+            """)
         .doTest();
   }
 }
