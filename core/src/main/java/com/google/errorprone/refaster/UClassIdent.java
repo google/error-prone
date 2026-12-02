@@ -20,6 +20,7 @@ import com.google.auto.value.AutoValue;
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.base.Joiner;
 import com.google.common.base.Splitter;
+import com.google.common.collect.ImmutableMap;
 import com.google.errorprone.util.ASTHelpers;
 import com.sun.source.tree.Tree;
 import com.sun.tools.javac.code.Symbol;
@@ -77,5 +78,15 @@ abstract class UClassIdent extends UIdent {
     return symbol != null
         ? getName().unify(symbol.getQualifiedName(), unifier)
         : Choice.<Unifier>none();
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    out.addRequiredClassIdent(getName().contents());
+  }
+
+  @Override
+  RootDispatch classifyRootDispatch() {
+    return RootDispatch.symbolExprDispatch();
   }
 }

@@ -18,6 +18,7 @@ package com.google.errorprone.refaster;
 
 import com.google.auto.value.AutoValue;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import com.google.errorprone.util.ASTHelpers;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.TreeVisitor;
@@ -52,6 +53,38 @@ public abstract class UAnyOf extends UExpression {
     return Choice.from(expressions())
         .flatMap((UExpression expression) ->
             expression.unify(ASTHelpers.stripParentheses(tree), unifier.fork()));
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    ImmutableList<UExpression> branches = expressions();
+    if (branches.isEmpty()) {
+      return;
+    }
+    TemplateRequirements intersection = new TemplateRequirements();
+    collectRequirements(branches.getFirst(), argTypes, intersection);
+    for (int i = 1; i < branches.size(); i++) {
+      TemplateRequirements branchReqs = new TemplateRequirements();
+      collectRequirements(branches.get(i), argTypes, branchReqs);
+      intersection.retainAll(branchReqs);
+      if (intersection.isEmpty()) {
+        break;
+      }
+    }
+    out.addAll(intersection);
+  }
+
+  @Override
+  RootDispatch classifyRootDispatch() {
+    RootDispatch combined = new RootDispatch();
+    for (UExpression branch : expressions()) {
+      RootDispatch bd = branch.classifyRootDispatch();
+      if (bd.isWildcard()) {
+        return RootDispatch.wildcardDispatch();
+      }
+      combined.merge(bd);
+    }
+    return combined.withParenthesized();
   }
 
   @Override

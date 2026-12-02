@@ -21,11 +21,20 @@ import com.google.common.collect.ImmutableList;
 import com.sun.source.tree.StatementTree;
 import com.sun.tools.javac.tree.JCTree.JCStatement;
 import com.sun.tools.javac.util.List;
+import org.jspecify.annotations.Nullable;
 
 /// A `UStatement` that matches exactly one statement, and inlines to exactly one statement.
 ///
 /// @author lowasser@google.com (Louis Wasserman)
 abstract class USimpleStatement extends UTree<JCStatement> implements UStatement {
+
+  /**
+   * Returns the single {@link Kind} that a matching statement must have, or {@code null} if this
+   * statement can match multiple kinds (or is unimplemented, failing safe to wildcard dispatch).
+   */
+  @Nullable Kind requiredStatementKind() {
+    return null;
+  }
 
   @Override
   public List<JCStatement> inlineStatements(Inliner inliner) throws CouldNotResolveImportException {

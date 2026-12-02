@@ -20,6 +20,7 @@ import static com.google.errorprone.refaster.Unifier.unifications;
 
 import com.google.auto.value.AutoValue;
 import com.google.common.base.Function;
+import com.google.common.collect.ImmutableMap;
 import com.google.errorprone.util.ASTHelpers;
 import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.ModifiersTree;
@@ -105,6 +106,20 @@ public abstract class UVariableDecl extends USimpleStatement implements Variable
                 return unifier;
               }
             });
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    // Do not recurse into getType(): var targets unify getVariableType() instead of the type tree.
+    if (getVariableType() instanceof UClassType classType) {
+      out.addRequiredClassIdent(classType.fullyQualifiedClass().contents());
+    }
+    collectRequirements(getInitializer(), argTypes, out);
+  }
+
+  @Override
+  Kind requiredStatementKind() {
+    return Kind.VARIABLE;
   }
 
   @Override

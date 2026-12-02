@@ -21,6 +21,7 @@ import static com.google.errorprone.refaster.Unifier.unifyNullable;
 
 import com.google.auto.value.AutoValue;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import com.sun.source.tree.NewClassTree;
 import com.sun.source.tree.TreeVisitor;
 import com.sun.tools.javac.tree.JCTree.JCExpression;
@@ -82,6 +83,20 @@ abstract class UNewClass extends UExpression implements NewClassTree {
         .flatMap(unifications(getIdentifier(), newClass.getIdentifier()))
         .flatMap(unifications(getClassBody(), newClass.getClassBody()))
         .flatMap(unifications(getArguments(), newClass.getArguments(), /* allowVarargs= */ true));
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(getEnclosingExpression(), argTypes, out);
+    collectRequirements(getTypeArguments(), argTypes, out);
+    collectRequirements(getIdentifier(), argTypes, out);
+    collectRequirements(getClassBody(), argTypes, out);
+    collectRequirements(getArguments(), argTypes, out);
+  }
+
+  @Override
+  RootDispatch classifyRootDispatch() {
+    return RootDispatch.ofKind(Kind.NEW_CLASS);
   }
 
   @Override

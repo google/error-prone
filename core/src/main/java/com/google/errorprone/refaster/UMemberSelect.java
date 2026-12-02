@@ -19,12 +19,14 @@ package com.google.errorprone.refaster;
 import static com.google.errorprone.refaster.Unifier.unifications;
 
 import com.google.auto.value.AutoValue;
+import com.google.common.collect.ImmutableMap;
 import com.google.errorprone.util.ASTHelpers;
 import com.sun.source.tree.IdentifierTree;
 import com.sun.source.tree.MemberSelectTree;
 import com.sun.source.tree.TreeVisitor;
 import com.sun.tools.javac.code.Symbol;
 import com.sun.tools.javac.tree.JCTree.JCExpression;
+import org.jspecify.annotations.Nullable;
 
 /// [UTree] version of [MemberSelectTree].
 ///
@@ -72,6 +74,41 @@ public abstract class UMemberSelect extends UExpression implements MemberSelectT
           .flatMap(unifications(type(), sym.asType()));
     }
     return Choice.none();
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    // Unlike general free arguments (which can bind to null), a member-select receiver cannot be
+    // null, so its declared class type remains required even in CUs with null/error types.
+    UFreeIdent receiverFree = unwrapToFreeIdent(getExpression());
+    if (receiverFree != null) {
+      UType argType = argTypes.get(receiverFree.getName().contents());
+      if (argType instanceof UClassType classType) {
+        out.addRequiredClassIdent(classType.fullyQualifiedClass().contents());
+      }
+    }
+    collectRequirements(getExpression(), argTypes, out);
+  }
+
+  @Override
+  RootDispatch classifyRootDispatch() {
+    return RootDispatch.ofKinds(Kind.MEMBER_SELECT, Kind.IDENTIFIER);
+  }
+
+  private static @Nullable UFreeIdent unwrapToFreeIdent(UExpression expr) {
+    while (true) {
+      switch (expr) {
+        case UFreeIdent freeIdent -> {
+          return freeIdent;
+        }
+        case UParens parens -> expr = parens.getExpression();
+        case UMatches matches -> expr = matches.expression();
+        case UOfKind ofKind -> expr = ofKind.expression();
+        default -> {
+          return null;
+        }
+      }
+    }
   }
 
   @Override

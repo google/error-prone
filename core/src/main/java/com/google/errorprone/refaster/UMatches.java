@@ -17,6 +17,7 @@
 package com.google.errorprone.refaster;
 
 import com.google.auto.value.AutoValue;
+import com.google.common.collect.ImmutableMap;
 import com.google.errorprone.VisitorState;
 import com.google.errorprone.matchers.Matcher;
 import com.google.errorprone.util.ASTHelpers;
@@ -24,8 +25,10 @@ import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.TreeVisitor;
 import com.sun.source.util.TreePath;
+import com.sun.tools.javac.code.Symbol.ClassSymbol;
+import com.sun.tools.javac.code.Type;
+import com.sun.tools.javac.code.TypeTag;
 import com.sun.tools.javac.tree.JCTree.JCExpression;
-import org.jspecify.annotations.Nullable;
 
 /// `UMatches` allows conditionally matching a `UExpression` predicated by an error-prone `Matcher`.
 @AutoValue
@@ -47,11 +50,64 @@ abstract class UMatches extends UExpression {
   abstract UExpression expression();
 
   @Override
-  protected @Nullable Choice<Unifier> defaultAction(Tree target, @Nullable Unifier unifier) {
+  protected Choice<Unifier> defaultAction(Tree target, Unifier unifier) {
     Tree exprTarget = ASTHelpers.stripParentheses(target);
+    if (!isPotentiallyAssignableToExpectedType(exprTarget, unifier)) {
+      return Choice.none();
+    }
     return expression()
         .unify(exprTarget, unifier)
         .filter((Unifier success) -> matches(exprTarget, success) == positive());
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(expression(), argTypes, out);
+  }
+
+  @Override
+  RootDispatch classifyRootDispatch() {
+    return expression().classifyRootDispatch().withParenthesized();
+  }
+
+  /**
+   * Fast conservative check rejecting expressions whose static type cannot possibly satisfy a free
+   * variable's declared {@link UClassType}, avoiding expensive {@link Matcher} predicates (such as
+   * dataflow analyses) on mismatched types.
+   */
+  private boolean isPotentiallyAssignableToExpectedType(Tree exprTarget, Unifier unifier) {
+    if (!(expression() instanceof UFreeIdent freeIdent)
+        || !(exprTarget instanceof JCExpression jcExpr)) {
+      return true;
+    }
+    Type actualType = jcExpr.type;
+    if (actualType == null) {
+      return true;
+    }
+    TypeTag tag = actualType.getTag();
+    if (tag == TypeTag.BOT || tag == TypeTag.ERROR || tag == TypeTag.NONE) {
+      return true;
+    }
+    UType expectedUType = unifier.expectedArgType(freeIdent.getName().contents());
+    if (!(expectedUType instanceof UClassType expectedClassType)) {
+      return true;
+    }
+    ClassSymbol expectedSym =
+        unifier.resolveClassOrNull(expectedClassType.fullyQualifiedClass().contents());
+    if (expectedSym == null) {
+      return false;
+    }
+    Type erasedExpected = unifier.types().erasure(expectedSym.type);
+    if (actualType.isPrimitive()) {
+      if (!unifier.autoboxing()) {
+        return false;
+      }
+      actualType = unifier.types().boxedClass(actualType).type;
+    } else if (!actualType.isReference()) {
+      // NOMUTANTS -- Defensive fallback for non-primitive, non-reference javac pseudo-types.
+      return true;
+    }
+    return unifier.types().isAssignable(actualType, erasedExpected);
   }
 
   @Override
@@ -88,8 +144,17 @@ abstract class UMatches extends UExpression {
   }
 
   static VisitorState makeVisitorState(Tree target, Unifier unifier) {
-    VisitorState state = VisitorState.createForUtilityPurposes(unifier.getContext());
-    TreePath path = TreePath.getPath(unifier.compilationUnit(), target);
+    VisitorState shared = unifier.sharedVisitorState();
+    VisitorState state =
+        shared != null ? shared : VisitorState.createForUtilityPurposes(unifier.getContext());
+    TreePath basePath = unifier.currentPath();
+    TreePath path = null;
+    if (basePath != null) {
+      path = basePath.getLeaf() == target ? basePath : TreePath.getPath(basePath, target);
+    }
+    if (path == null) {
+      path = TreePath.getPath(unifier.compilationUnit(), target);
+    }
     if (path != null) {
       state = state.withPath(path);
     }

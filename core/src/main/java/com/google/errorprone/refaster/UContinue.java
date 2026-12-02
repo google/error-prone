@@ -63,4 +63,9 @@ abstract class UContinue extends USimpleStatement implements ContinueTree {
           boundName != null && node.getLabel().contentEquals(boundName), unifier);
     }
   }
+
+  @Override
+  Kind requiredStatementKind() {
+    return Kind.CONTINUE;
+  }
 }

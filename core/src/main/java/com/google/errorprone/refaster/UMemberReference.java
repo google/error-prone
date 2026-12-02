@@ -20,6 +20,7 @@ import static com.google.errorprone.refaster.Unifier.unifications;
 
 import com.google.auto.value.AutoValue;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import com.sun.source.tree.MemberReferenceTree;
 import com.sun.source.tree.TreeVisitor;
 import com.sun.tools.javac.tree.JCTree.JCMemberReference;
@@ -58,6 +59,17 @@ abstract class UMemberReference extends UExpression implements MemberReferenceTr
         .flatMap(unifications(getQualifierExpression(), node.getQualifierExpression()))
         .flatMap(unifications(getName(), node.getName()))
         .flatMap(unifications(getTypeArguments(), node.getTypeArguments()));
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(getQualifierExpression(), argTypes, out);
+    collectRequirements(getTypeArguments(), argTypes, out);
+  }
+
+  @Override
+  RootDispatch classifyRootDispatch() {
+    return RootDispatch.ofKind(Kind.MEMBER_REFERENCE);
   }
 
   @Override

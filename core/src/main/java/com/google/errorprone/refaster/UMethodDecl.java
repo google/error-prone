@@ -20,6 +20,7 @@ import static com.google.errorprone.refaster.Unifier.unifications;
 
 import com.google.auto.value.AutoValue;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import com.sun.source.tree.MethodTree;
 import com.sun.source.tree.TreeVisitor;
 import com.sun.source.tree.TypeParameterTree;
@@ -70,6 +71,15 @@ abstract class UMethodDecl extends UTree<JCMethodDecl> implements MethodTree {
         .flatMap(unifications(getParameters(), decl.getParameters()))
         .flatMap(unifications(getThrows(), decl.getThrows()))
         .flatMap(unifications(getBody(), decl.getBody()));
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    // visitMethod unifies returnType, parameters, throws, and body (not modifiers/typeParameters).
+    collectRequirements(getReturnType(), argTypes, out);
+    collectRequirements(getParameters(), argTypes, out);
+    collectRequirements(getThrows(), argTypes, out);
+    collectRequirements(getBody(), argTypes, out);
   }
 
   @Override

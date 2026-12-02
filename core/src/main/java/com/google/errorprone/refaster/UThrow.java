@@ -17,6 +17,7 @@
 package com.google.errorprone.refaster;
 
 import com.google.auto.value.AutoValue;
+import com.google.common.collect.ImmutableMap;
 import com.sun.source.tree.ThrowTree;
 import com.sun.source.tree.TreeVisitor;
 import com.sun.tools.javac.tree.JCTree.JCThrow;
@@ -47,6 +48,16 @@ abstract class UThrow extends USimpleStatement implements ThrowTree {
   @Override
   public @Nullable Choice<Unifier> visitThrow(ThrowTree throwStmt, @Nullable Unifier unifier) {
     return getExpression().unify(throwStmt.getExpression(), unifier);
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(getExpression(), argTypes, out);
+  }
+
+  @Override
+  Kind requiredStatementKind() {
+    return Kind.THROW;
   }
 
   @Override

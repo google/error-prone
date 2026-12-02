@@ -18,6 +18,7 @@ package com.google.errorprone.refaster;
 
 import com.google.auto.value.AutoValue;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import com.sun.source.tree.BlockTree;
 import com.sun.source.tree.StatementTree;
 import com.sun.source.tree.TreeVisitor;
@@ -71,6 +72,16 @@ abstract class UBlock extends USimpleStatement implements BlockTree {
   @Override
   public Choice<Unifier> visitBlock(BlockTree block, Unifier unifier) {
     return unifyStatementList(getStatements(), block.getStatements(), unifier);
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(getStatements(), argTypes, out);
+  }
+
+  @Override
+  Kind requiredStatementKind() {
+    return Kind.BLOCK;
   }
 
   @Override

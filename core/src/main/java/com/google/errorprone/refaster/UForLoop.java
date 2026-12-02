@@ -20,6 +20,7 @@ import static com.google.errorprone.refaster.Unifier.unifications;
 
 import com.google.auto.value.AutoValue;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import com.sun.source.tree.ForLoopTree;
 import com.sun.source.tree.TreeVisitor;
 import com.sun.tools.javac.tree.JCTree.JCExpressionStatement;
@@ -63,6 +64,19 @@ abstract class UForLoop extends USimpleStatement implements ForLoopTree {
         .flatMap(unifications(getCondition(), loop.getCondition()))
         .flatMap(unifications(getUpdate(), loop.getUpdate()))
         .flatMap(unifications(getStatement(), loop.getStatement()));
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(getInitializer(), argTypes, out);
+    collectRequirements(getCondition(), argTypes, out);
+    collectRequirements(getUpdate(), argTypes, out);
+    collectRequirements(getStatement(), argTypes, out);
+  }
+
+  @Override
+  Kind requiredStatementKind() {
+    return Kind.FOR_LOOP;
   }
 
   @Override
