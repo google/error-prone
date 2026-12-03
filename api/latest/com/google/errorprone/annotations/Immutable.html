@@ -89,8 +89,8 @@ also immutable.</p>
 <li>It is <em>properly constructed</em> (the <code>this</code> reference does not escape the constructor).</li>
 </ul>
 <p>The requirement that all reference fields be immutable ensures <em>deep</em> immutability, meaning all
-contained state is also immutable. A weaker property, common with container classes, is
-<em>shallow</em> immutability, which allows some of the object's fields to point to mutable objects.
+contained state is also immutable. A weaker property, common with container classes,
+is <em>shallow</em> immutability, which allows some of the object's fields to point to mutable objects.
 One example of shallow immutability is guava's ImmutableList, which may contain mutable
 elements.</p>
 <p>It is possible to implement immutable classes with some internal mutable state, as long as
