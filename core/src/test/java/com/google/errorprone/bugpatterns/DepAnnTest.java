@@ -236,8 +236,8 @@ public class DepAnnTest {
         .doTest();
   }
 
-  // javac does not check for @deprecated in Markdown (///) doc comments (JEP 467), so DepAnn does
-  // not report an error when @Deprecated is missing.
+  // javac does not check for @deprecated in Markdown (///) doc comments (JEP 467), so DepAnn
+  // inspects Markdown doc comments directly when @Deprecated is missing.
   @Test
   public void markdownJavadoc() {
     assume().that(Runtime.version().feature()).isAtLeast(23);
@@ -249,24 +249,119 @@ public class DepAnnTest {
             package com.google.errorprone.bugpatterns.testdata;
 
             /// @deprecated
+            // BUG: Diagnostic contains: DepAnn
             public class DepAnnMarkdownJavadoc {
 
               /// @deprecated
+              // BUG: Diagnostic contains: DepAnn
               public DepAnnMarkdownJavadoc() {}
 
               /// @deprecated
+              // BUG: Diagnostic contains: DepAnn
               int myField;
 
               /// @deprecated
+              // BUG: Diagnostic contains: DepAnn
               enum Enum {
                 VALUE,
               }
 
               /// @deprecated
+              // BUG: Diagnostic contains: DepAnn
               interface Interface {}
 
               /// @deprecated
+              // BUG: Diagnostic contains: DepAnn
               public void deprecatedMethod() {}
+
+              /// Summary line.
+              ///
+              /// @deprecated use something else
+              // BUG: Diagnostic contains: DepAnn
+              public void deprecatedMethodWithSummary() {}
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void markdownNegativeCase() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    compilationHelper
+        .setArgs(JAVACOPTS)
+        .addSourceLines(
+            "DepAnnMarkdownNegativeCases.java",
+            """
+            package com.google.errorprone.bugpatterns.testdata;
+
+            public class DepAnnMarkdownNegativeCases {
+
+              /// @deprecated
+              @Deprecated
+              public void alreadyAnnotated() {}
+
+              /// This method is not @deprecated, it just mentions the tag in prose.
+              public void mentionedInProse() {}
+
+              /// Use `@deprecated` when deprecating an API.
+              public void mentionedInInlineCodeSpan() {}
+
+              /// Inline code span at the start of a line.
+              ///
+              /// `@deprecated`
+              public void codeSpanAtStartOfLine() {}
+
+              /// Example in a backtick fenced code block:
+              ///
+              /// ```java
+              /// @deprecated use something else
+              /// ```
+              public void mentionedInBacktickFencedCodeBlock() {}
+
+              /// Example in a tilde fenced code block:
+              ///
+              /// ~~~java
+              /// @deprecated use something else
+              /// ~~~
+              public void mentionedInTildeFencedCodeBlock() {}
+
+              /// Example in an indented code block:
+              ///
+              ///     @deprecated use something else
+              public void mentionedInIndentedCodeBlock() {}
+
+              /// Escaped tag at the start of a line.
+              ///
+              /// @@deprecated not a tag
+              public void escapedAtSign() {}
+
+              /// Mentions `@deprecated` alongside another block tag.
+              ///
+              /// @see Object
+              public void otherBlockTag() {}
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void markdownCheckDisabledByFlag() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    compilationHelper
+        .setArgs(ImmutableList.of("-Xlint:-dep-ann", "-XepOpt:DepAnn:CheckMarkdownJavadoc=false"))
+        .addSourceLines(
+            "Test.java",
+            """
+            public class Test {
+
+              /// @deprecated
+              public void markdownDeprecated() {}
+
+              /**
+               * @deprecated
+               */
+              // BUG: Diagnostic contains: DepAnn
+              public void traditionalDeprecated() {}
             }
             """)
         .doTest();
