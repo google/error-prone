@@ -66,6 +66,102 @@ public class OutputStreamSlowMultibyteWriteTest {
   }
 
   @Test
+  public void ignoresAbstractOutputStream() {
+    compilationHelper
+        .addSourceLines(
+            "TestClass.java",
+            """
+            import java.io.OutputStream;
+
+            abstract class TestClass extends OutputStream {
+              @Override
+              public abstract void write(int b);
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void outputStreamWithAbstractBase() {
+    compilationHelper
+        .addSourceLines(
+            "TestClass.java",
+            """
+            import java.io.IOException;
+            import java.io.OutputStream;
+
+            abstract class BaseStream extends OutputStream {
+              final OutputStream out;
+
+              BaseStream(OutputStream out) {
+                this.out = out;
+              }
+
+              @Override
+              public void write(int b) throws IOException {
+                out.write(b);
+              }
+            }
+
+            // BUG: Diagnostic contains: write(byte[], int, int)
+            final class SlowStream extends BaseStream {
+              SlowStream(OutputStream out) {
+                super(out);
+              }
+            }
+
+            final class BulkStream extends BaseStream {
+              BulkStream(OutputStream out) {
+                super(out);
+              }
+
+              @Override
+              public void write(byte[] b, int off, int len) throws IOException {
+                out.write(b, off, len);
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void filterOutputStreamWithAbstractBase() {
+    compilationHelper
+        .addSourceLines(
+            "TestClass.java",
+            """
+            import java.io.FilterOutputStream;
+            import java.io.IOException;
+            import java.io.OutputStream;
+
+            abstract class BaseFilter extends FilterOutputStream {
+              BaseFilter(OutputStream out) {
+                super(out);
+              }
+            }
+
+            // BUG: Diagnostic contains: write(byte[], int, int)
+            final class SlowFilter extends BaseFilter {
+              SlowFilter(OutputStream out) {
+                super(out);
+              }
+            }
+
+            final class BulkFilter extends BaseFilter {
+              BulkFilter(OutputStream out) {
+                super(out);
+              }
+
+              @Override
+              public void write(byte[] b, int off, int len) throws IOException {
+                out.write(b, off, len);
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
   public void overridesMultiByteWrite() {
     compilationHelper
         .addSourceLines(
@@ -137,6 +233,25 @@ public class OutputStreamSlowMultibyteWriteTest {
                 super.write(b);
               }
             }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void suppressedOnInheritedWriteInt() {
+    compilationHelper
+        .addSourceLines(
+            "TestClass.java",
+            """
+            import java.io.OutputStream;
+
+            abstract class BaseStream extends OutputStream {
+              @Override
+              @SuppressWarnings("OutputStreamSlowMultibyteWrite")
+              public void write(int b) {}
+            }
+
+            final class TestClass extends BaseStream {}
             """)
         .doTest();
   }

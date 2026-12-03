@@ -28,6 +28,7 @@ import static com.google.errorprone.suppliers.Suppliers.INT_TYPE;
 import static com.google.errorprone.suppliers.Suppliers.VOID_TYPE;
 import static com.google.errorprone.suppliers.Suppliers.arrayOf;
 import static com.google.errorprone.util.ASTHelpers.hasClassName;
+import static javax.lang.model.element.Modifier.ABSTRACT;
 
 import com.google.common.collect.ImmutableList;
 import com.google.errorprone.BugPattern;
@@ -61,6 +62,8 @@ public class OutputStreamSlowMultibyteWrite extends BugChecker implements ClassT
   private static final ClassName OUTPUT_STREAM = ClassName.of("java.io.OutputStream");
   private static final ClassName FILTER_OUTPUT_STREAM = ClassName.of("java.io.FilterOutputStream");
   private static final Matcher<ClassTree> IS_OUTPUT_STREAM = isSubtypeOf(OUTPUT_STREAM);
+  private static final Matcher<ClassTree> IS_FILTER_OUTPUT_STREAM =
+      isSubtypeOf(FILTER_OUTPUT_STREAM);
   private static final Matcher<MethodTree> WRITE_INT_METHOD =
       allOf(
           methodIsNamed("write"),
@@ -73,7 +76,8 @@ public class OutputStreamSlowMultibyteWrite extends BugChecker implements ClassT
       return Description.NO_MATCH;
     }
     ClassSymbol classSymbol = ASTHelpers.getSymbol(classTree);
-    if (classSymbol.getKind() != ElementKind.CLASS) {
+    if (classSymbol.getKind() != ElementKind.CLASS
+        || classSymbol.getModifiers().contains(ABSTRACT)) {
       return Description.NO_MATCH;
     }
     MethodTree writeInt =
@@ -83,12 +87,18 @@ public class OutputStreamSlowMultibyteWrite extends BugChecker implements ClassT
             .filter(m -> WRITE_INT_METHOD.matches(m, state))
             .findFirst()
             .orElse(null);
-    if (writeInt == null
-        && !hasClassName(classSymbol.getSuperclass().tsym, FILTER_OUTPUT_STREAM, state)) {
-      return Description.NO_MATCH;
+    Type intType = state.getSymtab().intType;
+    if (writeInt == null && !IS_FILTER_OUTPUT_STREAM.matches(classTree, state)) {
+      MethodSymbol inheritedWriteInt =
+          ASTHelpers.resolveExistingMethod(
+              state, classSymbol, WRITE.get(state), ImmutableList.of(intType), ImmutableList.of());
+      if (inheritedWriteInt == null
+          || !inheritedWriteInt.owner.getModifiers().contains(ABSTRACT)
+          || isSuppressed(inheritedWriteInt, state)) {
+        return Description.NO_MATCH;
+      }
     }
 
-    Type intType = state.getSymtab().intType;
     MethodSymbol bulkWrite =
         ASTHelpers.resolveExistingMethod(
             state,
