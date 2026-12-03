@@ -16,6 +16,8 @@
 
 package com.google.errorprone.bugpatterns;
 
+import static com.google.common.truth.TruthJUnit.assume;
+
 import com.google.common.collect.ImmutableList;
 import com.google.errorprone.CompilationTestHelper;
 import org.junit.Test;
@@ -229,6 +231,42 @@ public class DepAnnTest {
                */
               // BUG: Diagnostic contains: @Deprecated
               public void deprecatedMethood() {}
+            }
+            """)
+        .doTest();
+  }
+
+  // javac does not check for @deprecated in Markdown (///) doc comments (JEP 467), so DepAnn does
+  // not report an error when @Deprecated is missing.
+  @Test
+  public void markdownJavadoc() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    compilationHelper
+        .setArgs(JAVACOPTS)
+        .addSourceLines(
+            "DepAnnMarkdownJavadoc.java",
+            """
+            package com.google.errorprone.bugpatterns.testdata;
+
+            /// @deprecated
+            public class DepAnnMarkdownJavadoc {
+
+              /// @deprecated
+              public DepAnnMarkdownJavadoc() {}
+
+              /// @deprecated
+              int myField;
+
+              /// @deprecated
+              enum Enum {
+                VALUE,
+              }
+
+              /// @deprecated
+              interface Interface {}
+
+              /// @deprecated
+              public void deprecatedMethod() {}
             }
             """)
         .doTest();

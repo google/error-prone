@@ -169,8 +169,8 @@ public class UnnecessaryCheckNotNull extends BugChecker implements MethodInvocat
   }
 
   /// If the call to Preconditions.checkNotNull is part of an expression (assignment, return, etc.),
-  /// we substitute the argument for the method call. E.g.: `bar = Preconditions.checkNotNull(foo);
-  /// ==> bar = foo;`
+  /// we substitute the argument for the method call. E.g.: `bar =
+  /// Preconditions.checkNotNull(foo); ==> bar = foo;`
   ///
   /// If the argument to Preconditions.checkNotNull is a comparison using == or != and one of the
   /// operands is null, we call checkNotNull on the non-null operand. E.g.: `checkNotNull(a ==

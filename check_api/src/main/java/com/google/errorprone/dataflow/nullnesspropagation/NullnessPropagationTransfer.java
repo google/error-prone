@@ -388,8 +388,8 @@ class NullnessPropagationTransfer extends AbstractNullnessPropagationTransfer
   }
 
   /// The result of string concatenation is always non-null. If an operand is `null`, it is
-  /// converted to `"null"`. For more information, see JLS 15.18.1 "String Concatenation Operator
-  /// +", and 5.1.11, "String Conversion".
+  /// converted to `"null"`. For more information, see JLS 15.18.1 "String Concatenation
+  /// Operator +", and 5.1.11, "String Conversion".
   @Override
   Nullness visitStringConcatenate() {
     // TODO(b/158869538): Mark the inputs as dereferenced.

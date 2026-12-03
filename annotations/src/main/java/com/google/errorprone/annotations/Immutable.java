@@ -39,8 +39,8 @@ import java.lang.annotation.Target;
 /// - It is *properly constructed* (the `this` reference does not escape the constructor).
 ///
 /// The requirement that all reference fields be immutable ensures *deep* immutability, meaning all
-/// contained state is also immutable. A weaker property, common with container classes, is
-/// *shallow* immutability, which allows some of the object's fields to point to mutable objects.
+/// contained state is also immutable. A weaker property, common with container classes,
+/// is *shallow* immutability, which allows some of the object's fields to point to mutable objects.
 /// One example of shallow immutability is guava's ImmutableList, which may contain mutable
 /// elements.
 ///

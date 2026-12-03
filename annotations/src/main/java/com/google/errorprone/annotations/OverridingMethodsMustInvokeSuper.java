@@ -23,9 +23,9 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.Target;
 
 /// Indicates that any concrete method that overrides the annotated method, directly or indirectly,
-/// must invoke `super.theAnnotatedMethod(...)` at some point. This does not necessarily require an
-/// *unconditional* call; any matching call appearing directly within the method body (not inside an
-/// intervening class or lambda expression) is acceptable.
+/// must invoke `super.theAnnotatedMethod(...)` at some point. This does not necessarily require
+/// an *unconditional* call; any matching call appearing directly within the method body (not inside
+/// an intervening class or lambda expression) is acceptable.
 ///
 /// If the overriding method is itself overridable, applying this annotation to that method is
 /// technically redundant, but may be helpful to readers.

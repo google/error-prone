@@ -33,8 +33,8 @@ import java.lang.annotation.Target;
 /// - `field-name`: The lock is referenced by the final instance field specified by *field-name*.
 /// - `class-name.this.field-name`: For inner classes, it may be necessary to disambiguate 'this';
 ///   the *class-name.this* designation allows you to specify which 'this' reference is intended.
-/// - `class-name.field-name`: The lock is referenced by the static final field specified by
-///   *class-name.field-name*.
+/// - `class-name.field-name`: The lock is referenced by the static final field specified
+///   by *class-name.field-name*.
 /// - `method-name()`: The lock object is returned by calling the named nullary method.
 ///
 /// @deprecated the correctness of this annotation is not enforced; it will soon be removed.
