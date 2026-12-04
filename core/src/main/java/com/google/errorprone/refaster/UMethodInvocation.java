@@ -20,6 +20,7 @@ import static com.google.errorprone.refaster.Unifier.unifications;
 
 import com.google.auto.value.AutoValue;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.TreeVisitor;
 import com.sun.tools.javac.tree.JCTree.JCExpression;
@@ -68,6 +69,34 @@ public abstract class UMethodInvocation extends UExpression implements MethodInv
         .flatMap(
             unifications(
                 getArguments(), methodInvocation.getArguments(), /* allowVarargs= */ true));
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    String methodName = directMethodName();
+    if (methodName != null) {
+      out.addRequiredMethodName(methodName);
+    }
+    // visitMethodInvocation unifies only methodSelect and arguments, not typeArguments.
+    collectRequirements(getMethodSelect(), argTypes, out);
+    collectRequirements(getArguments(), argTypes, out);
+  }
+
+  @Override
+  RootDispatch classifyRootDispatch() {
+    String methodName = directMethodName();
+    return methodName != null
+        ? RootDispatch.ofMethodInvocation(methodName)
+        : RootDispatch.methodInvWildcardDispatch();
+  }
+
+  @Nullable String directMethodName() {
+    return switch (getMethodSelect()) {
+      case UMemberSelect memberSelect -> memberSelect.getIdentifier().contents();
+      case UMethodIdent methodIdent -> methodIdent.getName().contents();
+      case UStaticIdent staticIdent -> staticIdent.getName().contents();
+      default -> null;
+    };
   }
 
   @Override

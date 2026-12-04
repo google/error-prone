@@ -53,6 +53,11 @@ final class USkip extends USimpleStatement implements EmptyStatementTree {
   }
 
   @Override
+  Kind requiredStatementKind() {
+    return Kind.EMPTY_STATEMENT;
+  }
+
+  @Override
   public String toString() {
     return "USkip{}";
   }

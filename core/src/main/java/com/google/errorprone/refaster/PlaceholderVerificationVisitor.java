@@ -53,7 +53,7 @@ final class PlaceholderVerificationVisitor extends TreeScanner<Boolean, Unifier>
   }
 
   private boolean couldUnify(UExpression expr, Tree tree, Unifier unifier) {
-    return expr.unify(tree, unifier.fork()).findFirst().isPresent();
+    return expr.unify(tree, unifier.forkSkippingEarlyTypeCheck()).findFirst().isPresent();
   }
 
   @Override

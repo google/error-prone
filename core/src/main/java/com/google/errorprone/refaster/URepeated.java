@@ -39,6 +39,13 @@ abstract class URepeated extends UExpression {
     return expression().unify(node, unifier);
   }
 
+  // Inherits no-op collectRequirements() because @Repeated can match zero varargs/array elements.
+
+  @Override
+  RootDispatch classifyRootDispatch() {
+    return expression().classifyRootDispatch();
+  }
+
   @Override
   public JCExpression inline(Inliner inliner) throws CouldNotResolveImportException {
     throw new UnsupportedOperationException(

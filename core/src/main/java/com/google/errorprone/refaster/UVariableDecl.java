@@ -20,6 +20,7 @@ import static com.google.errorprone.refaster.Unifier.unifications;
 
 import com.google.auto.value.AutoValue;
 import com.google.common.base.Function;
+import com.google.common.collect.ImmutableMap;
 import com.google.errorprone.util.ASTHelpers;
 import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.ModifiersTree;
@@ -105,6 +106,28 @@ public abstract class UVariableDecl extends USimpleStatement implements Variable
                 return unifier;
               }
             });
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    // visitVariable unifies getType() for explicit types and getVariableType() for `var` targets,
+    // so when getType() is present only requirements common to both alternatives are sound.
+    TemplateRequirements varTypeReqs = new TemplateRequirements();
+    if (getVariableType() instanceof UClassType classType) {
+      varTypeReqs.addRequiredClassIdent(classType.fullyQualifiedClass().contents());
+    }
+    if (getType() != null) {
+      TemplateRequirements typeTreeReqs = new TemplateRequirements();
+      collectRequirements(getType(), argTypes, typeTreeReqs);
+      varTypeReqs.retainAll(typeTreeReqs);
+    }
+    out.addAll(varTypeReqs);
+    collectRequirements(getInitializer(), argTypes, out);
+  }
+
+  @Override
+  Kind requiredStatementKind() {
+    return Kind.VARIABLE;
   }
 
   @Override

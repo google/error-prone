@@ -19,6 +19,7 @@ package com.google.errorprone.refaster;
 import static com.google.errorprone.refaster.Unifier.unifications;
 
 import com.google.auto.value.AutoValue;
+import com.google.common.collect.ImmutableMap;
 import com.sun.source.tree.AssertTree;
 import com.sun.source.tree.TreeVisitor;
 import com.sun.tools.javac.tree.JCTree.JCStatement;
@@ -55,6 +56,17 @@ abstract class UAssert extends USimpleStatement implements AssertTree {
     return getCondition()
         .unify(node.getCondition(), unifier)
         .flatMap(unifications(getDetail(), node.getDetail()));
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(getCondition(), argTypes, out);
+    collectRequirements(getDetail(), argTypes, out);
+  }
+
+  @Override
+  Kind requiredStatementKind() {
+    return Kind.ASSERT;
   }
 
   @Override

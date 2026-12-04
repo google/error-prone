@@ -18,6 +18,7 @@ package com.google.errorprone.refaster;
 
 import com.google.common.base.Function;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Iterables;
 import com.google.errorprone.refaster.ControlFlowVisitor.Result;
 import com.sun.source.tree.IfTree;
@@ -173,6 +174,18 @@ record UIf(UExpression condition, UStatement thenStatement, @Nullable UStatement
               }
             });
     return forwardMatch.concat(backwardMatch);
+  }
+
+  // Dispatched from UTree because record UIf cannot extend UTree/USimpleStatement.
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    UTree.collectRequirements(getCondition(), argTypes, out);
+    UTree.collectRequirements(getThenStatement(), argTypes, out);
+    UTree.collectRequirements(getElseStatement(), argTypes, out);
+  }
+
+  // Dispatched from UTree because record UIf cannot extend USimpleStatement.
+  Kind requiredStatementKind() {
+    return Kind.IF;
   }
 
   @Override

@@ -19,6 +19,7 @@ package com.google.errorprone.refaster;
 import static com.google.errorprone.refaster.Unifier.unifications;
 
 import com.google.auto.value.AutoValue;
+import com.google.common.collect.ImmutableMap;
 import com.sun.source.tree.EnhancedForLoopTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.TreeVisitor;
@@ -77,5 +78,17 @@ abstract class UEnhancedForLoop extends USimpleStatement implements EnhancedForL
         .unify(loop.getVariable(), unifier)
         .flatMap(unifications(getExpression(), loop.getExpression()))
         .flatMap(unifications(getStatement(), loop.getStatement()));
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(getVariable(), argTypes, out);
+    collectRequirements(getExpression(), argTypes, out);
+    collectRequirements(getStatement(), argTypes, out);
+  }
+
+  @Override
+  Kind requiredStatementKind() {
+    return Kind.ENHANCED_FOR_LOOP;
   }
 }

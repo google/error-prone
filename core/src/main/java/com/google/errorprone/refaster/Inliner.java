@@ -24,7 +24,6 @@ import com.google.common.collect.Sets;
 import com.google.errorprone.refaster.UTypeVar.TypeWithExpression;
 import com.google.errorprone.util.ASTHelpers;
 import com.sun.source.util.TreePath;
-import com.sun.tools.javac.code.Symbol;
 import com.sun.tools.javac.code.Symbol.ClassSymbol;
 import com.sun.tools.javac.code.Symbol.PackageSymbol;
 import com.sun.tools.javac.code.Symbol.TypeSymbol;
@@ -97,17 +96,12 @@ public final class Inliner {
 
   public ClassSymbol resolveClass(CharSequence qualifiedClass)
       throws CouldNotResolveImportException {
-    try {
-      Symbol symbol =
-          JavaCompiler.instance(context).resolveBinaryNameOrIdent(qualifiedClass.toString());
-      if (symbol.equals(symtab().errSymbol) || !(symbol instanceof ClassSymbol classSymbol)) {
-        throw new CouldNotResolveImportException(qualifiedClass);
-      } else {
-        return classSymbol;
-      }
-    } catch (NullPointerException e) {
+    ClassSymbol classSymbol =
+        Unifier.resolveClassOrNull(JavaCompiler.instance(context), symtab(), qualifiedClass);
+    if (classSymbol == null) {
       throw new CouldNotResolveImportException(qualifiedClass);
     }
+    return classSymbol;
   }
 
   public Context getContext() {

@@ -19,6 +19,7 @@ package com.google.errorprone.refaster;
 import static com.google.errorprone.refaster.Unifier.unifyNullable;
 
 import com.google.auto.value.AutoValue;
+import com.google.common.collect.ImmutableMap;
 import com.sun.source.tree.ReturnTree;
 import com.sun.source.tree.TreeVisitor;
 import com.sun.tools.javac.tree.JCTree.JCReturn;
@@ -54,5 +55,15 @@ public abstract class UReturn extends USimpleStatement implements ReturnTree {
   @Override
   public @Nullable Choice<Unifier> visitReturn(ReturnTree ret, @Nullable Unifier unifier) {
     return unifyNullable(unifier, getExpression(), ret.getExpression());
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(getExpression(), argTypes, out);
+  }
+
+  @Override
+  Kind requiredStatementKind() {
+    return Kind.RETURN;
   }
 }

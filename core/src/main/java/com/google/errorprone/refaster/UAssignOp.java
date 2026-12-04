@@ -21,6 +21,7 @@ import static com.google.errorprone.refaster.Unifier.unifications;
 
 import com.google.auto.value.AutoValue;
 import com.google.common.collect.ImmutableBiMap;
+import com.google.common.collect.ImmutableMap;
 import com.sun.source.tree.CompoundAssignmentTree;
 import com.sun.source.tree.TreeVisitor;
 import com.sun.tools.javac.tree.JCTree;
@@ -83,5 +84,16 @@ abstract class UAssignOp extends UExpression implements CompoundAssignmentTree {
     return Choice.condition(getKind() == assignOp.getKind(), unifier)
         .flatMap(unifications(getVariable(), assignOp.getVariable()))
         .flatMap(unifications(getExpression(), assignOp.getExpression()));
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(getVariable(), argTypes, out);
+    collectRequirements(getExpression(), argTypes, out);
+  }
+
+  @Override
+  RootDispatch classifyRootDispatch() {
+    return RootDispatch.ofKind(getKind());
   }
 }

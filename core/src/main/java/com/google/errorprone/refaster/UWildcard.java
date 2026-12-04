@@ -22,6 +22,7 @@ import static com.google.errorprone.refaster.Unifier.unifications;
 import com.google.auto.value.AutoValue;
 import com.google.common.collect.EnumBiMap;
 import com.google.common.collect.ImmutableBiMap;
+import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Maps;
 import com.sun.source.tree.TreeVisitor;
 import com.sun.source.tree.WildcardTree;
@@ -75,5 +76,15 @@ abstract class UWildcard extends UExpression implements WildcardTree {
   public Choice<Unifier> visitWildcard(WildcardTree node, Unifier unifier) {
     return Choice.condition(getKind() == node.getKind(), unifier)
         .flatMap(unifications(getBound(), node.getBound()));
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(getBound(), argTypes, out);
+  }
+
+  @Override
+  RootDispatch classifyRootDispatch() {
+    return RootDispatch.ofKind(getKind());
   }
 }

@@ -17,6 +17,7 @@
 package com.google.errorprone.refaster;
 
 import com.google.auto.value.AutoValue;
+import com.google.common.collect.ImmutableMap;
 import com.sun.source.tree.ExpressionStatementTree;
 import com.sun.source.tree.TreeVisitor;
 import com.sun.tools.javac.tree.JCTree.JCExpressionStatement;
@@ -38,6 +39,16 @@ abstract class UExpressionStatement extends USimpleStatement implements Expressi
   public @Nullable Choice<Unifier> visitExpressionStatement(
       ExpressionStatementTree expressionStatement, @Nullable Unifier unifier) {
     return getExpression().unify(expressionStatement.getExpression(), unifier);
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(getExpression(), argTypes, out);
+  }
+
+  @Override
+  Kind requiredStatementKind() {
+    return Kind.EXPRESSION_STATEMENT;
   }
 
   @Override

@@ -18,6 +18,7 @@ package com.google.errorprone.refaster;
 
 import com.google.auto.value.AutoValue;
 import com.google.auto.value.extension.memoized.Memoized;
+import com.google.common.collect.ImmutableMap;
 import com.google.errorprone.util.ASTHelpers;
 import com.sun.source.tree.IdentifierTree;
 import com.sun.source.tree.Tree;
@@ -99,5 +100,13 @@ public abstract class UFreeIdent extends UIdent {
       }
     }
     return Choice.none();
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    UType argType = argTypes.get(getName().contents());
+    if (argType instanceof UClassType classType) {
+      out.addRequiredNonNullArgClass(classType.fullyQualifiedClass().contents());
+    }
   }
 }

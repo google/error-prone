@@ -109,6 +109,13 @@ public abstract class ULiteral extends UExpression implements LiteralTree {
   }
 
   @Override
+  RootDispatch classifyRootDispatch() {
+    return getValue() instanceof Number
+        ? RootDispatch.numericLiteralDispatch()
+        : RootDispatch.ofKind(getKind());
+  }
+
+  @Override
   public <R, D> R accept(TreeVisitor<R, D> visitor, D data) {
     return visitor.visitLiteral(this, data);
   }

@@ -21,6 +21,7 @@ import static com.google.errorprone.refaster.Unifier.unifyList;
 import com.google.auto.value.AutoValue;
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import com.sun.source.tree.IntersectionTypeTree;
 import com.sun.source.tree.TreeVisitor;
 import com.sun.tools.javac.tree.JCTree.JCTypeIntersection;
@@ -60,5 +61,15 @@ abstract class UIntersectionType extends UExpression implements IntersectionType
   @Override
   public Choice<Unifier> visitIntersectionType(IntersectionTypeTree node, Unifier unifier) {
     return unifyList(unifier, getBounds(), node.getBounds());
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(getBounds(), argTypes, out);
+  }
+
+  @Override
+  RootDispatch classifyRootDispatch() {
+    return RootDispatch.ofKind(Kind.INTERSECTION_TYPE);
   }
 }

@@ -52,6 +52,11 @@ abstract class UPrimitiveTypeTree extends UExpression implements PrimitiveTypeTr
   }
 
   @Override
+  RootDispatch classifyRootDispatch() {
+    return RootDispatch.ofKind(Kind.PRIMITIVE_TYPE);
+  }
+
+  @Override
   public Kind getKind() {
     return Kind.PRIMITIVE_TYPE;
   }

@@ -56,6 +56,11 @@ abstract class ULocalVarIdent extends UIdent {
   }
 
   @Override
+  RootDispatch classifyRootDispatch() {
+    return RootDispatch.ofKind(Kind.IDENTIFIER);
+  }
+
+  @Override
   public JCIdent inline(Inliner inliner) throws CouldNotResolveImportException {
     Optional<LocalVarBinding> binding = inliner.getOptionalBinding(key());
     return inliner
