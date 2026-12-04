@@ -9,12 +9,18 @@ on:
 
 permissions: {}
 
+concurrency:
+  group: release-error-prone-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build-maven-jars:
+    if: github.repository == 'google/error-prone'
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    steps:          
+      id-token: write
+    steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,55 +46,123 @@ jobs:
           java-version: 21
           distribution: 'zulu'
           cache: 'maven'
-          server-id: central
-          server-username: CI_DEPLOY_USERNAME
-          server-password: CI_DEPLOY_PASSWORD
           gpg-private-key: ${{ secrets.GPG_SIGNING_KEY }}
           gpg-passphrase: MAVEN_GPG_PASSPHRASE
 
-      - name: Set up Maven 3.9.16
+      - name: Validate and bump version number
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          V=3.9.16
-          SHA512=831a8591fe20c8243b1dbe7d71e3244f31d1665b0804b2e825e38cbbe5ce0cafb8338851f90780735568773e0a6cd07bbec107cda0b896b008b861075358b6f6
-          URL=https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/$V/apache-maven-$V-bin.tar.gz
-          curl -fsSL "$URL" -o /tmp/maven.tgz
-          echo "$SHA512  /tmp/maven.tgz" | sha512sum -c -
-          tar xzf /tmp/maven.tgz -C "$HOME"
-          echo "$HOME/apache-maven-$V/bin" >> "$GITHUB_PATH"
-
-      - name: Bump Version Number
-        run: |
-          mvn --no-transfer-progress versions:set versions:commit -DnewVersion="${GITHUB_EVENT_INPUTS_VERSION}"
+          if [[ ! "${RELEASE_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "ERROR: Invalid release version format: ${RELEASE_VERSION}" >&2
+            exit 1
+          fi
+          mvn --no-transfer-progress versions:set versions:commit -DnewVersion="${RELEASE_VERSION}"
           git ls-files | grep 'pom.xml$' | xargs git add
           git config --global user.email "${GITHUB_ACTOR}@users.noreply.github.com"
           git config --global user.name "${GITHUB_ACTOR}"
-          git commit -m "Release Error Prone ${GITHUB_EVENT_INPUTS_VERSION}"
-          git tag "v${GITHUB_EVENT_INPUTS_VERSION}"
-          echo "TARGET_COMMITISH=$(git rev-parse HEAD)" >> $GITHUB_ENV
-          git remote set-url origin https://${GITHUB_ACTOR}:${{ secrets.GITHUB_TOKEN }}@github.com/google/error-prone.git
+          git commit -m "Release Error Prone ${RELEASE_VERSION}"
+          git tag "v${RELEASE_VERSION}"
+          echo "TARGET_COMMITISH=$(git rev-parse HEAD)" >> "${GITHUB_ENV}"
+
+      - name: Authenticate to Google Cloud (OSS Exit Gate)
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: "projects/305452601764/locations/global/workloadIdentityPools/builders/providers/github"
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+
+      - name: Clear stale Artifact Registry versions (version-scoped)
+        shell: bash
         env:
-          GITHUB_EVENT_INPUTS_VERSION: ${{ github.event.inputs.version }}
-          
-      - name: Deploy to Sonatype
+          AR_PROJECT: "oss-exit-gate-prod"
+          AR_LOCATION: "us"
+          AR_REPO: "error-prone--mavencentral"
+          PKG_NAMESPACE: "com.google.errorprone"
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          packages_json="$(gcloud artifacts packages list \
+            --project="${AR_PROJECT}" --location="${AR_LOCATION}" --repository="${AR_REPO}" \
+            --format=json)"
+          for artifact in \
+            error_prone_annotation \
+            error_prone_annotations \
+            error_prone_check_api \
+            error_prone_core \
+            error_prone_docgen \
+            error_prone_docgen_processor \
+            error_prone_parent \
+            error_prone_refaster \
+            error_prone_test_helpers \
+            error_prone_type_annotations; do
+            ar_pkg="${PKG_NAMESPACE}:${artifact}"
+            existing_pkg="$(printf '%s' "${packages_json}" | jq -r --arg pkg "${ar_pkg}" \
+              '.[] | select(.name == $pkg or (.name | endswith("/packages/" + $pkg))) | .name')"
+            if [ -n "${existing_pkg}" ]; then
+              existing_ver="$(gcloud artifacts versions list \
+                --project="${AR_PROJECT}" --location="${AR_LOCATION}" --repository="${AR_REPO}" \
+                --package="${ar_pkg}" --format=json | jq -r --arg ver "${RELEASE_VERSION}" \
+                  '.[] | select(.name == $ver or (.name | endswith("/versions/" + $ver))) | .name')"
+              if [ -n "${existing_ver}" ]; then
+                gcloud artifacts versions delete "${RELEASE_VERSION}" \
+                  --project="${AR_PROJECT}" --location="${AR_LOCATION}" --repository="${AR_REPO}" \
+                  --package="${ar_pkg}" --quiet
+              fi
+            fi
+          done
+
+      - name: Stage signed artifacts to OSS Exit Gate Artifact Registry
+        shell: bash
         env:
-          CI_DEPLOY_USERNAME: ${{ secrets.CI_DEPLOY_USERNAME }}
-          CI_DEPLOY_PASSWORD: ${{ secrets.CI_DEPLOY_PASSWORD }}
-          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
-        run:
-          mvn --no-transfer-progress -P release clean deploy -Dgpg.passphrase="${{ secrets.GPG_PASSPHRASE }}"
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          mvn --no-transfer-progress -P release -Dbypass-oss-exit-gate=false clean deploy
+
+      - name: Upload OSS Exit Gate release manifest
+        shell: bash
+        env:
+          PKG_NAMESPACE: "com.google.errorprone"
+          RELEASE_VERSION: ${{ inputs.version }}
+          MANIFEST_BUCKET: "gs://oss-exit-gate-prod-projects-bucket/error-prone/mavencentral/manifests"
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          umask 077
+          manifest="${RUNNER_TEMP}/manifest-error-prone-${RELEASE_VERSION}-${RUN_ID}-${RUN_ATTEMPT}.json"
+          trap 'rm -f "${manifest}"' EXIT
+          jq -n \
+            --arg ns "${PKG_NAMESPACE}" \
+            --arg ver "${RELEASE_VERSION}" \
+            --argjson artifacts '["error_prone_annotation","error_prone_annotations","error_prone_check_api","error_prone_core","error_prone_docgen","error_prone_docgen_processor","error_prone_parent","error_prone_refaster","error_prone_test_helpers","error_prone_type_annotations"]' \
+            '{publish_all: false, publishing_groups: [{namespace: $ns, packages: ($artifacts | map({name: ., version: $ver}))}]}' \
+            > "${manifest}"
+          unset CLOUDSDK_CORE_PROJECT
+          gcloud storage cp --if-generation-match=0 "${manifest}" \
+            "${MANIFEST_BUCKET}/manifest-error-prone-${RELEASE_VERSION}-${RUN_ID}-${RUN_ATTEMPT}.json"
 
       - name: Push tag
-        run: |
-          git push origin "v${GITHUB_EVENT_INPUTS_VERSION}"
+        shell: bash
         env:
-          GITHUB_EVENT_INPUTS_VERSION: ${{ github.event.inputs.version }}
-          
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          auth_b64="$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 -w0)"
+          echo "::add-mask::${auth_b64}"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth_b64}" \
+            push origin "v${RELEASE_VERSION}"
+
       - name: Draft Release Entry
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
           draft: true
-          name: Error Prone ${{ github.event.inputs.version }} 
+          name: "Error Prone ${{ inputs.version }}"
           generate_release_notes: true
-          tag_name: "v${{ github.event.inputs.version }}"
+          tag_name: "v${{ inputs.version }}"
           target_commitish: ${{ env.TARGET_COMMITISH }}
