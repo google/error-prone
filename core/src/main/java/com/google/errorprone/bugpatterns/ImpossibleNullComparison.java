@@ -179,7 +179,6 @@ public final class ImpossibleNullComparison extends BugChecker
   private final boolean checkPrimitives;
   private final boolean checkValueOf;
   private final boolean checkOrBuilder;
-  private final boolean checkObjectsMethods;
 
   @Inject
   ImpossibleNullComparison(ErrorProneFlags flags) {
@@ -188,8 +187,6 @@ public final class ImpossibleNullComparison extends BugChecker
     this.checkPrimitives = flags.getBoolean("ImmutableNullComparison:CheckPrimitives").orElse(true);
     this.checkValueOf = flags.getBoolean("ImpossibleNullComparison:CheckValueOf").orElse(true);
     this.checkOrBuilder = flags.getBoolean("ImpossibleNullComparison:CheckOrBuilder").orElse(true);
-    this.checkObjectsMethods =
-        flags.getBoolean("ImpossibleNullComparison:CheckObjectsMethods").orElse(true);
   }
 
   @Override
@@ -314,7 +311,7 @@ public final class ImpossibleNullComparison extends BugChecker
       } else if (matchTestAssertions && TRUTH_NOT_NULL.matches(node, subState)) {
         argument = getOnlyElement(((MethodInvocationTree) getReceiver(node)).getArguments());
         problemType = ProblemUsage.TRUTH;
-      } else if (checkObjectsMethods && staticEqualsInvocation().matches(node, subState)) {
+      } else if (staticEqualsInvocation().matches(node, subState)) {
         var arg0 = node.getArguments().get(0);
         var arg1 = node.getArguments().get(1);
         if (isNull(arg0)) {
@@ -325,10 +322,10 @@ public final class ImpossibleNullComparison extends BugChecker
           return super.visitMethodInvocation(node, null);
         }
         problemType = ProblemUsage.IS_NULL;
-      } else if (checkObjectsMethods && OBJECTS_IS_NULL.matches(node, subState)) {
+      } else if (OBJECTS_IS_NULL.matches(node, subState)) {
         argument = getOnlyElement(node.getArguments());
         problemType = ProblemUsage.IS_NULL;
-      } else if (checkObjectsMethods && OBJECTS_NON_NULL.matches(node, subState)) {
+      } else if (OBJECTS_NON_NULL.matches(node, subState)) {
         argument = getOnlyElement(node.getArguments());
         problemType = ProblemUsage.NON_NULL;
       } else {
