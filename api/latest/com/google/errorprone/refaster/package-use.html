@@ -121,6 +121,16 @@ tree from a <code>UTree</code> based on a set of substitutions.</div>
 <div class="block">A representation of an entire Refaster rule, corresponding to a class with @BeforeTemplates
 and @AfterTemplates.</div>
 </div>
+<div class="col-first even-row-color"><a href="class-use/RefasterRuleIndex.html#com.google.errorprone.refaster">RefasterRuleIndex</a></div>
+<div class="col-last even-row-color">
+<div class="block">Immutable index over a collection of <a href="RefasterRule.html" title="class in com.google.errorprone.refaster"><code>RefasterRule</code></a>s that executes all rules in a single
+AST pass using per-compilation-unit AST symbol and type-closure pre-filtering, two-level <code>
+(Tree.Kind, methodName)</code> dispatch, and hoisted lexical <code>@SuppressWarnings</code> tracking.</div>
+</div>
+<div class="col-first odd-row-color"><a href="class-use/RefasterRuleIndex.RuleEntry.html#com.google.errorprone.refaster">RefasterRuleIndex.RuleEntry</a></div>
+<div class="col-last odd-row-color">
+<div class="block">Associates a caller-defined key with a <a href="RefasterRule.html" title="class in com.google.errorprone.refaster"><code>RefasterRule</code></a> inside a <a href="RefasterRuleIndex.html" title="class in com.google.errorprone.refaster"><code>RefasterRuleIndex</code></a>.</div>
+</div>
 <div class="col-first even-row-color"><a href="class-use/StringName.html#com.google.errorprone.refaster">StringName</a></div>
 <div class="col-last even-row-color">
 <div class="block">A simple wrapper to view a <code>String</code> as a <code>Name</code>.</div>

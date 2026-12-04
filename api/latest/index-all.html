@@ -939,11 +939,20 @@ specified template expressions, in order, and succeed at the first match.</div>
 <dd>&nbsp;</dd>
 <dt><a href="com/google/errorprone/scanner/ErrorProneScannerTransformer.html#apply(com.sun.source.util.TreePath,com.sun.tools.javac.util.Context,com.google.errorprone.DescriptionListener)" class="member-name-link">apply(TreePath, Context, DescriptionListener)</a> - Method in class com.google.errorprone.scanner.<a href="com/google/errorprone/scanner/ErrorProneScannerTransformer.html" title="class in com.google.errorprone.scanner">ErrorProneScannerTransformer</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="com/google/errorprone/refaster/RefasterRuleIndex.html#apply(com.sun.source.util.TreePath,com.sun.tools.javac.util.Context,java.util.function.BiConsumer)" class="member-name-link">apply(TreePath, Context, BiConsumer)</a> - Method in class com.google.errorprone.refaster.<a href="com/google/errorprone/refaster/RefasterRuleIndex.html" title="class in com.google.errorprone.refaster">RefasterRuleIndex</a></dt>
+<dd>
+<div class="block">Applies all indexed rules to <code>path</code>, forwarding matches to <code>listener</code>.</div>
+</dd>
 <dt><a href="com/google/errorprone/predicates/TypePredicate.html#apply(com.sun.tools.javac.code.Type,com.google.errorprone.VisitorState)" class="member-name-link">apply(Type, VisitorState)</a> - Method in interface com.google.errorprone.predicates.<a href="com/google/errorprone/predicates/TypePredicate.html" title="interface in com.google.errorprone.predicates">TypePredicate</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="com/google/errorprone/fixes/AppliedFix.html#apply(java.lang.CharSequence,com.google.errorprone.fixes.ErrorProneEndPosTable,com.google.errorprone.fixes.Fix)" class="member-name-link">apply(CharSequence, ErrorProneEndPosTable, Fix)</a> - Static method in record class com.google.errorprone.fixes.<a href="com/google/errorprone/fixes/AppliedFix.html" title="class in com.google.errorprone.fixes">AppliedFix</a></dt>
 <dd>
 <div class="block">Applies the suggestedFix to the source.</div>
+</dd>
+<dt><a href="com/google/errorprone/refaster/RefasterRuleIndex.html#applyAll(com.sun.tools.javac.tree.JCTree.JCCompilationUnit,java.lang.Iterable,com.sun.tools.javac.util.Context,java.util.function.Predicate,java.util.function.BiConsumer,java.util.function.BiConsumer)" class="member-name-link">applyAll(JCTree.JCCompilationUnit, Iterable, Context, Predicate, BiConsumer, BiConsumer)</a> - Method in class com.google.errorprone.refaster.<a href="com/google/errorprone/refaster/RefasterRuleIndex.html" title="class in com.google.errorprone.refaster">RefasterRuleIndex</a></dt>
+<dd>
+<div class="block">Applies all indexed rules accepted by <code>entryFilter</code> across <code>paths</code> in a single AST
+pass per path.</div>
 </dd>
 <dt><a href="com/google/errorprone/apply/DescriptionBasedDiff.html#applyDifferences(com.google.errorprone.apply.SourceFile)" class="member-name-link">applyDifferences(SourceFile)</a> - Method in class com.google.errorprone.apply.<a href="com/google/errorprone/apply/DescriptionBasedDiff.html" title="class in com.google.errorprone.apply">DescriptionBasedDiff</a></dt>
 <dd>&nbsp;</dd>
@@ -2925,6 +2934,10 @@ inlined as an identifier.</div>
 <dd>&nbsp;</dd>
 <dt><a href="com/google/errorprone/BugCheckerInfo.html#create(java.lang.Class)" class="member-name-link">create(Class)</a> - Static method in class com.google.errorprone.<a href="com/google/errorprone/BugCheckerInfo.html" title="class in com.google.errorprone">BugCheckerInfo</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="com/google/errorprone/refaster/RefasterRuleIndex.html#create(java.lang.Iterable)" class="member-name-link">create(Iterable)</a> - Static method in class com.google.errorprone.refaster.<a href="com/google/errorprone/refaster/RefasterRuleIndex.html" title="class in com.google.errorprone.refaster">RefasterRuleIndex</a></dt>
+<dd>
+<div class="block">Builds an immutable index over the given <a href="com/google/errorprone/refaster/RefasterRuleIndex.RuleEntry.html" title="class in com.google.errorprone.refaster"><code>RefasterRuleIndex.RuleEntry</code></a> sequence.</div>
+</dd>
 <dt><a href="com/google/errorprone/refaster/UAnyOf.html#create(java.lang.Iterable)" class="member-name-link">create(Iterable)</a> - Static method in class com.google.errorprone.refaster.<a href="com/google/errorprone/refaster/UAnyOf.html" title="class in com.google.errorprone.refaster">UAnyOf</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="com/google/errorprone/refaster/BlockTemplate.html#create(java.lang.Iterable,java.util.Map,com.google.errorprone.refaster.UStatement...)" class="member-name-link">create(Iterable, Map, UStatement...)</a> - Static method in class com.google.errorprone.refaster.<a href="com/google/errorprone/refaster/BlockTemplate.html" title="class in com.google.errorprone.refaster">BlockTemplate</a></dt>
@@ -3920,6 +3933,10 @@ which accepts a <code>&lt;long, TimeUnit&gt;</code> pair.</div>
 <div class="block">Indicates whether some other object is "equal to" this one.</div>
 </dd>
 <dt><a href="com/google/errorprone/refaster/LocalVarBinding.html#equals(java.lang.Object)" class="member-name-link">equals(Object)</a> - Method in record class com.google.errorprone.refaster.<a href="com/google/errorprone/refaster/LocalVarBinding.html" title="class in com.google.errorprone.refaster">LocalVarBinding</a></dt>
+<dd>
+<div class="block">Indicates whether some other object is "equal to" this one.</div>
+</dd>
+<dt><a href="com/google/errorprone/refaster/RefasterRuleIndex.RuleEntry.html#equals(java.lang.Object)" class="member-name-link">equals(Object)</a> - Method in record class com.google.errorprone.refaster.<a href="com/google/errorprone/refaster/RefasterRuleIndex.RuleEntry.html" title="class in com.google.errorprone.refaster">RefasterRuleIndex.RuleEntry</a></dt>
 <dd>
 <div class="block">Indicates whether some other object is "equal to" this one.</div>
 </dd>
@@ -6893,6 +6910,10 @@ key, or a <code>BiMap</code> value.</div>
 <dd>
 <div class="block">Returns a hash code value for this object.</div>
 </dd>
+<dt><a href="com/google/errorprone/refaster/RefasterRuleIndex.RuleEntry.html#hashCode()" class="member-name-link">hashCode()</a> - Method in record class com.google.errorprone.refaster.<a href="com/google/errorprone/refaster/RefasterRuleIndex.RuleEntry.html" title="class in com.google.errorprone.refaster">RefasterRuleIndex.RuleEntry</a></dt>
+<dd>
+<div class="block">Returns a hash code value for this object.</div>
+</dd>
 <dt><a href="com/google/errorprone/refaster/UStatement.UnifierWithUnconsumedStatements.html#hashCode()" class="member-name-link">hashCode()</a> - Method in record class com.google.errorprone.refaster.<a href="com/google/errorprone/refaster/UStatement.UnifierWithUnconsumedStatements.html" title="class in com.google.errorprone.refaster">UStatement.UnifierWithUnconsumedStatements</a></dt>
 <dd>
 <div class="block">Returns a hash code value for this object.</div>
@@ -8681,6 +8702,10 @@ type, and name should not be modified.</div>
 <dd>
 <div class="block">Reject overlapping inserts, but treat duplicate inserts (same text at same position)
 specially.</div>
+</dd>
+<dt><a href="com/google/errorprone/refaster/RefasterRuleIndex.RuleEntry.html#key()" class="member-name-link">key()</a> - Method in record class com.google.errorprone.refaster.<a href="com/google/errorprone/refaster/RefasterRuleIndex.RuleEntry.html" title="class in com.google.errorprone.refaster">RefasterRuleIndex.RuleEntry</a></dt>
+<dd>
+<div class="block">Returns the value of the <code>key</code> record component.</div>
 </dd>
 <dt><a href="com/google/errorprone/refaster/UFreeIdent.html#key()" class="member-name-link">key()</a> - Method in class com.google.errorprone.refaster.<a href="com/google/errorprone/refaster/UFreeIdent.html" title="class in com.google.errorprone.refaster">UFreeIdent</a></dt>
 <dd>&nbsp;</dd>
@@ -13631,6 +13656,16 @@ and @AfterTemplates.</div>
 <div class="block">TaskListener that receives compilation of a Refaster rule class and outputs a serialized
 analyzer to the specified path.</div>
 </dd>
+<dt><a href="com/google/errorprone/refaster/RefasterRuleIndex.html" class="type-name-link" title="class in com.google.errorprone.refaster">RefasterRuleIndex&lt;K&gt;</a> - Class in <a href="com/google/errorprone/refaster/package-summary.html">com.google.errorprone.refaster</a></dt>
+<dd>
+<div class="block">Immutable index over a collection of <a href="com/google/errorprone/refaster/RefasterRule.html" title="class in com.google.errorprone.refaster"><code>RefasterRule</code></a>s that executes all rules in a single
+AST pass using per-compilation-unit AST symbol and type-closure pre-filtering, two-level <code>
+(Tree.Kind, methodName)</code> dispatch, and hoisted lexical <code>@SuppressWarnings</code> tracking.</div>
+</dd>
+<dt><a href="com/google/errorprone/refaster/RefasterRuleIndex.RuleEntry.html" class="type-name-link" title="class in com.google.errorprone.refaster">RefasterRuleIndex.RuleEntry&lt;K&gt;</a> - Record Class in <a href="com/google/errorprone/refaster/package-summary.html">com.google.errorprone.refaster</a></dt>
+<dd>
+<div class="block">Associates a caller-defined key with a <a href="com/google/errorprone/refaster/RefasterRule.html" title="class in com.google.errorprone.refaster"><code>RefasterRule</code></a> inside a <a href="com/google/errorprone/refaster/RefasterRuleIndex.html" title="class in com.google.errorprone.refaster"><code>RefasterRuleIndex</code></a>.</div>
+</dd>
 <dt><a href="com/google/errorprone/bugpatterns/ReferenceEquality.html" class="type-name-link" title="class in com.google.errorprone.bugpatterns">ReferenceEquality</a> - Class in <a href="com/google/errorprone/bugpatterns/package-summary.html">com.google.errorprone.bugpatterns</a></dt>
 <dd>
 <div class="block">A <a href="com/google/errorprone/bugpatterns/BugChecker.html" title="class in com.google.errorprone.bugpatterns"><code>BugChecker</code></a>; see the associated <a href="com/google/errorprone/BugPattern.html" title="annotation interface in com.google.errorprone"><code>BugPattern</code></a> annotation for details.</div>
@@ -14099,9 +14134,17 @@ the method as @Nullable.</div>
 <dd>
 <div class="block">Returns the value of the <a href="./com/google/errorprone/bugpatterns/checkreturnvalue/ResultUseRule.Evaluation.html#param-rule"><code>rule</code></a> record component.</div>
 </dd>
+<dt><a href="com/google/errorprone/refaster/RefasterRuleIndex.RuleEntry.html#rule()" class="member-name-link">rule()</a> - Method in record class com.google.errorprone.refaster.<a href="com/google/errorprone/refaster/RefasterRuleIndex.RuleEntry.html" title="class in com.google.errorprone.refaster">RefasterRuleIndex.RuleEntry</a></dt>
+<dd>
+<div class="block">Returns the value of the <code>rule</code> record component.</div>
+</dd>
 <dt><a href="com/google/errorprone/matchers/method/MethodInvocationMatcher.Rule.html#%3Cinit%3E(com.google.common.collect.ImmutableMap)" class="member-name-link">Rule(ImmutableMap)</a> - Constructor for record class com.google.errorprone.matchers.method.<a href="com/google/errorprone/matchers/method/MethodInvocationMatcher.Rule.html" title="class in com.google.errorprone.matchers.method">MethodInvocationMatcher.Rule</a></dt>
 <dd>
 <div class="block">Creates an instance of a <code>Rule</code> record class.</div>
+</dd>
+<dt><a href="com/google/errorprone/refaster/RefasterRuleIndex.RuleEntry.html#%3Cinit%3E(K,com.google.errorprone.refaster.RefasterRule)" class="member-name-link">RuleEntry(K, RefasterRule)</a> - Constructor for record class com.google.errorprone.refaster.<a href="com/google/errorprone/refaster/RefasterRuleIndex.RuleEntry.html" title="class in com.google.errorprone.refaster">RefasterRuleIndex.RuleEntry</a></dt>
+<dd>
+<div class="block">Creates an instance of a <code>RuleEntry</code> record class.</div>
 </dd>
 <dt><a href="com/google/errorprone/bugpatterns/RuleNotRun.html" class="type-name-link" title="class in com.google.errorprone.bugpatterns">RuleNotRun</a> - Class in <a href="com/google/errorprone/bugpatterns/package-summary.html">com.google.errorprone.bugpatterns</a></dt>
 <dd>
@@ -15690,6 +15733,10 @@ true, or else a span that records nothing.</div>
 </dd>
 <dt><a href="com/google/errorprone/refaster/RefasterRule.html#toString()" class="member-name-link">toString()</a> - Method in class com.google.errorprone.refaster.<a href="com/google/errorprone/refaster/RefasterRule.html" title="class in com.google.errorprone.refaster">RefasterRule</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="com/google/errorprone/refaster/RefasterRuleIndex.RuleEntry.html#toString()" class="member-name-link">toString()</a> - Method in record class com.google.errorprone.refaster.<a href="com/google/errorprone/refaster/RefasterRuleIndex.RuleEntry.html" title="class in com.google.errorprone.refaster">RefasterRuleIndex.RuleEntry</a></dt>
+<dd>
+<div class="block">Returns a string representation of this record class.</div>
+</dd>
 <dt><a href="com/google/errorprone/refaster/StringName.html#toString()" class="member-name-link">toString()</a> - Method in class com.google.errorprone.refaster.<a href="com/google/errorprone/refaster/StringName.html" title="class in com.google.errorprone.refaster">StringName</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="com/google/errorprone/refaster/Unifier.html#toString()" class="member-name-link">toString()</a> - Method in class com.google.errorprone.refaster.<a href="com/google/errorprone/refaster/Unifier.html" title="class in com.google.errorprone.refaster">Unifier</a></dt>

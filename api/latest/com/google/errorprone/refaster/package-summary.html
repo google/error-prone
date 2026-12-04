@@ -157,6 +157,16 @@ and @AfterTemplates.</div>
 <div class="block">TaskListener that receives compilation of a Refaster rule class and outputs a serialized
 analyzer to the specified path.</div>
 </div>
+<div class="col-first even-row-color class-summary class-summary-tab2"><a href="RefasterRuleIndex.html" title="class in com.google.errorprone.refaster">RefasterRuleIndex</a>&lt;K&gt;</div>
+<div class="col-last even-row-color class-summary class-summary-tab2">
+<div class="block">Immutable index over a collection of <a href="RefasterRule.html" title="class in com.google.errorprone.refaster"><code>RefasterRule</code></a>s that executes all rules in a single
+AST pass using per-compilation-unit AST symbol and type-closure pre-filtering, two-level <code>
+(Tree.Kind, methodName)</code> dispatch, and hoisted lexical <code>@SuppressWarnings</code> tracking.</div>
+</div>
+<div class="col-first odd-row-color class-summary class-summary-tab4"><a href="RefasterRuleIndex.RuleEntry.html" title="class in com.google.errorprone.refaster">RefasterRuleIndex.RuleEntry</a>&lt;K&gt;</div>
+<div class="col-last odd-row-color class-summary class-summary-tab4">
+<div class="block">Associates a caller-defined key with a <a href="RefasterRule.html" title="class in com.google.errorprone.refaster"><code>RefasterRule</code></a> inside a <a href="RefasterRuleIndex.html" title="class in com.google.errorprone.refaster"><code>RefasterRuleIndex</code></a>.</div>
+</div>
 <div class="col-first even-row-color class-summary class-summary-tab2"><a href="StringName.html" title="class in com.google.errorprone.refaster">StringName</a></div>
 <div class="col-last even-row-color class-summary class-summary-tab2">
 <div class="block">A simple wrapper to view a <code>String</code> as a <code>Name</code>.</div>

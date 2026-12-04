@@ -113,8 +113,10 @@ injection</a> and [JSR
 <div class="col-last even-row-color">
 <div class="block">A predicate DSL for matching javac AST nodes.</div>
 </div>
-<div class="col-first odd-row-color"><a href="#com.google.errorprone.scanner">com.google.errorprone.scanner</a></div>
+<div class="col-first odd-row-color"><a href="#com.google.errorprone.refaster">com.google.errorprone.refaster</a></div>
 <div class="col-last odd-row-color">&nbsp;</div>
+<div class="col-first even-row-color"><a href="#com.google.errorprone.scanner">com.google.errorprone.scanner</a></div>
+<div class="col-last even-row-color">&nbsp;</div>
 </div>
 <section class="class-uses">
 <ul class="block-list">
@@ -4257,6 +4259,35 @@ references matching <code>matcher</code>, emitting them as a single fix.</div>
 <div class="col-first odd-row-color"><code><a href="../Description.html" title="class in com.google.errorprone.matchers">Description</a></code></div>
 <div class="col-second odd-row-color"><span class="type-name-label">Description.Builder.</span><code><a href="../Description.Builder.html#build()" class="member-name-link">build</a>()</code></div>
 <div class="col-last odd-row-color">&nbsp;</div>
+</div>
+</section>
+</li>
+<li>
+<section class="detail" id="com.google.errorprone.refaster">
+<h2>Uses of <a href="../Description.html" title="class in com.google.errorprone.matchers">Description</a> in <a href="../../refaster/package-summary.html">com.google.errorprone.refaster</a></h2>
+<div class="caption"><span>Method parameters in <a href="../../refaster/package-summary.html">com.google.errorprone.refaster</a> with type arguments of type <a href="../Description.html" title="class in com.google.errorprone.matchers">Description</a></span></div>
+<div class="summary-table three-column-summary">
+<div class="table-header col-first">Modifier and Type</div>
+<div class="table-header col-second">Method</div>
+<div class="table-header col-last">Description</div>
+<div class="col-first even-row-color"><code>void</code></div>
+<div class="col-second even-row-color"><span class="type-name-label">RefasterRuleIndex.</span><code><a href="../../refaster/RefasterRuleIndex.html#apply(com.sun.source.util.TreePath,com.sun.tools.javac.util.Context,java.util.function.BiConsumer)" class="member-name-link">apply</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/21/docs/api/jdk.compiler/com/sun/source/util/TreePath.html" title="class or interface in com.sun.source.util" class="external-link">TreePath</a>&nbsp;path,
+ com.sun.tools.javac.util.Context&nbsp;context,
+ <a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/function/BiConsumer.html" title="class or interface in java.util.function" class="external-link">BiConsumer</a>&lt;<a href="../../refaster/RefasterRuleIndex.html#type-param-K" title="type parameter in RefasterRuleIndex">K</a>, <a href="../Description.html" title="class in com.google.errorprone.matchers">Description</a>&gt;&nbsp;listener)</code></div>
+<div class="col-last even-row-color">
+<div class="block">Applies all indexed rules to <code>path</code>, forwarding matches to <code>listener</code>.</div>
+</div>
+<div class="col-first odd-row-color"><code>void</code></div>
+<div class="col-second odd-row-color"><span class="type-name-label">RefasterRuleIndex.</span><code><a href="../../refaster/RefasterRuleIndex.html#applyAll(com.sun.tools.javac.tree.JCTree.JCCompilationUnit,java.lang.Iterable,com.sun.tools.javac.util.Context,java.util.function.Predicate,java.util.function.BiConsumer,java.util.function.BiConsumer)" class="member-name-link">applyAll</a><wbr>(com.sun.tools.javac.tree.JCTree.JCCompilationUnit&nbsp;compilationUnit,
+ <a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Iterable.html" title="class or interface in java.lang" class="external-link">Iterable</a>&lt;<a href="https://docs.oracle.com/en/java/javase/21/docs/api/jdk.compiler/com/sun/source/util/TreePath.html" title="class or interface in com.sun.source.util" class="external-link">TreePath</a>&gt;&nbsp;paths,
+ com.sun.tools.javac.util.Context&nbsp;context,
+ <a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/function/Predicate.html" title="class or interface in java.util.function" class="external-link">Predicate</a>&lt;<a href="../../refaster/RefasterRuleIndex.html#type-param-K" title="type parameter in RefasterRuleIndex">K</a>&gt;&nbsp;entryFilter,
+ <a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/function/BiConsumer.html" title="class or interface in java.util.function" class="external-link">BiConsumer</a>&lt;<a href="../../refaster/RefasterRuleIndex.html#type-param-K" title="type parameter in RefasterRuleIndex">K</a>, <a href="../Description.html" title="class in com.google.errorprone.matchers">Description</a>&gt;&nbsp;listener,
+ @Nullable <a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/function/BiConsumer.html" title="class or interface in java.util.function" class="external-link">BiConsumer</a>&lt;<a href="../../refaster/RefasterRuleIndex.html#type-param-K" title="type parameter in RefasterRuleIndex">K</a>, <a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Throwable.html" title="class or interface in java.lang" class="external-link">Throwable</a>&gt;&nbsp;errorHandler)</code></div>
+<div class="col-last odd-row-color">
+<div class="block">Applies all indexed rules accepted by <code>entryFilter</code> across <code>paths</code> in a single AST
+pass per path.</div>
+</div>
 </div>
 </section>
 </li>
