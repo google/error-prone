@@ -45,6 +45,7 @@ import com.sun.source.tree.ClassTree;
         "This test has @Parameters but is using the default JUnit4 runner. The parameters will"
             + " have no effect.",
     severity = ERROR)
+@SuppressWarnings("UnnecessarilyFullyQualified")
 public final class ParametersButNotParameterized extends BugChecker implements ClassTreeMatcher {
   private static final MultiMatcher<com.sun.source.tree.Tree, com.sun.source.tree.AnnotationTree>
       TEST_PARAMETER_INJECTOR =
