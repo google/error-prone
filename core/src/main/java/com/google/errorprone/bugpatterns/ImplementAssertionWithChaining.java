@@ -154,7 +154,7 @@ public final class ImplementAssertionWithChaining extends BugChecker implements 
     boolean bothEnums =
         isEnum(binaryTree.getLeftOperand(), state) && isEnum(binaryTree.getRightOperand(), state);
     if (!bothPrimitives && !bothEnums) {
-      // TODO(cpovirk): Generate an isSameAs() check (if that is what users really want).
+      // TODO(cpovirk): Generate an isSameInstanceAs() check (if that is what users really want).
       return null;
     }
     return ImmutableList.of(binaryTree.getLeftOperand(), binaryTree.getRightOperand());

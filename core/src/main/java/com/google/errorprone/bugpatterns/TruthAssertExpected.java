@@ -98,8 +98,8 @@ public final class TruthAssertExpected extends BugChecker implements MethodInvoc
               .namedAnyOf(
                   "isEqualTo",
                   "isNotEqualTo",
-                  "isSameAs",
-                  "isNotSameAs",
+                  "isSameInstanceAs",
+                  "isNotSameInstanceAs",
                   "containsExactlyElementsIn"),
           instanceMethod()
               .onDescendantOf("com.google.common.truth.MapSubject")

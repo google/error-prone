@@ -64,6 +64,11 @@ final class TruthAssertExpectedPositiveCases {
     // BUG: Diagnostic contains: assertThat(foo).isNotEqualTo(expected)
     assertThat(expected).isNotEqualTo(foo);
 
+    // BUG: Diagnostic contains:
+    assertThat(expected).isSameInstanceAs(foo);
+    // BUG: Diagnostic contains:
+    assertThat(expected).isNotSameInstanceAs(foo);
+
     // BUG: Diagnostic contains: assertWithMessage("reversed!").that(actual).isEqualTo(expected)
     assertWithMessage("reversed!").that(expected).isEqualTo(actual);
 
