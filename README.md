@@ -46,5 +46,3 @@ Developing and building Error Prone is documented on the
     -   [General discussion](https://groups.google.com/forum/#!forum/error-prone-discuss)
     -   [Announcements](https://groups.google.com/forum/#!forum/error-prone-announce)
 -   [Javadoc](https://errorprone.info/api/latest/)
--   Pre-release snapshots are available from Sonatype's snapshot repository
-    (https://central.sonatype.com/repository/maven-snapshots/)
