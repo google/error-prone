@@ -29,6 +29,8 @@ import javax.lang.model.type.TypeKind;
 @AutoValue
 abstract class UPrimitiveTypeTree extends UExpression implements PrimitiveTypeTree {
 
+  private static final long serialVersionUID = 0;
+
   public static UPrimitiveTypeTree create(TypeTag tag) {
     return new AutoValue_UPrimitiveTypeTree(tag);
   }

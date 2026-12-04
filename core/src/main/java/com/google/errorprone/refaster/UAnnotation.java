@@ -32,6 +32,8 @@ import org.jspecify.annotations.Nullable;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UAnnotation extends UExpression implements AnnotationTree {
+  private static final long serialVersionUID = 0;
+
   public static UAnnotation create(UTree<?> annotationType, List<UExpression> arguments) {
     return new AutoValue_UAnnotation(annotationType, ImmutableList.copyOf(arguments));
   }

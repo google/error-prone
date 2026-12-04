@@ -21,6 +21,8 @@ import com.sun.tools.javac.tree.JCTree.JCExpression;
 ///
 /// @author lowasser@google.com (Louis Wasserman)
 public abstract class UExpression extends UTree<JCExpression> implements ExpressionTree {
+  private static final long serialVersionUID = 0;
+
   public UExpression negate() {
     return UUnary.create(Kind.LOGICAL_COMPLEMENT, this);
   }

@@ -32,6 +32,8 @@ import org.jspecify.annotations.Nullable;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 public abstract class UFreeIdent extends UIdent {
+  private static final long serialVersionUID = 0;
+
   static class Key extends Bindings.Key<JCExpression> {
     Key(CharSequence name) {
       super(name.toString());

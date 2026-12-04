@@ -33,6 +33,8 @@ import org.jspecify.annotations.Nullable;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UTypeApply extends UExpression implements ParameterizedTypeTree {
+  private static final long serialVersionUID = 0;
+
   public static UTypeApply create(UExpression type, List<UExpression> typeArguments) {
     return new AutoValue_UTypeApply(type, ImmutableList.copyOf(typeArguments));
   }

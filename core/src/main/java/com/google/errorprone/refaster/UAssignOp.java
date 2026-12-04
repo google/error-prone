@@ -32,6 +32,8 @@ import com.sun.tools.javac.tree.JCTree.JCAssignOp;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UAssignOp extends UExpression implements CompoundAssignmentTree {
+  private static final long serialVersionUID = 0;
+
   private static final ImmutableBiMap<Kind, JCTree.Tag> TAG =
       ImmutableBiMap.<Kind, JCTree.Tag>builder()
           .put(Kind.PLUS_ASSIGNMENT, JCTree.Tag.PLUS_ASG)

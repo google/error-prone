@@ -30,6 +30,8 @@ import org.jspecify.annotations.Nullable;
 /// @author lowasser@google.com
 @AutoValue
 public abstract class UReturn extends USimpleStatement implements ReturnTree {
+  private static final long serialVersionUID = 0;
+
   public static UReturn create(UExpression expression) {
     return new AutoValue_UReturn(expression);
   }

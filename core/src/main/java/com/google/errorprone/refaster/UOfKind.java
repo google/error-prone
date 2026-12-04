@@ -32,6 +32,8 @@ import org.jspecify.annotations.Nullable;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UOfKind extends UExpression {
+  private static final long serialVersionUID = 0;
+
   public static UOfKind create(UExpression expression, Set<Kind> allowed) {
     return new AutoValue_UOfKind(expression, ImmutableSet.copyOf(allowed));
   }

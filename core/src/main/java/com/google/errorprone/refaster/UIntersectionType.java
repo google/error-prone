@@ -31,6 +31,8 @@ import com.sun.tools.javac.tree.JCTree.JCTypeIntersection;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UIntersectionType extends UExpression implements IntersectionTypeTree {
+  private static final long serialVersionUID = 0;
+
   @VisibleForTesting
   static UIntersectionType create(UExpression... bounds) {
     return create(ImmutableList.copyOf(bounds));

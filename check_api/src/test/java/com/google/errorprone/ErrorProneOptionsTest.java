@@ -33,6 +33,7 @@ import com.sun.source.util.TreePath;
 import com.sun.tools.javac.util.Context;
 import java.io.File;
 import java.io.IOException;
+import java.io.InvalidClassException;
 import java.io.ObjectOutputStream;
 import java.io.ObjectStreamClass;
 import java.io.Serializable;
@@ -327,6 +328,50 @@ public class ErrorProneOptionsTest {
             new String[] {"-XepPatchChecks:refaster:" + rulePath, "-XepPatchLocation:IN_PLACE"});
     assertThat(options.patchingOptions().customRefactorer().get().get().annotations())
         .isEqualTo(annotations);
+  }
+
+  private static final class ThrowingClassCodeTransformer implements CodeTransformer, Serializable {
+    private static final long serialVersionUID = 12345L;
+
+    @Override
+    public void apply(TreePath path, Context context, DescriptionListener listener) {
+      throw new AssertionError();
+    }
+
+    @Override
+    public ImmutableClassToInstanceMap<Annotation> annotations() {
+      return ImmutableClassToInstanceMap.of();
+    }
+  }
+
+  @Test
+  public void refasterRuleWithDifferentNonRefasterSerialVersionUIDRejected() throws Exception {
+    var rulePath = tempFolder.newFile().toPath();
+    try (var oos =
+        new ObjectOutputStream(newOutputStream(rulePath)) {
+          boolean wroteLong;
+
+          @Override
+          public void writeLong(long val) throws IOException {
+            if (val == ThrowingClassCodeTransformer.serialVersionUID) {
+              wroteLong = true;
+              super.writeLong(~val);
+            } else {
+              super.writeLong(val);
+            }
+          }
+        }) {
+      oos.writeObject(new ThrowingClassCodeTransformer());
+      assertThat(oos.wroteLong).isTrue();
+    }
+
+    var options =
+        ErrorProneOptions.processArgs(
+            new String[] {"-XepPatchChecks:refaster:" + rulePath, "-XepPatchLocation:IN_PLACE"});
+    var thrown =
+        assertThrows(
+            RuntimeException.class, () -> options.patchingOptions().customRefactorer().get().get());
+    assertThat(thrown).hasCauseThat().isInstanceOf(InvalidClassException.class);
   }
 
   @Test

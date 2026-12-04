@@ -28,6 +28,8 @@ import org.jspecify.annotations.Nullable;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UExpressionStatement extends USimpleStatement implements ExpressionStatementTree {
+  private static final long serialVersionUID = 0;
+
   public static UExpressionStatement create(UExpression expression) {
     return new AutoValue_UExpressionStatement(expression);
   }

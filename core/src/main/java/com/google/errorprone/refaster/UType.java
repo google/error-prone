@@ -27,6 +27,8 @@ import org.jspecify.annotations.Nullable;
 public abstract class UType extends Types.SimpleVisitor<Choice<Unifier>, Unifier>
     implements Unifiable<Type>, Inlineable<Type> {
 
+  private static final long serialVersionUID = 0;
+
   @Override
   public @Nullable Choice<Unifier> visitType(Type t, @Nullable Unifier unifier) {
     return Choice.none();

@@ -28,6 +28,8 @@ import org.jspecify.annotations.Nullable;
 /// @author lowasser@google.com (Louis Wasserman)
 abstract class USimpleStatement extends UTree<JCStatement> implements UStatement {
 
+  private static final long serialVersionUID = 0;
+
   /**
    * Returns the single {@link Kind} that a matching statement must have, or {@code null} if this
    * statement can match multiple kinds (or is unimplemented, failing safe to wildcard dispatch).

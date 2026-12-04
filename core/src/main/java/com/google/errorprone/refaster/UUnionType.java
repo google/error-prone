@@ -31,6 +31,8 @@ import com.sun.tools.javac.tree.JCTree.JCTypeUnion;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UUnionType extends UExpression implements UnionTypeTree {
+  private static final long serialVersionUID = 0;
+
   @VisibleForTesting
   static UUnionType create(UExpression... typeAlternatives) {
     return create(ImmutableList.copyOf(typeAlternatives));

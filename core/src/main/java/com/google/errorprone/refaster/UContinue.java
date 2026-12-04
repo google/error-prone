@@ -27,6 +27,8 @@ import org.jspecify.annotations.Nullable;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UContinue extends USimpleStatement implements ContinueTree {
+  private static final long serialVersionUID = 0;
+
   static UContinue create(@Nullable CharSequence label) {
     return new AutoValue_UContinue((label == null) ? null : StringName.of(label));
   }

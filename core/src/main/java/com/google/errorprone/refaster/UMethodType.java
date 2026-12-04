@@ -32,6 +32,8 @@ import org.jspecify.annotations.Nullable;
 @AutoValue
 public abstract class UMethodType extends UType {
 
+  private static final long serialVersionUID = 0;
+
   public static UMethodType create(UType returnType, UType... parameterTypes) {
     return create(returnType, ImmutableList.copyOf(parameterTypes));
   }

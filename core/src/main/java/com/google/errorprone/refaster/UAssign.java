@@ -29,6 +29,8 @@ import com.sun.tools.javac.tree.JCTree.JCAssign;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UAssign extends UExpression implements AssignmentTree {
+  private static final long serialVersionUID = 0;
+
   public static UAssign create(UExpression variable, UExpression expression) {
     return new AutoValue_UAssign(variable, expression);
   }

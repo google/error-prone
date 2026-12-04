@@ -35,6 +35,8 @@ import org.jspecify.annotations.Nullable;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UClassIdent extends UIdent {
+  private static final long serialVersionUID = 0;
+
   @VisibleForTesting
   public static UClassIdent create(String qualifiedName) {
     List<String> topLevelPath = new ArrayList<>();

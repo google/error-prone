@@ -31,6 +31,8 @@ import java.util.List;
 /// @author Louis Wasserman
 @AutoValue
 public abstract class UClassType extends UType {
+  private static final long serialVersionUID = 0;
+
   public static UClassType create(CharSequence fullyQualifiedClass, List<UType> typeArguments) {
     return new AutoValue_UClassType(
         StringName.of(fullyQualifiedClass), ImmutableList.copyOf(typeArguments));

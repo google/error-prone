@@ -41,6 +41,8 @@ import java.util.Optional;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class ULambda extends UExpression implements LambdaExpressionTree {
+  private static final long serialVersionUID = 0;
+
   public static ULambda create(
       ParameterKind parameterKind, Iterable<UVariableDecl> parameters, UTree<?> body) {
     return new AutoValue_ULambda(parameterKind, ImmutableList.copyOf(parameters), body);

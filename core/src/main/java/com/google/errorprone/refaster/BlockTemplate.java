@@ -49,6 +49,8 @@ import org.jspecify.annotations.Nullable;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 public abstract class BlockTemplate extends Template<BlockTemplateMatch> {
+  private static final long serialVersionUID = 0;
+
   private static final Logger logger = Logger.getLogger(BlockTemplate.class.toString());
 
   public static BlockTemplate create(UStatement... templateStatements) {

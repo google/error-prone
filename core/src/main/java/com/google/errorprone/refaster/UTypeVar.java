@@ -30,6 +30,8 @@ import org.jspecify.annotations.Nullable;
 ///
 /// @author Louis Wasserman
 public final class UTypeVar extends UType {
+  private static final long serialVersionUID = 0;
+
   // This can't be @AutoValue'd, since the fields are mutable.
 
   /// Bindings key linked to a `UTypeVar`.

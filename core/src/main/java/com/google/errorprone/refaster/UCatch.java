@@ -30,6 +30,8 @@ import org.jspecify.annotations.Nullable;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UCatch extends UTree<JCCatch> implements CatchTree {
+  private static final long serialVersionUID = 0;
+
   static UCatch create(UVariableDecl parameter, UBlock block) {
     return new AutoValue_UCatch(parameter, block);
   }

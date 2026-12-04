@@ -25,6 +25,8 @@ import org.jspecify.annotations.Nullable;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UArrayType extends UType {
+  private static final long serialVersionUID = 0;
+
   public static UArrayType create(UType componentType) {
     return new AutoValue_UArrayType(componentType);
   }

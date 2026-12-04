@@ -31,6 +31,8 @@ import org.jspecify.annotations.Nullable;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UMemberReference extends UExpression implements MemberReferenceTree {
+  private static final long serialVersionUID = 0;
+
   public static UMemberReference create(
       ReferenceMode mode,
       UExpression qualifierExpression,

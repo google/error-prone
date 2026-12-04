@@ -33,6 +33,8 @@ import com.sun.tools.javac.tree.JCTree.JCExpression;
 /// `UMatches` allows conditionally matching a `UExpression` predicated by an error-prone `Matcher`.
 @AutoValue
 abstract class UMatches extends UExpression {
+  private static final long serialVersionUID = 0;
+
   public static UMatches create(
       Class<? extends Matcher<? super ExpressionTree>> matcherClass,
       boolean positive,

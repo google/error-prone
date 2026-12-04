@@ -31,6 +31,8 @@ import org.jspecify.annotations.Nullable;
 @AutoValue
 abstract class UAssert extends USimpleStatement implements AssertTree {
 
+  private static final long serialVersionUID = 0;
+
   static UAssert create(UExpression condition, @Nullable UExpression detail) {
     return new AutoValue_UAssert(condition, detail);
   }

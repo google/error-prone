@@ -28,6 +28,8 @@ import org.jspecify.annotations.Nullable;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UArrayTypeTree extends UExpression implements ArrayTypeTree {
+  private static final long serialVersionUID = 0;
+
   public static UArrayTypeTree create(UExpression elementType) {
     return new AutoValue_UArrayTypeTree(elementType);
   }

@@ -35,6 +35,8 @@ import org.jspecify.annotations.Nullable;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UWildcard extends UExpression implements WildcardTree {
+  private static final long serialVersionUID = 0;
+
   private static final ImmutableBiMap<Kind, BoundKind> BOUND_KINDS;
 
   static {

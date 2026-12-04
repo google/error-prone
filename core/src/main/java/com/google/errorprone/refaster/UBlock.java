@@ -33,6 +33,8 @@ import java.util.Optional;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UBlock extends USimpleStatement implements BlockTree {
+  private static final long serialVersionUID = 0;
+
   public static UBlock create(List<UStatement> statements) {
     return new AutoValue_UBlock(ImmutableList.copyOf(statements));
   }

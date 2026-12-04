@@ -69,6 +69,7 @@ record PlaceholderMethod(
             ? Predicates.<Tree.Kind>in(Arrays.asList(annotations.getInstance(OfKind.class).value()))
             : Predicates.<Tree.Kind>alwaysTrue();
     class PlaceholderMatcher implements Matcher<ExpressionTree> {
+      private static final long serialVersionUID = 0;
 
       @Override
       public boolean matches(ExpressionTree t, VisitorState state) {

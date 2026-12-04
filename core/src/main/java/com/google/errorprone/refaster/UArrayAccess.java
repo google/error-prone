@@ -29,6 +29,8 @@ import com.sun.tools.javac.tree.JCTree.JCArrayAccess;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UArrayAccess extends UExpression implements ArrayAccessTree {
+  private static final long serialVersionUID = 0;
+
   public static UArrayAccess create(UExpression arrayExpr, UExpression indexExpr) {
     return new AutoValue_UArrayAccess(arrayExpr, indexExpr);
   }

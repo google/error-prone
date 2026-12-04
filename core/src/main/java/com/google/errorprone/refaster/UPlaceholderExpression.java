@@ -43,6 +43,8 @@ import java.util.Optional;
 @AutoValue
 public abstract class UPlaceholderExpression extends UExpression {
 
+  private static final long serialVersionUID = 0;
+
   static UPlaceholderExpression create(
       PlaceholderMethod placeholder, Iterable<? extends UExpression> arguments) {
     ImmutableList<UVariableDecl> placeholderParams = placeholder.parameters().asList();

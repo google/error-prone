@@ -29,6 +29,8 @@ import com.sun.tools.javac.tree.JCTree.JCTypeCast;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UTypeCast extends UExpression implements TypeCastTree {
+  private static final long serialVersionUID = 0;
+
   public static UTypeCast create(UTree<?> type, UExpression expression) {
     return new AutoValue_UTypeCast(type, expression);
   }

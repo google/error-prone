@@ -90,6 +90,8 @@ import org.jspecify.annotations.Nullable;
 /// @author lowasser@google.com (Louis Wasserman)
 /// @param <M> Type of a match for this template.
 public abstract class Template<M extends TemplateMatch> implements Serializable {
+  private static final long serialVersionUID = 0;
+
   private static final Logger logger = Logger.getLogger(Template.class.toString());
 
   public abstract ImmutableClassToInstanceMap<Annotation> annotations();

@@ -30,6 +30,8 @@ import org.jspecify.annotations.Nullable;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UConditional extends UExpression implements ConditionalExpressionTree {
+  private static final long serialVersionUID = 0;
+
   public static UConditional create(
       UExpression conditionExpr, UExpression trueExpr, UExpression falseExpr) {
     return new AutoValue_UConditional(conditionExpr, trueExpr, falseExpr);

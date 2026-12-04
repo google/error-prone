@@ -31,6 +31,8 @@ import javax.lang.model.type.TypeKind;
 @AutoValue
 abstract class UPrimitiveType extends UType {
 
+  private static final long serialVersionUID = 0;
+
   public static UPrimitiveType create(TypeKind typeKind) {
     checkArgument(
         isDeFactoPrimitive(typeKind), "Non-primitive type %s passed to UPrimitiveType", typeKind);

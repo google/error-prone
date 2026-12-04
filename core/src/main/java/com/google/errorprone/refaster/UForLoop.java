@@ -34,6 +34,8 @@ import org.jspecify.annotations.Nullable;
 @AutoValue
 abstract class UForLoop extends USimpleStatement implements ForLoopTree {
 
+  private static final long serialVersionUID = 0;
+
   public static UForLoop create(
       Iterable<? extends UStatement> initializer,
       @Nullable UExpression condition,

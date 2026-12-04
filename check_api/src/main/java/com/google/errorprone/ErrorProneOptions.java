@@ -34,6 +34,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.ObjectInputStream;
 import java.io.ObjectStreamClass;
+import java.io.ObjectStreamField;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -41,6 +42,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Stream;
 import org.safere.Pattern;
 
@@ -534,15 +536,30 @@ public final class ErrorProneOptions {
                             Files.newInputStream(FileSystems.getDefault().getPath(path));
                         ObjectInputStream ois =
                             new ObjectInputStream(in) {
-                              // Work around https://github.com/google/guava/issues/8693.
                               @Override
                               protected ObjectStreamClass readClassDescriptor()
                                   throws IOException, ClassNotFoundException {
                                 ObjectStreamClass desc = super.readClassDescriptor();
+                                // Work around https://github.com/google/guava/issues/8693.
                                 if (desc.getName()
                                     .equals(ImmutableClassToInstanceMap.class.getName())) {
                                   return ObjectStreamClass.lookup(
                                       ImmutableClassToInstanceMap.class);
+                                }
+                                // Accommodate https://github.com/google/error-prone/pull/6430.
+                                if (desc.getName().startsWith("com.google.errorprone.refaster.")) {
+                                  ObjectStreamClass localDesc;
+                                  try {
+                                    localDesc = ObjectStreamClass.lookup(resolveClass(desc));
+                                  } catch (ClassNotFoundException e) {
+                                    return desc;
+                                  }
+                                  if (localDesc != null
+                                      && desc.getSerialVersionUID()
+                                          != localDesc.getSerialVersionUID()
+                                      && fieldsMatch(desc, localDesc)) {
+                                    return localDesc;
+                                  }
                                 }
                                 return desc;
                               }
@@ -581,6 +598,22 @@ public final class ErrorProneOptions {
     }
 
     return builder.build(remainingArgs.build());
+  }
+
+  private static boolean fieldsMatch(ObjectStreamClass a, ObjectStreamClass b) {
+    ObjectStreamField[] aFields = a.getFields();
+    ObjectStreamField[] bFields = b.getFields();
+    if (aFields.length != bFields.length) {
+      return false;
+    }
+    for (int i = 0; i < aFields.length; i++) {
+      if (!aFields[i].getName().equals(bFields[i].getName())
+          || aFields[i].getTypeCode() != bFields[i].getTypeCode()
+          || !Objects.equals(aFields[i].getTypeString(), bFields[i].getTypeString())) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /// Given a list of command-line arguments, produce the corresponding [ErrorProneOptions]

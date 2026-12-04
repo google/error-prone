@@ -32,6 +32,8 @@ import org.jspecify.annotations.Nullable;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UTry extends USimpleStatement implements TryTree {
+  private static final long serialVersionUID = 0;
+
   static UTry create(
       Iterable<? extends UTree<?>> resources,
       UBlock block,

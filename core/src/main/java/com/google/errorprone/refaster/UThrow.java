@@ -28,6 +28,8 @@ import org.jspecify.annotations.Nullable;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UThrow extends USimpleStatement implements ThrowTree {
+  private static final long serialVersionUID = 0;
+
   public static UThrow create(UExpression expression) {
     return new AutoValue_UThrow(expression);
   }

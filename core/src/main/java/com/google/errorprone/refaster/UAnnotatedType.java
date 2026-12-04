@@ -33,6 +33,8 @@ import com.sun.tools.javac.util.List;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UAnnotatedType extends UExpression implements AnnotatedTypeTree {
+  private static final long serialVersionUID = 0;
+
   public static UAnnotatedType create(Iterable<UAnnotation> annotations, UExpression type) {
     return new AutoValue_UAnnotatedType(ImmutableList.copyOf(annotations), type);
   }

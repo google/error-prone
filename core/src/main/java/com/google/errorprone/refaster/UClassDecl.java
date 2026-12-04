@@ -40,6 +40,8 @@ import javax.lang.model.element.Name;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UClassDecl extends USimpleStatement implements ClassTree {
+  private static final long serialVersionUID = 0;
+
   public static UClassDecl create(UMethodDecl... members) {
     return create(ImmutableList.copyOf(members));
   }

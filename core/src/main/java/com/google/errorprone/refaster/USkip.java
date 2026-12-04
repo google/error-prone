@@ -24,6 +24,8 @@ import com.sun.tools.javac.tree.JCTree.JCSkip;
 ///
 /// @author lowasser@google.com (Louis Wasserman)
 final class USkip extends USimpleStatement implements EmptyStatementTree {
+  private static final long serialVersionUID = 0;
+
   public static final USkip INSTANCE = new USkip();
 
   private USkip() {}

@@ -32,6 +32,8 @@ import com.sun.tools.javac.tree.JCTree.JCBinary;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UBinary extends UExpression implements BinaryTree {
+  private static final long serialVersionUID = 0;
+
   static final ImmutableBiMap<Kind, JCTree.Tag> OP_CODES =
       new ImmutableBiMap.Builder<Kind, JCTree.Tag>()
           .put(Kind.PLUS, JCTree.Tag.PLUS)

@@ -37,6 +37,8 @@ import org.jspecify.annotations.Nullable;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UMethodDecl extends UTree<JCMethodDecl> implements MethodTree {
+  private static final long serialVersionUID = 0;
+
   public static UMethodDecl create(
       UModifiers modifiers,
       CharSequence name,

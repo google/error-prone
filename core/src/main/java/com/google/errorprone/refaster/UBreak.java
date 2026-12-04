@@ -28,6 +28,8 @@ import org.jspecify.annotations.Nullable;
 /// @author lowasser@google.com (Louis Wasserman)
 final class UBreak extends USimpleStatement implements BreakTree {
 
+  private static final long serialVersionUID = 0;
+
   private final StringName label;
 
   UBreak(StringName label) {

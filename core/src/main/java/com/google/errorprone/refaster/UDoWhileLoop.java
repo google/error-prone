@@ -30,6 +30,8 @@ import org.jspecify.annotations.Nullable;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UDoWhileLoop extends USimpleStatement implements DoWhileLoopTree {
+  private static final long serialVersionUID = 0;
+
   public static UDoWhileLoop create(UStatement body, UExpression condition) {
     return new AutoValue_UDoWhileLoop((USimpleStatement) body, condition);
   }

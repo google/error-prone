@@ -31,6 +31,8 @@ import org.jspecify.annotations.Nullable;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UTypeParameter extends UTree<JCTypeParameter> implements TypeParameterTree {
+  private static final long serialVersionUID = 0;
+
   @VisibleForTesting
   static UTypeParameter create(CharSequence name, UExpression... bounds) {
     return create(name, ImmutableList.copyOf(bounds), ImmutableList.<UAnnotation>of());

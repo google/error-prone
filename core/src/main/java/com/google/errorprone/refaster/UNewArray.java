@@ -36,6 +36,8 @@ import org.jspecify.annotations.Nullable;
 @AutoValue
 abstract class UNewArray extends UExpression implements NewArrayTree {
 
+  private static final long serialVersionUID = 0;
+
   public static UNewArray create(
       UExpression type,
       List<? extends UExpression> dimensions,

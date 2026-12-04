@@ -29,6 +29,8 @@ import org.jspecify.annotations.Nullable;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class ULabeledStatement extends USimpleStatement implements LabeledStatementTree {
+  private static final long serialVersionUID = 0;
+
   static ULabeledStatement create(CharSequence label, UStatement statement) {
     return new AutoValue_ULabeledStatement(StringName.of(label), (USimpleStatement) statement);
   }

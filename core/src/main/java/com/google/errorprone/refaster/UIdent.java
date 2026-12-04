@@ -23,6 +23,8 @@ import com.sun.source.tree.TreeVisitor;
 ///
 /// @author lowasser@google.com (Louis Wasserman)
 abstract class UIdent extends UExpression implements IdentifierTree {
+  private static final long serialVersionUID = 0;
+
   @Override
   public <R, D> R accept(TreeVisitor<R, D> visitor, D data) {
     return visitor.visitIdentifier(this, data);

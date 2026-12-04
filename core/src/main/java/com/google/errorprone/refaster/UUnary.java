@@ -40,6 +40,8 @@ import org.jspecify.annotations.Nullable;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UUnary extends UExpression implements UnaryTree {
+  private static final long serialVersionUID = 0;
+
   private static final ImmutableBiMap<Kind, JCTree.Tag> UNARY_OP_CODES =
       new ImmutableBiMap.Builder<Kind, JCTree.Tag>()
           .put(Kind.PREFIX_INCREMENT, JCTree.Tag.PREINC)

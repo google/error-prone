@@ -47,6 +47,8 @@ import org.jspecify.annotations.Nullable;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 public abstract class UVariableDecl extends USimpleStatement implements VariableTree {
+  private static final long serialVersionUID = 0;
+
   public static UVariableDecl create(
       CharSequence identifier,
       UExpression type,

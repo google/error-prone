@@ -26,6 +26,8 @@ import org.jspecify.annotations.Nullable;
 @AutoValue
 public abstract class StringName
     implements Name, Unifiable<Name>, Inlineable<com.sun.tools.javac.util.Name> {
+  private static final long serialVersionUID = 0;
+
   public static StringName of(CharSequence contents) {
     return new AutoValue_StringName(contents.toString());
   }

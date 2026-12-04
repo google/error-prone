@@ -29,6 +29,8 @@ import com.sun.tools.javac.tree.JCTree.JCExpression;
 /// Identifier representing an unqualified instant method.
 @AutoValue
 public abstract class UMethodIdent extends UIdent {
+  private static final long serialVersionUID = 0;
+
   public static UMethodIdent create(UClassIdent classIdent, CharSequence member, UType memberType) {
     return new AutoValue_UMethodIdent(classIdent, StringName.of(member), memberType);
   }

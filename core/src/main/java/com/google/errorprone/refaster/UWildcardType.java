@@ -28,6 +28,8 @@ import com.sun.tools.javac.code.Type.WildcardType;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UWildcardType extends UType {
+  private static final long serialVersionUID = 0;
+
   public static UWildcardType create(BoundKind boundKind, UType bound) {
     return new AutoValue_UWildcardType(boundKind, bound);
   }

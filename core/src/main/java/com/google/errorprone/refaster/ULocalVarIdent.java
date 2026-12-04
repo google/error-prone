@@ -29,6 +29,8 @@ import java.util.Optional;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class ULocalVarIdent extends UIdent {
+  private static final long serialVersionUID = 0;
+
   /// A key in a `Bindings` associated with a local variable of the specified name.
   static final class Key extends Bindings.Key<LocalVarBinding> {
     Key(CharSequence name) {

@@ -31,6 +31,8 @@ import com.sun.tools.javac.tree.JCTree.JCExpression;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 public abstract class UStaticIdent extends UIdent {
+  private static final long serialVersionUID = 0;
+
   public static UStaticIdent create(UClassIdent classIdent, CharSequence member, UType memberType) {
     return new AutoValue_UStaticIdent(classIdent, StringName.of(member), memberType);
   }

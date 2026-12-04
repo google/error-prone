@@ -29,6 +29,8 @@ import com.sun.tools.javac.tree.JCTree.JCSynchronized;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class USynchronized extends USimpleStatement implements SynchronizedTree {
+  private static final long serialVersionUID = 0;
+
   public static USynchronized create(UExpression expression, UBlock block) {
     return new AutoValue_USynchronized(expression, block);
   }

@@ -29,6 +29,8 @@ import com.sun.tools.javac.tree.JCTree.JCWhileLoop;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UWhileLoop extends USimpleStatement implements WhileLoopTree {
+  private static final long serialVersionUID = 0;
+
   public static UWhileLoop create(UExpression condition, UStatement body) {
     return new AutoValue_UWhileLoop(condition, (USimpleStatement) body);
   }

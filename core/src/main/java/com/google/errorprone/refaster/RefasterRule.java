@@ -45,6 +45,8 @@ import java.util.Set;
 @AutoValue
 public abstract class RefasterRule<M extends TemplateMatch, T extends Template<M>>
     implements CodeTransformer, Serializable {
+  private static final long serialVersionUID = 0;
+
   public static RefasterRule<?, ?> create(
       String qualifiedTemplateClass,
       Collection<? extends Template<?>> beforeTemplates,

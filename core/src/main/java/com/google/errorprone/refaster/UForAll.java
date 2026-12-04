@@ -28,6 +28,8 @@ import java.util.List;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 public abstract class UForAll extends UType {
+  private static final long serialVersionUID = 0;
+
   public static UForAll create(List<UTypeVar> typeVars, UType quantifiedType) {
     return new AutoValue_UForAll(ImmutableList.copyOf(typeVars), quantifiedType);
   }

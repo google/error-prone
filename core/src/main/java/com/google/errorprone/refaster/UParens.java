@@ -30,6 +30,8 @@ import com.sun.tools.javac.tree.JCTree.JCParens;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UParens extends UExpression implements ParenthesizedTree {
+  private static final long serialVersionUID = 0;
+
   public static UParens create(UExpression expression) {
     return new AutoValue_UParens(expression);
   }

@@ -34,6 +34,8 @@ import org.jspecify.annotations.Nullable;
 @AutoValue
 public abstract class ULiteral extends UExpression implements LiteralTree {
 
+  private static final long serialVersionUID = 0;
+
   public static ULiteral nullLit() {
     return create(Kind.NULL_LITERAL, null);
   }

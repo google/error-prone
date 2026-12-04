@@ -29,6 +29,8 @@ import com.sun.tools.javac.tree.JCTree.JCExpression;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 public abstract class UAnyOf extends UExpression {
+  private static final long serialVersionUID = 0;
+
   public static UAnyOf create(UExpression... expressions) {
     return create(ImmutableList.copyOf(expressions));
   }

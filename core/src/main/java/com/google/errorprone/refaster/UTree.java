@@ -29,6 +29,8 @@ import org.jspecify.annotations.Nullable;
 /// @author Louis Wasserman (lowasser@google.com)
 public abstract class UTree<T extends JCTree> extends SimpleTreeVisitor<Choice<Unifier>, Unifier>
     implements Unifiable<Tree>, Inlineable<T>, Tree {
+  private static final long serialVersionUID = 0;
+
   @Override
   public Choice<Unifier> unify(@Nullable Tree target, Unifier unifier) {
     return (target != null) ? target.accept(this, unifier) : Choice.<Unifier>none();

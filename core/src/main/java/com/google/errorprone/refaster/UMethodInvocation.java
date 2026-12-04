@@ -33,6 +33,8 @@ import org.jspecify.annotations.Nullable;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 public abstract class UMethodInvocation extends UExpression implements MethodInvocationTree {
+  private static final long serialVersionUID = 0;
+
   public static UMethodInvocation create(
       List<? extends UExpression> typeArguments,
       UExpression methodSelect,

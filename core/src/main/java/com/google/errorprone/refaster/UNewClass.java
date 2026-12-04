@@ -35,6 +35,8 @@ import org.jspecify.annotations.Nullable;
 @AutoValue
 abstract class UNewClass extends UExpression implements NewClassTree {
 
+  private static final long serialVersionUID = 0;
+
   public static UNewClass create(
       UExpression enclosingExpression,
       List<? extends UExpression> typeArguments,

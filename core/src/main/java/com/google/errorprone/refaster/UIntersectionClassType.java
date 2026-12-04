@@ -30,6 +30,8 @@ import com.sun.tools.javac.code.Type.IntersectionClassType;
 /// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 public abstract class UIntersectionClassType extends UType {
+  private static final long serialVersionUID = 0;
+
   static UIntersectionClassType create(Iterable<? extends UType> bounds) {
     return new AutoValue_UIntersectionClassType(ImmutableList.copyOf(bounds));
   }

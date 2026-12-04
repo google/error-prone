@@ -67,6 +67,8 @@ import org.jspecify.annotations.Nullable;
 @AutoValue
 public abstract class ExpressionTemplate extends Template<ExpressionTemplateMatch>
     implements Unifiable<JCExpression> {
+  private static final long serialVersionUID = 0;
+
   private static final Logger logger = Logger.getLogger(ExpressionTemplate.class.toString());
 
   public static ExpressionTemplate create(UExpression expression, UType returnType) {

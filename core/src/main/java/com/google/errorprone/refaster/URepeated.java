@@ -26,6 +26,8 @@ import org.jspecify.annotations.Nullable;
 /// A variable that can match a sequence of expressions.
 @AutoValue
 abstract class URepeated extends UExpression {
+  private static final long serialVersionUID = 0;
+
   public static URepeated create(CharSequence identifier, UExpression expression) {
     return new AutoValue_URepeated(identifier.toString(), expression);
   }
