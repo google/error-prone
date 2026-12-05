@@ -527,7 +527,7 @@ final class MarkdownCommentValidator {
     String label =
         linkInfo.label() != null && !linkInfo.label().isEmpty()
             ? linkInfo.label()
-            : linkInfo.text();
+            : linkInfo.text(scanner);
     if (context.getDefinition(LinkReferenceDefinition.class, label) != null) {
       return LinkResult.none();
     }
