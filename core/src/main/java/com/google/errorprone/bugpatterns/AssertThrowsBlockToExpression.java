@@ -31,11 +31,14 @@ import com.google.errorprone.fixes.SuggestedFix;
 import com.google.errorprone.matchers.Description;
 import com.google.errorprone.matchers.Matcher;
 import com.google.errorprone.util.ErrorProneComment;
+import com.sun.source.tree.AssignmentTree;
 import com.sun.source.tree.BlockTree;
+import com.sun.source.tree.CompoundAssignmentTree;
 import com.sun.source.tree.ExpressionStatementTree;
 import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.LambdaExpressionTree;
 import com.sun.source.tree.MethodInvocationTree;
+import com.sun.source.tree.NewClassTree;
 import com.sun.source.tree.StatementTree;
 import com.sun.source.tree.VariableTree;
 import java.util.List;
@@ -71,7 +74,7 @@ public class AssertThrowsBlockToExpression extends BugChecker
           case VariableTree variable -> variable.getInitializer();
           default -> null;
         };
-    if (expression == null) {
+    if (expression == null || !isStatementExpression(expression)) {
       return NO_MATCH;
     }
 
@@ -80,6 +83,20 @@ public class AssertThrowsBlockToExpression extends BugChecker
     replaceAndKeepComments(
         fix, state.getEndPosition(expression), state.getEndPosition(blockTree), state);
     return describeMatch(blockTree, fix.build());
+  }
+
+  // JLS §14.8 StatementExpression
+  private static boolean isStatementExpression(ExpressionTree expression) {
+    if (expression instanceof AssignmentTree
+        || expression instanceof CompoundAssignmentTree
+        || expression instanceof MethodInvocationTree
+        || expression instanceof NewClassTree) {
+      return true;
+    }
+    return switch (expression.getKind()) {
+      case PREFIX_INCREMENT, PREFIX_DECREMENT, POSTFIX_INCREMENT, POSTFIX_DECREMENT -> true;
+      default -> false;
+    };
   }
 
   private static void replaceAndKeepComments(

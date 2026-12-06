@@ -165,4 +165,49 @@ public class AssertThrowsBlockToExpressionTest {
             """)
         .doTest();
   }
+
+  @Test
+  public void nonStatementExpressionVariableInitializer() {
+    compilationHelper
+        .addInputLines(
+            "Test.java",
+            """
+            import static org.junit.Assert.assertThrows;
+
+            class Test {
+              int getAge() {
+                return 42;
+              }
+
+              void f(int x, boolean flag) {
+                assertThrows(
+                    IllegalArgumentException.class,
+                    () -> {
+                      var unused =
+                          switch (x) {
+                            case 1 -> getAge();
+                            default -> 0;
+                          };
+                    });
+                assertThrows(
+                    IllegalArgumentException.class,
+                    () -> {
+                      var unused = flag ? getAge() : 0;
+                    });
+                assertThrows(
+                    IllegalArgumentException.class,
+                    () -> {
+                      var unused = (getAge());
+                    });
+                assertThrows(
+                    IllegalArgumentException.class,
+                    () -> {
+                      var unused = getAge() + 1;
+                    });
+              }
+            }
+            """)
+        .expectUnchanged()
+        .doTest();
+  }
 }
