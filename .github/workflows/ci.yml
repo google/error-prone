@@ -129,7 +129,7 @@ jobs:
           mvn source:jar deploy -B -DskipTests=true -Dinvoker.skip=true
           -Dbypass-oss-exit-gate=false
           -DaltDeploymentRepository=github::https://maven.pkg.github.com/google/error-prone
-          
+
   generate_docs:
     permissions:
       contents: write #  for git push
