@@ -93,6 +93,43 @@ jobs:
         shell: bash
         run: mvn -P '!examples' javadoc:javadoc
 
+  publish_snapshot:
+    permissions:
+      contents: read #  to fetch code (actions/checkout)
+      packages: write #  to publish snapshots to GitHub Packages
+
+    name: 'Publish snapshot'
+    needs: test
+    if: github.event_name == 'push' && github.repository == 'google/error-prone' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    steps:
+      - name: 'Check out repository'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 'Set up JDK 25'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: 25
+          distribution: 'zulu'
+          cache: 'maven'
+      - name: 'Set up JDK 21'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: 21
+          distribution: 'zulu'
+          cache: 'maven'
+          server-id: github
+          server-username: GITHUB_ACTOR
+          server-password: GITHUB_TOKEN
+      - name: 'Publish'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: >-
+          mvn source:jar deploy -B -DskipTests=true -Dinvoker.skip=true
+          -Dbypass-oss-exit-gate=false
+          -DaltDeploymentRepository=github::https://maven.pkg.github.com/google/error-prone
+          
   generate_docs:
     permissions:
       contents: write #  for git push
