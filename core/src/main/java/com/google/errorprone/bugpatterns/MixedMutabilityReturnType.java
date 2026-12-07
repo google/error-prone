@@ -19,6 +19,7 @@ package com.google.errorprone.bugpatterns;
 import static com.google.errorprone.fixes.SuggestedFixes.qualifyType;
 import static com.google.errorprone.matchers.Matchers.allOf;
 import static com.google.errorprone.matchers.Matchers.anyOf;
+import static com.google.errorprone.matchers.Matchers.anything;
 import static com.google.errorprone.matchers.Matchers.isSubtypeOf;
 import static com.google.errorprone.matchers.Matchers.not;
 import static com.google.errorprone.matchers.Matchers.nothing;
@@ -75,64 +76,202 @@ public final class MixedMutabilityReturnType extends BugChecker
   private static final Matcher<ExpressionTree> IMMUTABLE_FACTORY =
       staticMethod()
           .onClass("java.util.Collections")
-          .namedAnyOf("emptyList", "emptyMap", "emptySet", "singleton", "singletonList");
+          .namedAnyOf(
+              "emptyList",
+              "emptyMap",
+              "emptyNavigableMap",
+              "emptyNavigableSet",
+              "emptySet",
+              "emptySortedMap",
+              "emptySortedSet",
+              "singleton",
+              "singletonList",
+              "singletonMap");
 
   private static final Matcher<ExpressionTree> EMPTY_INITIALIZER =
       anyOf(
           constructor().forClass("java.util.ArrayList").withNoParameters(),
           constructor().forClass("java.util.HashMap").withNoParameters(),
+          constructor().forClass("java.util.HashSet").withNoParameters(),
+          constructor().forClass("java.util.LinkedHashMap").withNoParameters(),
+          constructor().forClass("java.util.LinkedHashSet").withNoParameters(),
+          constructor().forClass("java.util.LinkedList").withNoParameters(),
           staticMethod()
               .onClass("com.google.common.collect.Lists")
               .namedAnyOf("newArrayList", "newLinkedList")
               .withNoParameters(),
           staticMethod()
+              .onClass("com.google.common.collect.Maps")
+              .namedAnyOf("newHashMap", "newLinkedHashMap")
+              .withNoParameters(),
+          staticMethod()
               .onClass("com.google.common.collect.Sets")
               .namedAnyOf("newHashSet", "newLinkedHashSet")
+              .withNoParameters(),
+          staticMethod()
+              .onClass("com.google.common.collect.HashBiMap")
+              .named("create")
+              .withNoParameters(),
+          staticMethod()
+              .onClass("com.google.common.collect.HashBasedTable")
+              .named("create")
+              .withNoParameters(),
+          staticMethod()
+              .onClass("com.google.common.collect.ArrayListMultimap")
+              .named("create")
+              .withNoParameters(),
+          staticMethod()
+              .onClass("com.google.common.collect.HashMultimap")
+              .named("create")
+              .withNoParameters(),
+          staticMethod()
+              .onClass("com.google.common.collect.LinkedHashMultimap")
+              .named("create")
+              .withNoParameters(),
+          staticMethod()
+              .onClass("com.google.common.collect.LinkedListMultimap")
+              .named("create")
               .withNoParameters());
 
   private static final Matcher<ExpressionTree> IMMUTABLE =
       anyOf(
           IMMUTABLE_FACTORY,
+          staticMethod().onClass("java.util.List").namedAnyOf("of", "copyOf"),
+          staticMethod().onClass("java.util.Set").namedAnyOf("of", "copyOf"),
+          staticMethod().onClass("java.util.Map").namedAnyOf("of", "ofEntries", "copyOf"),
+          instanceMethod()
+              .onDescendantOf("java.util.stream.Stream")
+              .named("toList")
+              .withNoParameters(),
           isSubtypeOf("com.google.common.collect.ImmutableCollection"),
-          isSubtypeOf("com.google.common.collect.ImmutableMap"));
+          isSubtypeOf("com.google.common.collect.ImmutableMap"),
+          isSubtypeOf("com.google.common.collect.ImmutableMultimap"),
+          isSubtypeOf("com.google.common.collect.ImmutableTable"));
 
   private static final Matcher<ExpressionTree> MUTABLE =
       anyOf(
           isSubtypeOf("java.util.ArrayList"),
-          isSubtypeOf("java.util.LinkedHashSet"),
-          isSubtypeOf("java.util.LinkedHashMap"),
-          isSubtypeOf("java.util.LinkedList"),
+          isSubtypeOf("java.util.EnumMap"),
+          isSubtypeOf("java.util.EnumSet"),
           isSubtypeOf("java.util.HashMap"),
+          isSubtypeOf("java.util.HashSet"),
+          isSubtypeOf("java.util.LinkedHashMap"),
+          isSubtypeOf("java.util.LinkedHashSet"),
+          isSubtypeOf("java.util.LinkedList"),
+          isSubtypeOf("java.util.TreeMap"),
+          isSubtypeOf("java.util.TreeSet"),
+          isSubtypeOf("java.util.concurrent.ConcurrentHashMap"),
+          isSubtypeOf("com.google.common.collect.EnumBiMap"),
+          isSubtypeOf("com.google.common.collect.EnumHashBiMap"),
           isSubtypeOf("com.google.common.collect.HashBiMap"),
-          isSubtypeOf("java.util.TreeMap"));
+          isSubtypeOf("com.google.common.collect.ArrayListMultimap"),
+          isSubtypeOf("com.google.common.collect.HashMultimap"),
+          isSubtypeOf("com.google.common.collect.LinkedHashMultimap"),
+          isSubtypeOf("com.google.common.collect.LinkedListMultimap"),
+          isSubtypeOf("com.google.common.collect.TreeMultimap"),
+          isSubtypeOf("com.google.common.collect.HashMultiset"),
+          isSubtypeOf("com.google.common.collect.LinkedHashMultiset"),
+          isSubtypeOf("com.google.common.collect.TreeMultiset"),
+          isSubtypeOf("com.google.common.collect.EnumMultiset"),
+          isSubtypeOf("com.google.common.collect.HashBasedTable"),
+          isSubtypeOf("com.google.common.collect.TreeBasedTable"),
+          instanceMethod()
+              .onDescendantOf("com.google.common.collect.MultimapBuilder")
+              .named("build"),
+          staticMethod()
+              .onClass("com.google.common.collect.Multimaps")
+              .namedAnyOf(
+                  "newMultimap", "newListMultimap", "newSetMultimap", "newSortedSetMultimap"));
 
   private static final Matcher<Tree> RETURNS_COLLECTION =
-      anyOf(isSubtypeOf("java.util.Collection"), isSubtypeOf("java.util.Map"));
+      anyOf(
+          isSubtypeOf("java.util.Collection"),
+          isSubtypeOf("java.util.Map"),
+          isSubtypeOf("com.google.common.collect.Multimap"),
+          isSubtypeOf("com.google.common.collect.Table"));
 
   private static final ImmutableMap<Matcher<Tree>, TypeDetails> REFACTORING_DETAILS =
-      ImmutableMap.of(
-          isSubtypeOf("com.google.common.collect.BiMap"),
+      ImmutableMap.<Matcher<Tree>, TypeDetails>builder()
+          .put(
+              isSubtypeOf("com.google.common.collect.BiMap"),
               TypeDetails.of(
                   "com.google.common.collect.ImmutableBiMap",
                   instanceMethod()
                       .onDescendantOf("com.google.common.collect.BiMap")
                       .namedAnyOf("put", "putAll"),
-                  nothing()),
-          allOf(isSubtypeOf("java.util.Map"), not(isSubtypeOf("com.google.common.collect.BiMap"))),
+                  nothing()))
+          .put(
+              isSubtypeOf("java.util.SortedMap"),
+              TypeDetails.copyOnly("com.google.common.collect.ImmutableSortedMap", "copyOfSorted"))
+          .put(
+              allOf(
+                  isSubtypeOf("java.util.Map"),
+                  not(isSubtypeOf("com.google.common.collect.BiMap")),
+                  not(isSubtypeOf("java.util.SortedMap"))),
               TypeDetails.of(
                   "com.google.common.collect.ImmutableMap",
                   instanceMethod().onDescendantOf("java.util.Map").namedAnyOf("put", "putAll"),
-                  isSubtypeOf("java.util.SortedMap")),
-          isSubtypeOf("java.util.List"),
+                  isSubtypeOf("java.util.SortedMap")))
+          .put(
+              isSubtypeOf("java.util.List"),
               TypeDetails.of(
                   "com.google.common.collect.ImmutableList",
                   instanceMethod().onDescendantOf("java.util.List").namedAnyOf("add", "addAll"),
-                  nothing()),
-          isSubtypeOf("java.util.Set"),
+                  nothing()))
+          .put(
+              isSubtypeOf("java.util.SortedSet"),
+              TypeDetails.copyOnly("com.google.common.collect.ImmutableSortedSet", "copyOfSorted"))
+          .put(
+              allOf(isSubtypeOf("java.util.Set"), not(isSubtypeOf("java.util.SortedSet"))),
               TypeDetails.of(
                   "com.google.common.collect.ImmutableSet",
                   instanceMethod().onDescendantOf("java.util.Set").namedAnyOf("add", "addAll"),
-                  nothing()));
+                  isSubtypeOf("java.util.SortedSet")))
+          .put(
+              isSubtypeOf("com.google.common.collect.SortedMultiset"),
+              TypeDetails.copyOnly(
+                  "com.google.common.collect.ImmutableSortedMultiset", "copyOfSorted"))
+          .put(
+              allOf(
+                  isSubtypeOf("com.google.common.collect.Multiset"),
+                  not(isSubtypeOf("com.google.common.collect.SortedMultiset"))),
+              TypeDetails.copyOnly("com.google.common.collect.ImmutableMultiset", "copyOf"))
+          .put(
+              isSubtypeOf("com.google.common.collect.ListMultimap"),
+              TypeDetails.of(
+                  "com.google.common.collect.ImmutableListMultimap",
+                  instanceMethod()
+                      .onDescendantOf("com.google.common.collect.ListMultimap")
+                      .namedAnyOf("put", "putAll"),
+                  nothing()))
+          .put(
+              isSubtypeOf("com.google.common.collect.SetMultimap"),
+              TypeDetails.of(
+                  "com.google.common.collect.ImmutableSetMultimap",
+                  instanceMethod()
+                      .onDescendantOf("com.google.common.collect.SetMultimap")
+                      .namedAnyOf("put", "putAll"),
+                  isSubtypeOf("com.google.common.collect.SortedSetMultimap")))
+          .put(
+              allOf(
+                  isSubtypeOf("com.google.common.collect.Multimap"),
+                  not(isSubtypeOf("com.google.common.collect.ListMultimap")),
+                  not(isSubtypeOf("com.google.common.collect.SetMultimap"))),
+              TypeDetails.of(
+                  "com.google.common.collect.ImmutableMultimap",
+                  instanceMethod()
+                      .onDescendantOf("com.google.common.collect.Multimap")
+                      .namedAnyOf("put", "putAll"),
+                  isSubtypeOf("com.google.common.collect.SetMultimap")))
+          .put(
+              isSubtypeOf("com.google.common.collect.Table"),
+              TypeDetails.of(
+                  "com.google.common.collect.ImmutableTable",
+                  instanceMethod()
+                      .onDescendantOf("com.google.common.collect.Table")
+                      .namedAnyOf("put", "putAll"),
+                  isSubtypeOf("com.google.common.collect.TreeBasedTable")))
+          .buildOrThrow();
 
   @Override
   public Description matchCompilationUnit(CompilationUnitTree tree, VisitorState state) {
@@ -174,15 +313,12 @@ public final class MixedMutabilityReturnType extends BugChecker
   }
 
   private final class ReturnTypesScanner extends SuppressibleTreePathScanner<Void, Void> {
-    private final VisitorState state;
-
     private final Set<VarSymbol> mutable;
     private final Set<VarSymbol> immutable;
 
     private ReturnTypesScanner(
         VisitorState state, Set<VarSymbol> immutable, Set<VarSymbol> mutable) {
       super(state);
-      this.state = state;
       this.immutable = immutable;
       this.mutable = mutable;
     }
@@ -287,7 +423,7 @@ public final class MixedMutabilityReturnType extends BugChecker
     }
     for (ReturnTree returnTree : returnTrees) {
       if (returnTypeMatcher.matches(returnTree.getExpression(), state)) {
-        break;
+        continue;
       }
       for (Map.Entry<Matcher<Tree>, TypeDetails> entry : REFACTORING_DETAILS.entrySet()) {
         Matcher<Tree> predicate = entry.getKey();
@@ -298,7 +434,7 @@ public final class MixedMutabilityReturnType extends BugChecker
           continue;
         }
         if (expression instanceof IdentifierTree) {
-          SuggestedFix simple = applySimpleFix(typeDetails.immutableType(), expression, state);
+          SuggestedFix simple = applySimpleFix(typeDetails, expression, state);
           // If we're returning an identifier of this mutable type, try to turn it into a Builder.
           ReturnTypeFixer returnTypeFixer =
               new ReturnTypeFixer(getSymbol(expression), typeDetails, state);
@@ -319,7 +455,7 @@ public final class MixedMutabilityReturnType extends BugChecker
           break;
         }
 
-        SuggestedFix simple = applySimpleFix(typeDetails.immutableType(), expression, state);
+        SuggestedFix simple = applySimpleFix(typeDetails, expression, state);
         simpleFix.merge(simple);
         fixWithBuilders.merge(simple);
         break;
@@ -338,13 +474,15 @@ public final class MixedMutabilityReturnType extends BugChecker
   }
 
   private static SuggestedFix applySimpleFix(
-      String immutableType, ExpressionTree expression, VisitorState state) {
+      TypeDetails typeDetails, ExpressionTree expression, VisitorState state) {
     SuggestedFix.Builder fix = SuggestedFix.builder();
     fix.replace(
         expression,
         String.format(
-            "%s.copyOf(%s)",
-            qualifyType(state, fix, immutableType), state.getSourceForNode(expression)));
+            "%s.%s(%s)",
+            qualifyType(state, fix, typeDetails.immutableType()),
+            typeDetails.copyMethod(),
+            state.getSourceForNode(expression)));
     return fix.build();
   }
 
@@ -422,11 +560,18 @@ public final class MixedMutabilityReturnType extends BugChecker
   record TypeDetails(
       String immutableType,
       String builderType,
+      String copyMethod,
       Matcher<ExpressionTree> appendMethods,
       Matcher<Tree> skipTypes) {
     static TypeDetails of(
         String immutableType, Matcher<ExpressionTree> appendMethods, Matcher<Tree> skipTypes) {
-      return new TypeDetails(immutableType, immutableType + ".Builder", appendMethods, skipTypes);
+      return new TypeDetails(
+          immutableType, immutableType + ".Builder", "copyOf", appendMethods, skipTypes);
+    }
+
+    static TypeDetails copyOnly(String immutableType, String copyMethod) {
+      return new TypeDetails(
+          immutableType, immutableType + ".Builder", copyMethod, nothing(), anything());
     }
   }
 }
