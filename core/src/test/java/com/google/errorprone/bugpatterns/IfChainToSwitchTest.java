@@ -2906,6 +2906,29 @@ public final class IfChainToSwitchTest {
   }
 
   @Test
+  public void ifChain_lengthTwoWithMinChainLengthThree_noError() {
+    // A chain of length two is below the minimum chain length
+    helper
+        .addSourceLines(
+            "Test.java",
+            """
+            class Test {
+              public void foo(Suit s) {
+                Object suit = s;
+                System.out.println("hello");
+                if (suit instanceof String) {
+                  System.out.println("It's a string!");
+                } else if (suit instanceof Number) {
+                  System.out.println("It's a number!");
+                } else throw new AssertionError();
+              }
+            }
+            """)
+        .setArgs(ENABLE_MAIN, DISABLE_SAFE, MIN_CHAIN_LENGTH_3)
+        .doTest();
+  }
+
+  @Test
   public void ifChain_mismatchSubject_noError() {
     helper
         .addSourceLines(
