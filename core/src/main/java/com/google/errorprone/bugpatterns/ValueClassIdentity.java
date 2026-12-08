@@ -20,8 +20,6 @@ import static com.google.errorprone.BugPattern.SeverityLevel.ERROR;
 import static com.google.errorprone.matchers.Matchers.anyOf;
 import static com.google.errorprone.matchers.method.MethodMatchers.instanceMethod;
 import static com.google.errorprone.matchers.method.MethodMatchers.staticMethod;
-import static com.google.errorprone.suppliers.Suppliers.JAVA_LANG_BOOLEAN_TYPE;
-import static com.google.errorprone.util.ASTHelpers.isSameType;
 
 import com.google.common.base.Enums;
 import com.google.common.collect.ImmutableSet;
@@ -137,37 +135,26 @@ public class ValueClassIdentity extends BugChecker
   @Override
   public Description matchNewClass(NewClassTree tree, VisitorState state) {
     Type type = ASTHelpers.getType(tree);
-    if (checkSupertypeIdentity(
-        type, REFERENCE_TYPE.get(state), /* alsoCheckSecondTypeArgExceptBoolean= */ false, state)) {
+    if (checkSupertypeIdentity(type, REFERENCE_TYPE.get(state), state)) {
       return buildDescription(tree)
           .setMessage(
               message("using a value-based class as a referent type in Reference is unsafe."))
           .build();
     }
-    if (checkSupertypeIdentity(
-        type,
-        WEAK_HASH_MAP_TYPE.get(state),
-        /* alsoCheckSecondTypeArgExceptBoolean= */ false,
-        state)) {
+    if (checkSupertypeIdentity(type, WEAK_HASH_MAP_TYPE.get(state), state)) {
       return buildDescription(tree)
           .setMessage(message("using a value-based class key in WeakHashMap is unsafe."))
           .build();
     }
-    if (checkSupertypeIdentity(
-        type,
-        IDENTITY_HASH_MAP_TYPE.get(state),
-        /* alsoCheckSecondTypeArgExceptBoolean= */ true,
-        state)) {
+    if (checkSupertypeIdentity(type, IDENTITY_HASH_MAP_TYPE.get(state), state)) {
       return buildDescription(tree)
-          .setMessage(
-              message("using a value-based class as a key or value in IdentityHashMap is unsafe."))
+          .setMessage(message("using a value-based class key in IdentityHashMap is unsafe."))
           .build();
     }
     return Description.NO_MATCH;
   }
 
-  private static boolean checkSupertypeIdentity(
-      Type type, Type superType, boolean alsoCheckSecondTypeArgExceptBoolean, VisitorState state) {
+  private static boolean checkSupertypeIdentity(Type type, Type superType, VisitorState state) {
     if (superType == null || !ASTHelpers.isSubtype(type, superType, state)) {
       return false;
     }
@@ -175,11 +162,7 @@ public class ValueClassIdentity extends BugChecker
     if (typeArgs.isEmpty()) {
       return false;
     }
-    return isValueClass(typeArgs.get(0), state)
-        || (alsoCheckSecondTypeArgExceptBoolean
-            && typeArgs.size() >= 2
-            && isValueClass(typeArgs.get(1), state)
-            && !isSameType(typeArgs.get(1), JAVA_LANG_BOOLEAN_TYPE.get(state), state));
+    return isValueClass(typeArgs.get(0), state);
   }
 
   @Override

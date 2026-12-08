@@ -193,8 +193,6 @@ public class ValueClassIdentityTest {
                 // BUG: Diagnostic contains: ValueClassIdentity
                 new IdentityHashMap<Integer, String>();
                 // BUG: Diagnostic contains: ValueClassIdentity
-                new IdentityHashMap<String, Integer>();
-                // BUG: Diagnostic contains: ValueClassIdentity
                 new IdentityHashMap<Optional<String>, String>();
                 // BUG: Diagnostic contains: ValueClassIdentity
                 new IdentityHashMap<Boolean, String>();
@@ -240,11 +238,14 @@ public class ValueClassIdentityTest {
             "Test.java",
             """
             import java.util.IdentityHashMap;
+            import java.util.Optional;
 
             class Test {
               void f() {
                 new IdentityHashMap<String, String>();
                 new IdentityHashMap<String, Boolean>();
+                new IdentityHashMap<String, Integer>();
+                new IdentityHashMap<String, Optional<String>>();
               }
             }
             """)
@@ -266,8 +267,6 @@ public class ValueClassIdentityTest {
               void f() {
                 // BUG: Diagnostic contains: ValueClassIdentity
                 new MyIdentityMap<Integer, String>();
-                // BUG: Diagnostic contains: ValueClassIdentity
-                new MyIdentityMap<String, Integer>();
                 // BUG: Diagnostic contains: ValueClassIdentity
                 new MyIdentityMap<Optional<String>, String>();
               }
