@@ -26,6 +26,7 @@ import static com.google.errorprone.BugPattern.SeverityLevel.WARNING;
 import static com.google.errorprone.fixes.SuggestedFix.emptyFix;
 import static com.google.errorprone.fixes.SuggestedFixes.replaceIncludingComments;
 import static com.google.errorprone.matchers.Matchers.SERIALIZATION_METHODS;
+import static com.google.errorprone.matchers.Matchers.hasAnyAnnotation;
 import static com.google.errorprone.suppliers.Suppliers.typeFromString;
 import static com.google.errorprone.util.ASTHelpers.canBeRemoved;
 import static com.google.errorprone.util.ASTHelpers.getEnclosedElements;
@@ -50,6 +51,7 @@ import com.google.errorprone.VisitorState;
 import com.google.errorprone.bugpatterns.BugChecker.CompilationUnitTreeMatcher;
 import com.google.errorprone.fixes.SuggestedFix;
 import com.google.errorprone.matchers.Description;
+import com.google.errorprone.matchers.Matcher;
 import com.google.errorprone.suppliers.Supplier;
 import com.google.errorprone.suppliers.Suppliers;
 import com.google.errorprone.util.ASTHelpers;
@@ -65,6 +67,7 @@ import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.MethodTree;
 import com.sun.source.tree.NewClassTree;
 import com.sun.source.tree.Tree;
+import com.sun.source.tree.VariableTree;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.TreeScanner;
 import com.sun.tools.javac.code.Symbol;
@@ -97,6 +100,10 @@ public final class UnusedMethod extends BugChecker implements CompilationUnitTre
   private static final String JUNIT_PARAMS_VALUE = "value";
   private static final Supplier<Type> JUNIT_PARAMS_ANNOTATION_TYPE =
       Suppliers.typeFromString("junitparams.Parameters");
+  private static final Matcher<VariableTree> CDI_OBSERVER_PARAMETER =
+      hasAnyAnnotation(
+          ClassName.of("jakarta.enterprise.event.Observes"),
+          ClassName.of("jakarta.enterprise.event.ObservesAsync"));
 
   /// Class annotations which exempt methods within the annotated class from findings.
   ///
@@ -215,6 +222,11 @@ public final class UnusedMethod extends BugChecker implements CompilationUnitTre
         if (isExemptedConstructor(methodSymbol, state)
             || isGeneratedConstructor(tree)
             || SERIALIZATION_METHODS.matches(tree, state)) {
+          return false;
+        }
+        if (!methodSymbol.isConstructor()
+            && tree.getParameters().stream()
+                .anyMatch(parameter -> CDI_OBSERVER_PARAMETER.matches(parameter, state))) {
           return false;
         }
 
