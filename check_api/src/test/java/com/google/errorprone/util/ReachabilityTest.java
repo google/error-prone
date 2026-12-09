@@ -34,6 +34,7 @@ import com.google.errorprone.matchers.Description;
 import com.google.errorprone.util.Reachability.CanCompleteNormallyPatch;
 import com.google.testing.junit.testparameterinjector.TestParameter;
 import com.google.testing.junit.testparameterinjector.TestParameterInjector;
+import com.sun.source.tree.CaseTree.CaseKind;
 import com.sun.source.tree.DoWhileLoopTree;
 import com.sun.source.tree.LabeledStatementTree;
 import com.sun.source.tree.MethodTree;
@@ -53,7 +54,10 @@ public class ReachabilityTest {
 
     @Override
     public Description matchSwitch(SwitchTree tree, VisitorState state) {
-      if (tree.getCases().size() != 2 || tree.getCases().get(0).getStatements().isEmpty()) {
+      if (tree.getCases().size() != 2
+          // Arrow cases cannot fall through, and their `getStatements()` is null
+          || tree.getCases().get(0).getCaseKind() != CaseKind.STATEMENT
+          || tree.getCases().get(0).getStatements().isEmpty()) {
         return NO_MATCH;
       }
       return Reachability.canCompleteNormally(
@@ -263,6 +267,27 @@ public class ReachabilityTest {
             }
             """,
             """
+            switch (42) {
+              case 0:
+                break;
+              default:
+                return;
+            }
+            // BUG: Diagnostic contains:
+            """,
+            """
+            l:
+            while (true) {
+              switch (x) {
+                case 0:
+                  break l;
+                default:
+                  return;
+              }
+            }
+            // BUG: Diagnostic contains:
+            """,
+            """
             while (true) {
             }
             """,
@@ -444,6 +469,13 @@ public class ReachabilityTest {
               case 2 -> throw new AssertionError();
               default -> throw new AssertionError();
             }
+            """,
+            """
+            switch (42) {
+              case 1 -> System.err.println();
+              default -> throw new AssertionError();
+            }
+            // BUG: Diagnostic contains:
             """,
             """
             switch (42) {
@@ -1163,6 +1195,149 @@ public class ReachabilityTest {
                     throw new AssertionError();
                   }
                 } while (b);
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void breakOutOfEnclosingLoop_switchWithoutDefault() {
+    CompilationTestHelper.newInstance(FirstCaseFallsThrough.class, getClass())
+        .addSourceLines(
+            "in/Test.java",
+            """
+            class Test {
+              void f(int x) {
+                switch (x) {
+                  case 1:
+                    l:
+                    while (true) {
+                      switch (x) {
+                        case 1:
+                          break l;
+                      }
+                    }
+                  // BUG: Diagnostic contains:
+                  default:
+                    break;
+                }
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void breakOutOfEnclosingLoop_arrowSwitchShortCircuits() {
+    CompilationTestHelper.newInstance(FirstCaseFallsThrough.class, getClass())
+        .addSourceLines(
+            "in/Test.java",
+            """
+            class Test {
+              void f(int x) {
+                switch (x) {
+                  case 1:
+                    l:
+                    while (true) {
+                      switch (x) {
+                        case 1 -> {}
+                        case 2 -> {}
+                        default -> {
+                          break l;
+                        }
+                      }
+                    }
+                  // BUG: Diagnostic contains:
+                  default:
+                    break;
+                }
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void breakOutOfEnclosingLoop_arrowSwitchBreakInFirstCase() {
+    CompilationTestHelper.newInstance(FirstCaseFallsThrough.class, getClass())
+        .addSourceLines(
+            "in/Test.java",
+            """
+            class Test {
+              void f(int x) {
+                switch (x) {
+                  case 1:
+                    l:
+                    while (true) {
+                      switch (x) {
+                        default -> {
+                          break l;
+                        }
+                        case 1 -> {}
+                        case 2 -> {}
+                      }
+                    }
+                  // BUG: Diagnostic contains:
+                  default:
+                    break;
+                }
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void breakOutOfEnclosingLoop_arrowSwitchWithoutDefault() {
+    CompilationTestHelper.newInstance(FirstCaseFallsThrough.class, getClass())
+        .addSourceLines(
+            "in/Test.java",
+            """
+            class Test {
+              void f(int x) {
+                switch (x) {
+                  case 1:
+                    l:
+                    while (true) {
+                      switch (x) {
+                        case 1 -> {
+                          break l;
+                        }
+                      }
+                    }
+                  // BUG: Diagnostic contains:
+                  default:
+                    break;
+                }
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void continueEnclosingDoLoop_switchWithoutDefault() {
+    CompilationTestHelper.newInstance(FirstCaseFallsThrough.class, getClass())
+        .addSourceLines(
+            "in/Test.java",
+            """
+            class Test {
+              void f(int x) {
+                switch (x) {
+                  case 1:
+                    l:
+                    do {
+                      switch (x) {
+                        case 1:
+                          continue l;
+                      }
+                      return;
+                    } while (false);
+                  // BUG: Diagnostic contains:
+                  default:
+                    break;
+                }
               }
             }
             """)

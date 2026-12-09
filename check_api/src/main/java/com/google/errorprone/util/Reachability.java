@@ -256,68 +256,73 @@ public class Reachability {
     }
 
     /*
-     * A non-arrow switch statement can complete normally iff at least one of the
-     * following is true:
-     *
-     *  1) The switch statement is not enhanced and its switch block
-     *     does not contain a default label.
-     *  2) The switch block is empty or contains only switch labels.
-     *  3) The last statement in the switch block can complete normally.
-     *  4) There is at least one switch label after the last switch block
-     *     statement group.
-     *  5) There is a reachable break statement that exits the switch statement.
+     * The conditions under which a switch statement can complete normally depend on whether its
+     * switch block consists of switch rules or of switch labeled statement groups (JLS §14.22).
      *
      * A switch block is reachable iff its switch statement is reachable.
-     *
-     * A statement in a switch block is reachable iff its switch statement is
-     * reachable and at least one of the following is true:
-     *
-     *  - It bears a case or default label.
-     *
-     *  - There is a statement preceding it in the switch block and that
-     *    preceding statement can complete normally.
      */
     @Override
     public Boolean visitSwitch(SwitchTree tree, Void unused) {
+      return tree.getCases().stream().anyMatch(c -> c.getCaseKind().equals(CaseKind.RULE))
+          ? switchWithArrowCanCompleteNormally(tree)
+          : switchWithColonCanCompleteNormally(tree);
+    }
+
+    /// Returns whether a switch statement whose switch block consists of switch rules (`case
+    /// 7 -> ...`) can complete normally, which it can iff at least one of the following is true:
+    ///
+    /// 1. The switch statement is not enhanced (§14.11.2) and its switch block does not contain a
+    ///    default label.
+    /// 2. One of the switch rules introduces a switch rule expression (which is necessarily a
+    ///    statement expression).
+    /// 3. One of the switch rules introduces a switch rule block that can complete normally.
+    /// 4. One of the switch rules introduces a switch rule block that contains a reachable break
+    ///    statement which exits the switch statement.
+    private boolean switchWithArrowCanCompleteNormally(SwitchTree tree) {
+      boolean anyCompletes = false;
+      for (CaseTree c : tree.getCases()) {
+        anyCompletes |= scan(c.getBody());
+      }
       // (1)
-      if (!isEnhanced(tree) && tree.getCases().stream().noneMatch(c -> isSwitchDefault(c))) {
-        return true;
-      }
-      // A switch statement whose switch block consists of switch rules can complete normally iff at
-      // least one of the following is true:
-      //   (1 above) The switch statement is not enhanced (§14.11.2) and its switch block does not
-      // contain a default label.
-      //   (2) One of the switch rules introduces a switch rule expression (which is necessarily a
-      // statement expression).
-      //   (3) One of the switch rules introduces a switch rule block that can complete normally.
-      //   (4) One of the switch rules introduces a switch rule block that contains a reachable
-      // break statement which exits the switch statement.
-      if (tree.getCases().stream().anyMatch(c -> c.getCaseKind().equals(CaseKind.RULE))) {
-        // (2) and (3)
-        if (tree.getCases().stream().anyMatch(c -> scan(c.getBody()))) {
-          return true;
-        }
-        // (4)
-        if (breaks.contains(tree)) {
-          return true;
-        }
-        return false;
-      }
-      // Past this point, we know each case is a statement.
-      // (2)
-      if (tree.getCases().stream().allMatch(c -> c.getStatements().isEmpty())) {
-        return true;
-      }
-      // (3)
+      return (!isEnhanced(tree) && tree.getCases().stream().noneMatch(c -> isSwitchDefault(c)))
+          // (2) and (3)
+          || anyCompletes
+          // (4)
+          || breaks.contains(tree);
+    }
+
+    /// Returns whether a switch statement whose switch block is empty or consists of switch labeled
+    /// statement groups (`case L:`) can complete normally, which it can iff at least one of the
+    /// following is true:
+    ///
+    /// 1. The switch statement is not enhanced (§14.11.2) and its switch block does not contain a
+    ///    default label.
+    /// 2. The switch block is empty or contains only switch labels.
+    /// 3. The last statement in the switch block can complete normally.
+    /// 4. There is at least one switch label after the last switch block statement group.
+    /// 5. There is a reachable break statement that exits the switch statement.
+    ///
+    /// A statement in a switch block is reachable iff its switch statement is reachable and at
+    /// least one of the following is true:
+    ///
+    /// - It bears a case or default label.
+    /// - There is a statement preceding it in the switch block and that preceding statement can
+    ///   complete normally.
+    private boolean switchWithColonCanCompleteNormally(SwitchTree tree) {
       boolean lastCompletes = true;
       for (CaseTree c : tree.getCases()) {
         lastCompletes = scan(c.getStatements());
       }
-      if (lastCompletes) {
+      // (1)
+      if (!isEnhanced(tree) && tree.getCases().stream().noneMatch(c -> isSwitchDefault(c))) {
         return true;
       }
-      // (4)
-      if (getLast(tree.getCases()).getStatements().isEmpty()) {
+      // (2)
+      if (tree.getCases().stream().allMatch(c -> c.getStatements().isEmpty())) {
+        return true;
+      }
+      // (3) and (4): if the last switch label has no statements, then `lastCompletes` is true.
+      if (lastCompletes) {
         return true;
       }
       // (5)
