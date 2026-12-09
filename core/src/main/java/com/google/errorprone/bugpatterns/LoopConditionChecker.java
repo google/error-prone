@@ -25,6 +25,7 @@ import com.google.common.base.Joiner;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
 import com.google.errorprone.BugPattern;
+import com.google.errorprone.ErrorProneFlags;
 import com.google.errorprone.VisitorState;
 import com.google.errorprone.bugpatterns.BugChecker.ForLoopTreeMatcher;
 import com.google.errorprone.bugpatterns.BugChecker.WhileLoopTreeMatcher;
@@ -46,11 +47,20 @@ import com.sun.source.tree.WhileLoopTree;
 import com.sun.source.util.SimpleTreeVisitor;
 import com.sun.source.util.TreeScanner;
 import com.sun.tools.javac.code.Symbol;
+import javax.inject.Inject;
 
 /// A [BugChecker]; see the associated [BugPattern] annotation for details.
 @BugPattern(summary = "Loop condition is never modified in loop body.", severity = ERROR)
 public class LoopConditionChecker extends BugChecker
     implements ForLoopTreeMatcher, WhileLoopTreeMatcher {
+
+  private final boolean parenthesizedConditions;
+
+  @Inject
+  LoopConditionChecker(ErrorProneFlags flags) {
+    this.parenthesizedConditions =
+        flags.getBoolean("LoopConditionChecker:ParenthesizedConditions").orElse(true);
+  }
 
   @Override
   public Description matchForLoop(ForLoopTree tree, VisitorState state) {
@@ -72,7 +82,8 @@ public class LoopConditionChecker extends BugChecker
   }
 
   private Description check(ExpressionTree condition, ImmutableList<Tree> loopBodyTrees) {
-    ImmutableSet<Symbol.VarSymbol> conditionVars = LoopConditionVisitor.scan(condition);
+    ImmutableSet<Symbol.VarSymbol> conditionVars =
+        LoopConditionVisitor.scan(condition, parenthesizedConditions);
     if (conditionVars.isEmpty()) {
       return NO_MATCH;
     }
@@ -92,18 +103,23 @@ public class LoopConditionChecker extends BugChecker
   /// Scan for loop conditions that are determined entirely by the state of local variables.
   private static class LoopConditionVisitor extends SimpleTreeVisitor<Boolean, Void> {
 
-    static ImmutableSet<Symbol.VarSymbol> scan(Tree tree) {
+    static ImmutableSet<Symbol.VarSymbol> scan(Tree tree, boolean parenthesizedConditions) {
       ImmutableSet.Builder<Symbol.VarSymbol> conditionVars = ImmutableSet.builder();
-      if (!firstNonNull(tree.accept(new LoopConditionVisitor(conditionVars), null), false)) {
+      if (!firstNonNull(
+          tree.accept(new LoopConditionVisitor(conditionVars, parenthesizedConditions), null),
+          false)) {
         return ImmutableSet.of();
       }
       return conditionVars.build();
     }
 
     private final ImmutableSet.Builder<Symbol.VarSymbol> conditionVars;
+    private final boolean parenthesizedConditions;
 
-    LoopConditionVisitor(ImmutableSet.Builder<Symbol.VarSymbol> conditionVars) {
+    LoopConditionVisitor(
+        ImmutableSet.Builder<Symbol.VarSymbol> conditionVars, boolean parenthesizedConditions) {
       this.conditionVars = conditionVars;
+      this.parenthesizedConditions = parenthesizedConditions;
     }
 
     @Override
@@ -133,7 +149,7 @@ public class LoopConditionChecker extends BugChecker
 
     @Override
     public Boolean visitParenthesized(ParenthesizedTree node, Void unused) {
-      return node.getExpression().accept(this, null);
+      return parenthesizedConditions ? node.getExpression().accept(this, null) : false;
     }
 
     @Override
