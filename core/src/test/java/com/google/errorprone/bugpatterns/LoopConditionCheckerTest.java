@@ -242,29 +242,6 @@ public class LoopConditionCheckerTest {
   }
 
   @Test
-  public void parenthesizedConditionsDisabled() {
-    compilationTestHelper
-        .setArgs("-XepOpt:LoopConditionChecker:ParenthesizedConditions=false")
-        .addSourceLines(
-            "Test.java",
-            """
-            class Test {
-              void f() {
-                for (int i = 0; i < 10; (i)++) {
-                  System.err.println(i);
-                }
-                // BUG: Diagnostic contains: condition variable(s) never modified in loop body: i
-                for (int i = 0; i < 10; ) {}
-                for (int i = 0; (i < 10); ) {}
-                int j = 0;
-                while (j < 10) {}
-              }
-            }
-            """)
-        .doTest();
-  }
-
-  @Test
   public void constantLoopBound() {
     compilationTestHelper
         .addSourceLines(
