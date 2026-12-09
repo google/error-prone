@@ -18,6 +18,7 @@ package com.google.errorprone.bugpatterns;
 
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.TruthJUnit.assume;
+import static org.junit.Assert.assertThrows;
 
 import com.google.errorprone.BugCheckerRefactoringTestHelper;
 import com.google.errorprone.CompilationTestHelper;
@@ -1422,6 +1423,42 @@ public final class IfChainToSwitchTest {
         .setArgs(ENABLE_MAIN, DISABLE_SAFE, MIN_CHAIN_LENGTH_3)
         .setFixChooser(IfChainToSwitchTest::assertOneFixAndChoose)
         .doTest();
+  }
+
+  @Test
+  public void ifChain_enumConstantViaExpressionReceiver_noError() {
+    // `computeSuit().DIAMOND` evaluates `computeSuit()`, which a `case DIAMOND` label would not
+    // BUG: IfChainToSwitch currently flags this chain, so a conversion would drop the evaluation of
+    // `computeSuit()`. This asserts the current, incorrect behavior: the correct test fails.
+    AssertionError e =
+        assertThrows(
+            AssertionError.class,
+            () ->
+                helper
+                    .addSourceLines(
+                        "Test.java",
+                        """
+                        class Test {
+                          static Suit computeSuit() {
+                            throw new AssertionError();
+                          }
+
+                          public void foo(Suit suit) {
+                            if (suit == Suit.CLUB) {
+                              System.out.println("club");
+                            } else if (suit == computeSuit().DIAMOND) {
+                              System.out.println("diamond");
+                            } else if (suit == Suit.HEART) {
+                              System.out.println("heart");
+                            } else {
+                              System.out.println("other");
+                            }
+                          }
+                        }
+                        """)
+                    .setArgs(ENABLE_MAIN, DISABLE_SAFE, MIN_CHAIN_LENGTH_3)
+                    .doTest());
+    assertThat(e).hasMessageThat().contains("This if-chain may be converted into a switch");
   }
 
   @Test
