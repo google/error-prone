@@ -63,12 +63,14 @@ loadScripts(document, 'script');</script>
 <div class="col-last even-row-color">
 <div class="block">Checks added to the java compiler which detect common bug patterns.</div>
 </div>
-<div class="col-first odd-row-color"><a href="#com.google.errorprone.bugpatterns.nullness">com.google.errorprone.bugpatterns.nullness</a></div>
+<div class="col-first odd-row-color"><a href="#com.google.errorprone.bugpatterns.javadoc">com.google.errorprone.bugpatterns.javadoc</a></div>
 <div class="col-last odd-row-color">&nbsp;</div>
-<div class="col-first even-row-color"><a href="#com.google.errorprone.bugpatterns.threadsafety">com.google.errorprone.bugpatterns.threadsafety</a></div>
+<div class="col-first even-row-color"><a href="#com.google.errorprone.bugpatterns.nullness">com.google.errorprone.bugpatterns.nullness</a></div>
 <div class="col-last even-row-color">&nbsp;</div>
-<div class="col-first odd-row-color"><a href="#com.google.errorprone.fixes">com.google.errorprone.fixes</a></div>
-<div class="col-last odd-row-color">
+<div class="col-first odd-row-color"><a href="#com.google.errorprone.bugpatterns.threadsafety">com.google.errorprone.bugpatterns.threadsafety</a></div>
+<div class="col-last odd-row-color">&nbsp;</div>
+<div class="col-first even-row-color"><a href="#com.google.errorprone.fixes">com.google.errorprone.fixes</a></div>
+<div class="col-last even-row-color">
 <div class="block">Support code for providing automated corrections for defects we find.</div>
 </div>
 </div>
@@ -106,6 +108,25 @@ loadScripts(document, 'script');</script>
  <a href="https://docs.oracle.com/en/java/javase/21/docs/api/jdk.compiler/com/sun/source/tree/Tree.html" title="class or interface in com.sun.source.tree" class="external-link">Tree</a>&nbsp;argument,
  <a href="../../VisitorState.html" title="class in com.google.errorprone">VisitorState</a>&nbsp;state)</code></div>
 <div class="col-last odd-row-color">&nbsp;</div>
+</div>
+</section>
+</li>
+<li>
+<section class="detail" id="com.google.errorprone.bugpatterns.javadoc">
+<h2>Uses of <a href="../SuggestedFix.html" title="class in com.google.errorprone.fixes">SuggestedFix</a> in <a href="../../bugpatterns/javadoc/package-summary.html">com.google.errorprone.bugpatterns.javadoc</a></h2>
+<div class="caption"><span>Methods in <a href="../../bugpatterns/javadoc/package-summary.html">com.google.errorprone.bugpatterns.javadoc</a> that return <a href="../SuggestedFix.html" title="class in com.google.errorprone.fixes">SuggestedFix</a></span></div>
+<div class="summary-table three-column-summary">
+<div class="table-header col-first">Modifier and Type</div>
+<div class="table-header col-second">Method</div>
+<div class="table-header col-last">Description</div>
+<div class="col-first even-row-color"><code>static <a href="../SuggestedFix.html" title="class in com.google.errorprone.fixes">SuggestedFix</a></code></div>
+<div class="col-second even-row-color"><span class="type-name-label">JavadocUtils.</span><code><a href="../../bugpatterns/javadoc/JavadocUtils.html#replaceDocTree(com.sun.source.doctree.DocTree,java.lang.String,com.google.errorprone.VisitorState)" class="member-name-link">replaceDocTree</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/21/docs/api/jdk.compiler/com/sun/source/doctree/DocTree.html" title="class or interface in com.sun.source.doctree" class="external-link">DocTree</a>&nbsp;docTree,
+ <a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;replacement,
+ <a href="../../VisitorState.html" title="class in com.google.errorprone">VisitorState</a>&nbsp;state)</code></div>
+<div class="col-last even-row-color">
+<div class="block">Returns a <a href="../SuggestedFix.html" title="class in com.google.errorprone.fixes"><code>SuggestedFix</code></a> replacing <code>docTree</code> (within the <a href="https://docs.oracle.com/en/java/javase/21/docs/api/jdk.compiler/com/sun/source/doctree/DocCommentTree.html" title="class or interface in com.sun.source.doctree" class="external-link"><code>DocCommentTree</code></a> attached to
+<code>state.getPath()</code>) with <code>replacement</code>, or an empty fix if its position is unavailable.</div>
+</div>
 </div>
 </section>
 </li>

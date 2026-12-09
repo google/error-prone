@@ -5490,6 +5490,21 @@ if the flag is unset.</div>
 <dd>&nbsp;</dd>
 <dt><a href="com/google/errorprone/bugpatterns/apidiff/ApiDiffProto.ClassDiffOrBuilder.html#getDiffCase()" class="member-name-link">getDiffCase()</a> - Method in interface com.google.errorprone.bugpatterns.apidiff.<a href="com/google/errorprone/bugpatterns/apidiff/ApiDiffProto.ClassDiffOrBuilder.html" title="interface in com.google.errorprone.bugpatterns.apidiff">ApiDiffProto.ClassDiffOrBuilder</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="com/google/errorprone/bugpatterns/javadoc/JavadocUtils.html#getDocTreeEndPosition(com.sun.source.doctree.DocTree,com.google.errorprone.VisitorState)" class="member-name-link">getDocTreeEndPosition(DocTree, VisitorState)</a> - Static method in class com.google.errorprone.bugpatterns.javadoc.<a href="com/google/errorprone/bugpatterns/javadoc/JavadocUtils.html" title="class in com.google.errorprone.bugpatterns.javadoc">JavadocUtils</a></dt>
+<dd>
+<div class="block">Returns the end position of <code>docTree</code> within the <a href="https://docs.oracle.com/en/java/javase/21/docs/api/jdk.compiler/com/sun/source/doctree/DocCommentTree.html" title="class or interface in com.sun.source.doctree" class="external-link"><code>DocCommentTree</code></a> attached to
+<code>state.getPath()</code>, or <code>Position.NOPOS</code> if unavailable.</div>
+</dd>
+<dt><a href="com/google/errorprone/bugpatterns/javadoc/JavadocUtils.html#getDocTreePath(com.google.errorprone.VisitorState)" class="member-name-link">getDocTreePath(VisitorState)</a> - Static method in class com.google.errorprone.bugpatterns.javadoc.<a href="com/google/errorprone/bugpatterns/javadoc/JavadocUtils.html" title="class in com.google.errorprone.bugpatterns.javadoc">JavadocUtils</a></dt>
+<dd>
+<div class="block">Returns the <a href="https://docs.oracle.com/en/java/javase/21/docs/api/jdk.compiler/com/sun/source/util/DocTreePath.html" title="class or interface in com.sun.source.util" class="external-link"><code>DocTreePath</code></a> for the <a href="https://docs.oracle.com/en/java/javase/21/docs/api/jdk.compiler/com/sun/source/doctree/DocCommentTree.html" title="class or interface in com.sun.source.doctree" class="external-link"><code>DocCommentTree</code></a> attached to <code>state.getPath()</code>, or <code>null</code> if
+none exists.</div>
+</dd>
+<dt><a href="com/google/errorprone/bugpatterns/javadoc/JavadocUtils.html#getDocTreeStartPosition(com.sun.source.doctree.DocTree,com.google.errorprone.VisitorState)" class="member-name-link">getDocTreeStartPosition(DocTree, VisitorState)</a> - Static method in class com.google.errorprone.bugpatterns.javadoc.<a href="com/google/errorprone/bugpatterns/javadoc/JavadocUtils.html" title="class in com.google.errorprone.bugpatterns.javadoc">JavadocUtils</a></dt>
+<dd>
+<div class="block">Returns the start position of <code>docTree</code> within the <a href="https://docs.oracle.com/en/java/javase/21/docs/api/jdk.compiler/com/sun/source/doctree/DocCommentTree.html" title="class or interface in com.sun.source.doctree" class="external-link"><code>DocCommentTree</code></a> attached to
+<code>state.getPath()</code>, or <code>Position.NOPOS</code> if unavailable.</div>
+</dd>
 <dt><a href="com/google/errorprone/names/LevenshteinEditDistance.html#getEditDistance(java.lang.String,java.lang.String)" class="member-name-link">getEditDistance(String, String)</a> - Static method in class com.google.errorprone.names.<a href="com/google/errorprone/names/LevenshteinEditDistance.html" title="class in com.google.errorprone.names">LevenshteinEditDistance</a></dt>
 <dd>
 <div class="block">Returns the edit distance between two strings.</div>
@@ -8415,6 +8430,10 @@ included in either a Java character literal or string literal.</div>
 <dt><a href="com/google/errorprone/util/ErrorProneComment.ErrorProneCommentStyle.html#JAVADOC_LINE" class="member-name-link">JAVADOC_LINE</a> - Enum constant in enum class com.google.errorprone.util.<a href="com/google/errorprone/util/ErrorProneComment.ErrorProneCommentStyle.html" title="enum class in com.google.errorprone.util">ErrorProneComment.ErrorProneCommentStyle</a></dt>
 <dd>
 <div class="block">A markdown javadoc comment that starts with <code>///</code>.</div>
+</dd>
+<dt><a href="com/google/errorprone/bugpatterns/javadoc/JavadocUtils.html" class="type-name-link" title="class in com.google.errorprone.bugpatterns.javadoc">JavadocUtils</a> - Class in <a href="com/google/errorprone/bugpatterns/javadoc/package-summary.html">com.google.errorprone.bugpatterns.javadoc</a></dt>
+<dd>
+<div class="block">Common utility methods for fixing Javadocs.</div>
 </dd>
 <dt><a href="com/google/errorprone/bugpatterns/time/JavaDurationGetSecondsGetNano.html" class="type-name-link" title="class in com.google.errorprone.bugpatterns.time">JavaDurationGetSecondsGetNano</a> - Class in <a href="com/google/errorprone/bugpatterns/time/package-summary.html">com.google.errorprone.bugpatterns.time</a></dt>
 <dd>
@@ -13836,6 +13855,11 @@ this template.</div>
 <dt><a href="com/google/errorprone/fixes/SuggestedFixes.html#replaceDocTree(com.google.errorprone.fixes.SuggestedFix.Builder,com.sun.source.util.DocTreePath,java.lang.String)" class="member-name-link">replaceDocTree(SuggestedFix.Builder, DocTreePath, String)</a> - Static method in class com.google.errorprone.fixes.<a href="com/google/errorprone/fixes/SuggestedFixes.html" title="class in com.google.errorprone.fixes">SuggestedFixes</a></dt>
 <dd>
 <div class="block">Replaces the leaf doctree in the given path with <code>replacement</code>.</div>
+</dd>
+<dt><a href="com/google/errorprone/bugpatterns/javadoc/JavadocUtils.html#replaceDocTree(com.sun.source.doctree.DocTree,java.lang.String,com.google.errorprone.VisitorState)" class="member-name-link">replaceDocTree(DocTree, String, VisitorState)</a> - Static method in class com.google.errorprone.bugpatterns.javadoc.<a href="com/google/errorprone/bugpatterns/javadoc/JavadocUtils.html" title="class in com.google.errorprone.bugpatterns.javadoc">JavadocUtils</a></dt>
+<dd>
+<div class="block">Returns a <a href="com/google/errorprone/fixes/SuggestedFix.html" title="class in com.google.errorprone.fixes"><code>SuggestedFix</code></a> replacing <code>docTree</code> (within the <a href="https://docs.oracle.com/en/java/javase/21/docs/api/jdk.compiler/com/sun/source/doctree/DocCommentTree.html" title="class or interface in com.sun.source.doctree" class="external-link"><code>DocCommentTree</code></a> attached to
+<code>state.getPath()</code>) with <code>replacement</code>, or an empty fix if its position is unavailable.</div>
 </dd>
 <dt><a href="com/google/errorprone/fixes/SuggestedFixes.html#replaceIncludingComments(com.sun.source.util.TreePath,java.lang.String,com.google.errorprone.VisitorState)" class="member-name-link">replaceIncludingComments(TreePath, String, VisitorState)</a> - Static method in class com.google.errorprone.fixes.<a href="com/google/errorprone/fixes/SuggestedFixes.html" title="class in com.google.errorprone.fixes">SuggestedFixes</a></dt>
 <dd>
