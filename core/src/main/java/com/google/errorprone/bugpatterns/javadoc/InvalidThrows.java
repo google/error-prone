@@ -17,7 +17,7 @@
 package com.google.errorprone.bugpatterns.javadoc;
 
 import static com.google.errorprone.BugPattern.SeverityLevel.WARNING;
-import static com.google.errorprone.bugpatterns.javadoc.Utils.diagnosticPosition;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.diagnosticPosition;
 import static com.google.errorprone.util.ASTHelpers.getType;
 import static com.google.errorprone.util.ASTHelpers.isSubtype;
 
@@ -47,7 +47,7 @@ public final class InvalidThrows extends BugChecker implements MethodTreeMatcher
 
   @Override
   public Description matchMethod(MethodTree methodTree, VisitorState state) {
-    DocTreePath path = Utils.getDocTreePath(state);
+    DocTreePath path = JavadocUtils.getDocTreePath(state);
     if (path != null) {
       new ThrowsChecker(state, methodTree).scan(path, null);
     }
@@ -75,7 +75,7 @@ public final class InvalidThrows extends BugChecker implements MethodTreeMatcher
             state.reportMatch(
                 describeMatch(
                     diagnosticPosition(getCurrentPath(), state),
-                    Utils.replace(throwsTree, "", state)));
+                    JavadocUtils.replaceDocTree(throwsTree, "", state)));
           }
         }
       }

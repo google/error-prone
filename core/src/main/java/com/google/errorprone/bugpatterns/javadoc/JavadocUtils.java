@@ -56,7 +56,7 @@ import javax.lang.model.element.ElementKind;
 import org.jspecify.annotations.Nullable;
 
 /// Common utility methods for fixing Javadocs.
-final class Utils {
+public final class JavadocUtils {
   static Optional<String> getBestMatch(String to, int maxEditDistance, Iterable<String> choices) {
     String bestMatch = null;
     int minDistance = Integer.MAX_VALUE;
@@ -93,10 +93,13 @@ final class Utils {
     }
   }
 
-  static SuggestedFix replace(DocTree docTree, String replacement, VisitorState state) {
+  /// Returns a [SuggestedFix] replacing `docTree` (within the [DocCommentTree] attached to
+  /// `state.getPath()`) with `replacement`, or an empty fix if its position is unavailable.
+  public static SuggestedFix replaceDocTree(
+      DocTree docTree, String replacement, VisitorState state) {
     DocSourcePositions positions = JavacTrees.instance(state.context).getSourcePositions();
     CompilationUnitTree compilationUnitTree = state.getPath().getCompilationUnit();
-    int startPos = getStartPosition(docTree, state);
+    int startPos = getDocTreeStartPosition(docTree, state);
     int endPos =
         (int) positions.getEndPosition(compilationUnitTree, getDocCommentTree(state), docTree);
     if (startPos == Position.NOPOS || endPos == Position.NOPOS) {
@@ -105,13 +108,17 @@ final class Utils {
     return SuggestedFix.replace(startPos, endPos, replacement);
   }
 
-  static int getStartPosition(DocTree docTree, VisitorState state) {
+  /// Returns the start position of `docTree` within the [DocCommentTree] attached to
+  /// `state.getPath()`, or [Position#NOPOS] if unavailable.
+  public static int getDocTreeStartPosition(DocTree docTree, VisitorState state) {
     DocSourcePositions positions = JavacTrees.instance(state.context).getSourcePositions();
     CompilationUnitTree compilationUnitTree = state.getPath().getCompilationUnit();
     return (int) positions.getStartPosition(compilationUnitTree, getDocCommentTree(state), docTree);
   }
 
-  static int getEndPosition(DocTree docTree, VisitorState state) {
+  /// Returns the end position of `docTree` within the [DocCommentTree] attached to
+  /// `state.getPath()`, or [Position#NOPOS] if unavailable.
+  public static int getDocTreeEndPosition(DocTree docTree, VisitorState state) {
     DocSourcePositions positions = JavacTrees.instance(state.context).getSourcePositions();
     CompilationUnitTree compilationUnitTree = state.getPath().getCompilationUnit();
     return (int) positions.getEndPosition(compilationUnitTree, getDocCommentTree(state), docTree);
@@ -120,7 +127,7 @@ final class Utils {
   /// Gets a [DiagnosticPosition] for the [DocTree] pointed to by `path`, attached to the [Tree]
   /// which it documents.
   static ErrorPronePosition diagnosticPosition(DocTreePath path, VisitorState state) {
-    int startPosition = getStartPosition(path.getLeaf(), state);
+    int startPosition = getDocTreeStartPosition(path.getLeaf(), state);
     Tree tree = path.getTreePath().getLeaf();
     if (startPosition == Position.NOPOS) {
       // javac doesn't seem to store positions for e.g. trivial empty javadoc like `/** */`
@@ -134,7 +141,9 @@ final class Utils {
     return new FixedPosition(tree, startPosition);
   }
 
-  static @Nullable DocTreePath getDocTreePath(VisitorState state) {
+  /// Returns the [DocTreePath] for the [DocCommentTree] attached to `state.getPath()`, or `null` if
+  /// none exists.
+  public static @Nullable DocTreePath getDocTreePath(VisitorState state) {
     DocCommentTree docCommentTree = getDocCommentTree(state);
     if (docCommentTree == null) {
       return null;
@@ -213,5 +222,5 @@ final class Utils {
     return classSym != null && !classSym.isDirectlyOrIndirectlyLocal();
   }
 
-  private Utils() {}
+  private JavadocUtils() {}
 }

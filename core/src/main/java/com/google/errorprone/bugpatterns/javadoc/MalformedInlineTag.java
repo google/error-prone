@@ -17,7 +17,7 @@
 package com.google.errorprone.bugpatterns.javadoc;
 
 import static com.google.errorprone.BugPattern.SeverityLevel.WARNING;
-import static com.google.errorprone.bugpatterns.javadoc.Utils.getDiagnosticPosition;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.getDiagnosticPosition;
 import static java.util.stream.Collectors.joining;
 
 import com.google.errorprone.BugPattern;
@@ -74,7 +74,7 @@ public final class MalformedInlineTag extends BugChecker
   /// benefit to iterating over the parsed tree, as the syntax errors can appear anywhere and won't
   /// be parsed.
   private Description handle(VisitorState state) {
-    DocTreePath path = Utils.getDocTreePath(state);
+    DocTreePath path = JavadocUtils.getDocTreePath(state);
     if (path == null) {
       return Description.NO_MATCH;
     }

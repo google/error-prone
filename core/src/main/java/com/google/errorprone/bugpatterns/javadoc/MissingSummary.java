@@ -18,8 +18,8 @@ package com.google.errorprone.bugpatterns.javadoc;
 
 import static com.google.errorprone.BugPattern.LinkType.CUSTOM;
 import static com.google.errorprone.BugPattern.SeverityLevel.WARNING;
-import static com.google.errorprone.bugpatterns.javadoc.Utils.diagnosticPosition;
-import static com.google.errorprone.bugpatterns.javadoc.Utils.getDocTreePath;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.diagnosticPosition;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.getDocTreePath;
 import static com.google.errorprone.matchers.Description.NO_MATCH;
 import static com.google.errorprone.util.ASTHelpers.findSuperMethods;
 import static com.google.errorprone.util.ASTHelpers.getSymbol;
@@ -134,7 +134,7 @@ public final class MissingSummary extends BugChecker
       return NO_MATCH;
     }
     SuggestedFix fix =
-        Utils.replace(returnTree, "", state).toBuilder()
+        JavadocUtils.replaceDocTree(returnTree, "", state).toBuilder()
             .replace(
                 pos,
                 pos,
@@ -151,7 +151,7 @@ public final class MissingSummary extends BugChecker
   private Description generateSeeFix(DocTreePath docTreePath, SeeTree seeTree, VisitorState state) {
     int pos = ((DCDocComment) docTreePath.getDocComment()).comment.getSourcePos(0);
     // javac fails to provide an endpos for @see sometimes; don't emit a fix in that case.
-    SuggestedFix replacement = Utils.replace(seeTree, "", state);
+    SuggestedFix replacement = JavadocUtils.replaceDocTree(seeTree, "", state);
     SuggestedFix fix =
         replacement.isEmpty()
             ? replacement

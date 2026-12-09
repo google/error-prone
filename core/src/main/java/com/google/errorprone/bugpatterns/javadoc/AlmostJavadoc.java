@@ -19,8 +19,8 @@ package com.google.errorprone.bugpatterns.javadoc;
 import static com.google.common.collect.Streams.stream;
 import static com.google.errorprone.BugPattern.SeverityLevel.WARNING;
 import static com.google.errorprone.BugPattern.StandardTags.STYLE;
-import static com.google.errorprone.bugpatterns.javadoc.Utils.getDiagnosticPosition;
-import static com.google.errorprone.bugpatterns.javadoc.Utils.getJavadoccableTrees;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.getDiagnosticPosition;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.getJavadoccableTrees;
 import static com.google.errorprone.matchers.Description.NO_MATCH;
 import static java.util.stream.Collectors.joining;
 
@@ -79,7 +79,7 @@ public final class AlmostJavadoc extends BugChecker implements CompilationUnitTr
         if (fix.isEmpty()) {
           continue;
         }
-        if (Utils.getDocTreePath(state.withPath(path)) != null) {
+        if (JavadocUtils.getDocTreePath(state.withPath(path)) != null) {
           // Avoid double-javadoc.
           continue;
         }

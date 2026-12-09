@@ -20,8 +20,8 @@ import static com.google.common.collect.ImmutableSet.toImmutableSet;
 import static com.google.errorprone.BugPattern.SeverityLevel.WARNING;
 import static com.google.errorprone.bugpatterns.javadoc.JavadocTag.blockTag;
 import static com.google.errorprone.bugpatterns.javadoc.JavadocTag.inlineTag;
-import static com.google.errorprone.bugpatterns.javadoc.Utils.diagnosticPosition;
-import static com.google.errorprone.bugpatterns.javadoc.Utils.replace;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.diagnosticPosition;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.replaceDocTree;
 
 import com.google.common.collect.ImmutableSet;
 import com.google.errorprone.BugPattern;
@@ -71,7 +71,7 @@ public final class InvalidBlockTag extends BugChecker
 
   @Override
   public Description matchClass(ClassTree classTree, VisitorState state) {
-    DocTreePath path = Utils.getDocTreePath(state);
+    DocTreePath path = JavadocUtils.getDocTreePath(state);
     if (path != null) {
       ImmutableSet<String> parameters = ImmutableSet.of();
       new InvalidTagChecker(state, JavadocTag.VALID_CLASS_TAGS, parameters).scan(path, null);
@@ -81,7 +81,7 @@ public final class InvalidBlockTag extends BugChecker
 
   @Override
   public Description matchMethod(MethodTree methodTree, VisitorState state) {
-    DocTreePath path = Utils.getDocTreePath(state);
+    DocTreePath path = JavadocUtils.getDocTreePath(state);
     if (path != null) {
       ImmutableSet<String> parameters =
           methodTree.getParameters().stream()
@@ -94,7 +94,7 @@ public final class InvalidBlockTag extends BugChecker
 
   @Override
   public Description matchVariable(VariableTree variableTree, VisitorState state) {
-    DocTreePath path = Utils.getDocTreePath(state);
+    DocTreePath path = JavadocUtils.getDocTreePath(state);
     if (path != null) {
       new InvalidTagChecker(
               state, JavadocTag.VALID_VARIABLE_TAGS, /* parameters= */ ImmutableSet.of())
@@ -144,7 +144,7 @@ public final class InvalidBlockTag extends BugChecker
       JavadocTag tag = inlineTag(erroneousTree.toString().replace("@", ""));
       SuggestedFix fix =
           validTags.contains(tag)
-              ? replace(erroneousTree, String.format("{%s}", erroneousTree), state)
+              ? replaceDocTree(erroneousTree, String.format("{%s}", erroneousTree), state)
               : SuggestedFix.emptyFix();
       String message =
           String.format(
@@ -176,7 +176,7 @@ public final class InvalidBlockTag extends BugChecker
           fixedTags.add(unknownBlockTagTree);
           return super.visitUnknownBlockTag(unknownBlockTagTree, null);
         }
-        int startPos = Utils.getStartPosition(unknownBlockTagTree, state);
+        int startPos = JavadocUtils.getDocTreeStartPosition(unknownBlockTagTree, state);
         String message =
             String.format(
                 "@%s is not a valid block tag. Did you mean to escape it? Annotations must be"
@@ -192,7 +192,7 @@ public final class InvalidBlockTag extends BugChecker
         return super.visitUnknownBlockTag(unknownBlockTagTree, null);
       }
       if (parameters.contains(tagName)) {
-        int startPos = Utils.getStartPosition(unknownBlockTagTree, state);
+        int startPos = JavadocUtils.getDocTreeStartPosition(unknownBlockTagTree, state);
         String message =
             String.format(
                 "@%1$s is not a valid tag, but is a parameter name. "
@@ -227,14 +227,16 @@ public final class InvalidBlockTag extends BugChecker
 
     private void reportUnknownTag(DocTree docTree, JavadocTag tag) {
       Optional<String> bestMatch =
-          Utils.getBestMatch(
+          JavadocUtils.getBestMatch(
               tag.name(),
               /* maxEditDistance= */ 2,
               validTags.stream()
                   .filter(t -> t.type().equals(tag.type()))
                   .map(JavadocTag::name)
                   .collect(toImmutableSet()));
-      int pos = Utils.getStartPosition(docTree, state) + docTree.toString().indexOf(tag.name());
+      int pos =
+          JavadocUtils.getDocTreeStartPosition(docTree, state)
+              + docTree.toString().indexOf(tag.name());
       String message = String.format("Tag name `%s` is unknown.", tag.name());
       state.reportMatch(
           bestMatch
@@ -273,7 +275,7 @@ public final class InvalidBlockTag extends BugChecker
       state.reportMatch(
           buildDescription(diagnosticPosition(getCurrentPath(), state))
               .setMessage(message)
-              .addFix(Utils.replace(docTree, "", state))
+              .addFix(JavadocUtils.replaceDocTree(docTree, "", state))
               .build());
       return null;
     }

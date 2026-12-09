@@ -18,7 +18,7 @@ package com.google.errorprone.bugpatterns.javadoc;
 
 import static com.google.errorprone.BugPattern.LinkType.CUSTOM;
 import static com.google.errorprone.BugPattern.SeverityLevel.WARNING;
-import static com.google.errorprone.bugpatterns.javadoc.Utils.diagnosticPosition;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.diagnosticPosition;
 
 import com.google.errorprone.BugPattern;
 import com.google.errorprone.VisitorState;
@@ -75,7 +75,7 @@ public final class EmptyBlockTag extends BugChecker
   }
 
   private void checkForEmptyBlockTags(VisitorState state) {
-    DocTreePath path = Utils.getDocTreePath(state);
+    DocTreePath path = JavadocUtils.getDocTreePath(state);
     if (path != null) {
       new EmptyBlockTagChecker(state).scan(path, null);
     }
@@ -122,7 +122,7 @@ public final class EmptyBlockTag extends BugChecker
                 // the check which requires a @deprecated tag for @Deprecated elements.
                 blockTagTree.getTagName().equals("deprecated")
                     ? SuggestedFix.emptyFix()
-                    : Utils.replace(blockTagTree, "", state)));
+                    : JavadocUtils.replaceDocTree(blockTagTree, "", state)));
       }
     }
   }

@@ -17,11 +17,11 @@
 package com.google.errorprone.bugpatterns.javadoc;
 
 import static com.google.errorprone.BugPattern.SeverityLevel.WARNING;
-import static com.google.errorprone.bugpatterns.javadoc.Utils.diagnosticPosition;
-import static com.google.errorprone.bugpatterns.javadoc.Utils.getDiagnosticPosition;
-import static com.google.errorprone.bugpatterns.javadoc.Utils.getEndPosition;
-import static com.google.errorprone.bugpatterns.javadoc.Utils.getStartPosition;
-import static com.google.errorprone.bugpatterns.javadoc.Utils.replace;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.diagnosticPosition;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.getDiagnosticPosition;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.getDocTreeEndPosition;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.getDocTreeStartPosition;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.replaceDocTree;
 import static com.google.errorprone.matchers.Description.NO_MATCH;
 
 import com.google.common.collect.ImmutableSet;
@@ -90,17 +90,17 @@ public final class UnescapedEntity extends BugChecker
 
   @Override
   public Description matchClass(ClassTree classTree, VisitorState state) {
-    return handle(Utils.getDocTreePath(state), state);
+    return handle(JavadocUtils.getDocTreePath(state), state);
   }
 
   @Override
   public Description matchMethod(MethodTree methodTree, VisitorState state) {
-    return handle(Utils.getDocTreePath(state), state);
+    return handle(JavadocUtils.getDocTreePath(state), state);
   }
 
   @Override
   public Description matchVariable(VariableTree variableTree, VisitorState state) {
-    return handle(Utils.getDocTreePath(state), state);
+    return handle(JavadocUtils.getDocTreePath(state), state);
   }
 
   private Description handle(@Nullable DocTreePath path, VisitorState state) {
@@ -176,7 +176,7 @@ public final class UnescapedEntity extends BugChecker
     @Override
     public Void visitStartElement(StartElementTree startTree, Void unused) {
       if (PRE_TAGS.contains(startTree.getName().toString())) {
-        startPosStack.offerLast(getEndPosition(startTree, state));
+        startPosStack.offerLast(getDocTreeEndPosition(startTree, state));
         containsAnotherTag = false;
       }
       return super.visitStartElement(startTree, null);
@@ -188,7 +188,7 @@ public final class UnescapedEntity extends BugChecker
         if (!containsAnotherTag) {
           Integer startPos = startPosStack.pollLast();
           if (startPos != null) {
-            int endPos = getStartPosition(endTree, state);
+            int endPos = getDocTreeStartPosition(endTree, state);
             String source = state.getSourceCode(startPos, endPos).toString();
             if (SHOULD_NOT_WRAP.matcher(source).find()) {
               dontEmitCodeFix.add(Range.closed(startPos, endPos));
@@ -228,9 +228,9 @@ public final class UnescapedEntity extends BugChecker
     }
 
     private void excludeFromCodeFixes(DocTree tree) {
-      int endPos = getEndPosition(tree, state);
+      int endPos = getDocTreeEndPosition(tree, state);
       if (endPos != Position.NOPOS) {
-        dontEmitCodeFix.add(Range.closed(getStartPosition(tree, state), endPos));
+        dontEmitCodeFix.add(Range.closed(getDocTreeStartPosition(tree, state), endPos));
       }
     }
   }
@@ -270,7 +270,7 @@ public final class UnescapedEntity extends BugChecker
     }
 
     private Optional<Description> generateFix(String replacement) {
-      int startPosition = getStartPosition(getCurrentPath().getLeaf(), state);
+      int startPosition = getDocTreeStartPosition(getCurrentPath().getLeaf(), state);
       if (emittedFixes.contains(startPosition)) {
         // We already emitted a fix surrounding this location.
         return Optional.empty();
@@ -300,7 +300,7 @@ public final class UnescapedEntity extends BugChecker
     private Description replacementFix(String replacement) {
       return describeMatch(
           diagnosticPosition(getCurrentPath(), state),
-          replace(getCurrentPath().getLeaf(), replacement, state));
+          replaceDocTree(getCurrentPath().getLeaf(), replacement, state));
     }
   }
 

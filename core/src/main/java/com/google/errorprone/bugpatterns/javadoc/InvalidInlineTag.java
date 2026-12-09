@@ -20,8 +20,8 @@ import static com.google.common.collect.ImmutableSet.toImmutableSet;
 import static com.google.common.collect.Iterables.getFirst;
 import static com.google.errorprone.BugPattern.SeverityLevel.WARNING;
 import static com.google.errorprone.bugpatterns.javadoc.JavadocTag.inlineTag;
-import static com.google.errorprone.bugpatterns.javadoc.Utils.diagnosticPosition;
-import static com.google.errorprone.bugpatterns.javadoc.Utils.getDiagnosticPosition;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.diagnosticPosition;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.getDiagnosticPosition;
 import static java.util.stream.Collectors.joining;
 
 import com.google.common.base.Splitter;
@@ -108,7 +108,7 @@ public final class InvalidInlineTag extends BugChecker
 
   @Override
   public Description matchClass(ClassTree classTree, VisitorState state) {
-    DocTreePath path = Utils.getDocTreePath(state);
+    DocTreePath path = JavadocUtils.getDocTreePath(state);
     if (path != null) {
       ImmutableSet<String> parameters = ImmutableSet.of();
       scanTags(state, Context.CLASS, parameters, path);
@@ -118,7 +118,7 @@ public final class InvalidInlineTag extends BugChecker
 
   @Override
   public Description matchMethod(MethodTree methodTree, VisitorState state) {
-    DocTreePath path = Utils.getDocTreePath(state);
+    DocTreePath path = JavadocUtils.getDocTreePath(state);
     if (path != null) {
       ImmutableSet<String> parameters =
           methodTree.getParameters().stream()
@@ -131,7 +131,7 @@ public final class InvalidInlineTag extends BugChecker
 
   @Override
   public Description matchVariable(VariableTree variableTree, VisitorState state) {
-    DocTreePath path = Utils.getDocTreePath(state);
+    DocTreePath path = JavadocUtils.getDocTreePath(state);
     if (path != null) {
       scanTags(state, Context.VARIABLE, /* parameters= */ ImmutableSet.of(), path);
     }
@@ -174,7 +174,7 @@ public final class InvalidInlineTag extends BugChecker
               buildDescription(diagnosticPosition(getCurrentPath(), state))
                   .setMessage(message)
                   .addFix(
-                      Utils.replace(
+                      JavadocUtils.replaceDocTree(
                           erroneousTree, String.format("{@code %s}", parameterName), state))
                   .build());
         }
@@ -281,8 +281,8 @@ public final class InvalidInlineTag extends BugChecker
         return null;
       }
       if (name.equals("param")) {
-        int startPos = Utils.getStartPosition(unknownInlineTagTree, state);
-        int endPos = Utils.getEndPosition(unknownInlineTagTree, state);
+        int startPos = JavadocUtils.getDocTreeStartPosition(unknownInlineTagTree, state);
+        int endPos = JavadocUtils.getDocTreeEndPosition(unknownInlineTagTree, state);
         CharSequence text = state.getSourceCode(startPos, endPos);
         Matcher matcher = PARAM_MATCHER.matcher(text);
         if (matcher.find()) {
@@ -297,7 +297,7 @@ public final class InvalidInlineTag extends BugChecker
                 buildDescription(diagnosticPosition(getCurrentPath(), state))
                     .setMessage(message)
                     .addFix(
-                        Utils.replace(
+                        JavadocUtils.replaceDocTree(
                             unknownInlineTagTree,
                             String.format("{@code %s}", parameterName),
                             state))
@@ -313,13 +313,14 @@ public final class InvalidInlineTag extends BugChecker
             buildDescription(diagnosticPosition(getCurrentPath(), state))
                 .setMessage(message)
                 .addFix(
-                    Utils.replace(unknownInlineTagTree, String.format("{@code %s}", name), state))
+                    JavadocUtils.replaceDocTree(
+                        unknownInlineTagTree, String.format("{@code %s}", name), state))
                 .build());
         fixedTags.add(unknownInlineTagTree);
         return super.visitUnknownInlineTag(unknownInlineTagTree, null);
       }
       if (isProbablyType(name)) {
-        int startPos = Utils.getStartPosition(unknownInlineTagTree, state);
+        int startPos = JavadocUtils.getDocTreeStartPosition(unknownInlineTagTree, state);
         String message =
             String.format(
                 "The tag {@%1$s} is not valid, and will not display or cross-link "
@@ -359,14 +360,16 @@ public final class InvalidInlineTag extends BugChecker
         return;
       }
       Optional<String> bestMatch =
-          Utils.getBestMatch(
+          JavadocUtils.getBestMatch(
               tag.name(),
               /* maxEditDistance= */ 2,
               context.validTags.stream()
                   .filter(t -> t.type().equals(tag.type()))
                   .map(JavadocTag::name)
                   .collect(toImmutableSet()));
-      int pos = Utils.getStartPosition(docTree, state) + docTree.toString().indexOf(tag.name());
+      int pos =
+          JavadocUtils.getDocTreeStartPosition(docTree, state)
+              + docTree.toString().indexOf(tag.name());
       String message = String.format("Tag name `%s` is unknown.", tag.name());
       state.reportMatch(
           bestMatch
@@ -405,7 +408,7 @@ public final class InvalidInlineTag extends BugChecker
       state.reportMatch(
           buildDescription(diagnosticPosition(getCurrentPath(), state))
               .setMessage(message)
-              .addFix(Utils.replace(docTree, "", state))
+              .addFix(JavadocUtils.replaceDocTree(docTree, "", state))
               .build());
       return null;
     }

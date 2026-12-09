@@ -18,11 +18,11 @@ package com.google.errorprone.bugpatterns.javadoc;
 
 import static com.google.common.collect.ImmutableSet.toImmutableSet;
 import static com.google.errorprone.BugPattern.SeverityLevel.WARNING;
-import static com.google.errorprone.bugpatterns.javadoc.Utils.diagnosticPosition;
-import static com.google.errorprone.bugpatterns.javadoc.Utils.getDocComment;
-import static com.google.errorprone.bugpatterns.javadoc.Utils.getDocTreePath;
-import static com.google.errorprone.bugpatterns.javadoc.Utils.getStartPosition;
-import static com.google.errorprone.bugpatterns.javadoc.Utils.replace;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.diagnosticPosition;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.getDocComment;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.getDocTreePath;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.getDocTreeStartPosition;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.replaceDocTree;
 import static com.google.errorprone.matchers.Description.NO_MATCH;
 import static com.google.errorprone.util.ErrorProneLog.deferredDiagnosticHandler;
 
@@ -131,7 +131,7 @@ public final class InvalidLink extends BugChecker
         }
         int endPos = docComment.comment.getSourcePos(nextText.pos + nextText.text.indexOf("}") + 1);
         SuggestedFix fix =
-            SuggestedFix.replace(getStartPosition(erroneousTree, state), endPos, fixedLink);
+            SuggestedFix.replace(getDocTreeStartPosition(erroneousTree, state), endPos, fixedLink);
         state.reportMatch(
             buildDescription(diagnosticPosition(getCurrentPath(), state))
                 .setMessage("{@link} cannot be used for HTTP links. Use an <a> tag instead.")
@@ -159,7 +159,7 @@ public final class InvalidLink extends BugChecker
         // TODO: cushon - remove if https://bugs.openjdk.org/browse/JDK-8371248 is fixed
         state.reportMatch(
             buildDescription(diagnosticPosition(getCurrentPath(), state))
-                .addFix(replace(linkTree, String.format("{@code %s}", reference), state))
+                .addFix(replaceDocTree(linkTree, String.format("{@code %s}", reference), state))
                 .build());
       }
       // Don't warn about fully qualified types; they won't always be known at compile-time.
@@ -194,7 +194,7 @@ public final class InvalidLink extends BugChecker
         state.reportMatch(
             buildDescription(diagnosticPosition(getCurrentPath(), state))
                 .setMessage(message)
-                .addFix(replace(linkTree, String.format("{@code %s}", reference), state))
+                .addFix(replaceDocTree(linkTree, String.format("{@code %s}", reference), state))
                 .build());
         return super.visitLink(linkTree, null);
       }
@@ -204,7 +204,7 @@ public final class InvalidLink extends BugChecker
                 "`%s` is not known here. Should it be a reference to a method?", reference);
         // TODO(ghm): Find a way (JavacTrees#searchMethod?) to check whether the suggestion is
         // valid.
-        int pos = getStartPosition(linkTree.getReference(), state);
+        int pos = getDocTreeStartPosition(linkTree.getReference(), state);
         state.reportMatch(
             buildDescription(diagnosticPosition(getCurrentPath(), state))
                 .setMessage(message)

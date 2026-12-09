@@ -17,7 +17,7 @@
 package com.google.errorprone.bugpatterns.javadoc;
 
 import static com.google.errorprone.BugPattern.SeverityLevel.WARNING;
-import static com.google.errorprone.bugpatterns.javadoc.Utils.diagnosticPosition;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.diagnosticPosition;
 import static com.google.errorprone.matchers.Description.NO_MATCH;
 
 import com.google.errorprone.BugPattern;
@@ -50,17 +50,17 @@ public final class UnrecognisedJavadocTag extends BugChecker
 
   @Override
   public Description matchClass(ClassTree classTree, VisitorState state) {
-    return handle(Utils.getDocTreePath(state), state);
+    return handle(JavadocUtils.getDocTreePath(state), state);
   }
 
   @Override
   public Description matchMethod(MethodTree methodTree, VisitorState state) {
-    return handle(Utils.getDocTreePath(state), state);
+    return handle(JavadocUtils.getDocTreePath(state), state);
   }
 
   @Override
   public Description matchVariable(VariableTree variableTree, VisitorState state) {
-    return handle(Utils.getDocTreePath(state), state);
+    return handle(JavadocUtils.getDocTreePath(state), state);
   }
 
   private Description handle(@Nullable DocTreePath path, VisitorState state) {

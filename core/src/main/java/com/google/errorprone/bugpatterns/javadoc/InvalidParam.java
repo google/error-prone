@@ -19,11 +19,11 @@ package com.google.errorprone.bugpatterns.javadoc;
 import static com.google.common.collect.ImmutableSet.toImmutableSet;
 import static com.google.common.collect.MoreCollectors.onlyElement;
 import static com.google.errorprone.BugPattern.SeverityLevel.WARNING;
-import static com.google.errorprone.bugpatterns.javadoc.Utils.diagnosticPosition;
-import static com.google.errorprone.bugpatterns.javadoc.Utils.getBestMatch;
-import static com.google.errorprone.bugpatterns.javadoc.Utils.getDocComment;
-import static com.google.errorprone.bugpatterns.javadoc.Utils.getDocTreePath;
-import static com.google.errorprone.bugpatterns.javadoc.Utils.replace;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.diagnosticPosition;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.getBestMatch;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.getDocComment;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.getDocTreePath;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.replaceDocTree;
 import static com.google.errorprone.matchers.Description.NO_MATCH;
 import static com.google.errorprone.names.LevenshteinEditDistance.getEditDistance;
 import static com.google.errorprone.util.ASTHelpers.getSymbol;
@@ -150,7 +150,7 @@ public final class InvalidParam extends BugChecker implements ClassTreeMatcher, 
         var firstDescription = paramTree.getDescription().getFirst();
         if (firstDescription instanceof DCText dcText) {
           if (dcText.getBody().startsWith(":")) {
-            int colonLocation = Utils.getEndPosition(paramTree.getName(), state);
+            int colonLocation = JavadocUtils.getDocTreeEndPosition(paramTree.getName(), state);
             if (state.getSourceCode().charAt(colonLocation) == ':') {
               state.reportMatch(
                   describeMatch(
@@ -173,12 +173,12 @@ public final class InvalidParam extends BugChecker implements ClassTreeMatcher, 
                 .map(bm ->
                     buildDescription(diagnosticPosition(getCurrentPath(), state))
                         .setMessage(message + String.format(" Did you mean %s?", bm))
-                        .addFix(replace(paramTree.getName(), bm, state))
+                        .addFix(replaceDocTree(paramTree.getName(), bm, state))
                         .build())
                 .orElse(
                     buildDescription(diagnosticPosition(getCurrentPath(), state))
                         .setMessage(message)
-                        .addFix(replace(paramTree, "", state))
+                        .addFix(replaceDocTree(paramTree, "", state))
                         .build()));
       }
       return super.visitParam(paramTree, null);
@@ -213,7 +213,7 @@ public final class InvalidParam extends BugChecker implements ClassTreeMatcher, 
         state.reportMatch(
             buildDescription(diagnosticPosition(getCurrentPath(), state))
                 .setMessage(message)
-                .addFix(replace(node.getBody(), bestMatch, state))
+                .addFix(replaceDocTree(node.getBody(), bestMatch, state))
                 .build());
       }
       return super.visitLiteral(node, null);

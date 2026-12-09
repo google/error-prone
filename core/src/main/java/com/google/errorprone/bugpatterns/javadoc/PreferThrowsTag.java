@@ -17,7 +17,7 @@
 package com.google.errorprone.bugpatterns.javadoc;
 
 import static com.google.errorprone.BugPattern.SeverityLevel.WARNING;
-import static com.google.errorprone.bugpatterns.javadoc.Utils.diagnosticPosition;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.diagnosticPosition;
 import static com.google.errorprone.fixes.SuggestedFix.replace;
 
 import com.google.errorprone.BugPattern;
@@ -38,13 +38,13 @@ public final class PreferThrowsTag extends BugChecker implements MethodTreeMatch
 
   @Override
   public Description matchMethod(MethodTree methodTree, VisitorState state) {
-    DocTreePath path = Utils.getDocTreePath(state);
+    DocTreePath path = JavadocUtils.getDocTreePath(state);
     if (path != null) {
       new DocTreePathScanner<Void, Void>() {
         @Override
         public Void visitThrows(ThrowsTree throwsTree, Void unused) {
           if (throwsTree.getTagName().equals("exception")) {
-            int startPos = Utils.getStartPosition(throwsTree, state);
+            int startPos = JavadocUtils.getDocTreeStartPosition(throwsTree, state);
             int endPos = startPos + "@exception".length();
             state.reportMatch(
                 describeMatch(
