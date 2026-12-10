@@ -145,6 +145,41 @@ public final class UnusedMethodTest {
   }
 
   @Test
+  public void cdiObserverMethods() {
+    helper
+        .addSourceLines(
+            "jakarta/enterprise/event/Observes.java",
+            """
+            package jakarta.enterprise.event;
+
+            public @interface Observes {}
+            """)
+        .addSourceLines(
+            "jakarta/enterprise/event/ObservesAsync.java",
+            """
+            package jakarta.enterprise.event;
+
+            public @interface ObservesAsync {}
+            """)
+        .addSourceLines(
+            "Listener.java",
+            """
+            import jakarta.enterprise.event.Observes;
+            import jakarta.enterprise.event.ObservesAsync;
+
+            class Listener {
+              private void onEvent(@Observes String event) {}
+
+              private void onAsyncEvent(java.time.Clock clock, @ObservesAsync String event) {}
+
+              // BUG: Diagnostic contains: Method 'ordinary' is never used.
+              private void ordinary(String event) {}
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
   public void exemptedByBeamDoFnAnnotations() {
     helper
         .addSourceLines(
