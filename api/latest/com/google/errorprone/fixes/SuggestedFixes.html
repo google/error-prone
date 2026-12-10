@@ -683,7 +683,9 @@ existing code.</p>
 <div class="member-signature"><span class="modifiers">public static</span>&nbsp;<span class="return-type">void</span>&nbsp;<span class="element-name">replaceDocTree</span><wbr><span class="parameters">(<a href="SuggestedFix.Builder.html" title="class in com.google.errorprone.fixes">SuggestedFix.Builder</a>&nbsp;fix,
  <a href="https://docs.oracle.com/en/java/javase/21/docs/api/jdk.compiler/com/sun/source/util/DocTreePath.html" title="class or interface in com.sun.source.util" class="external-link">DocTreePath</a>&nbsp;docPath,
  <a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;replacement)</span></div>
-<div class="block">Replaces the leaf doctree in the given path with <code>replacement</code>.</div>
+<div class="block">Replaces the leaf doctree in the given path with <code>replacement</code>. Does nothing if the leaf has
+no source position (for example, synthetic Markdown reference links synthesized by javac's
+<code>MarkdownTransformer</code>).</div>
 </div>
 </section>
 </li>
