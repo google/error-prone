@@ -16,6 +16,8 @@
 
 package com.google.errorprone.bugpatterns;
 
+import static com.google.common.truth.TruthJUnit.assume;
+
 import com.google.errorprone.BugCheckerRefactoringTestHelper;
 import com.google.errorprone.CompilationTestHelper;
 import org.junit.Test;
@@ -825,6 +827,236 @@ interface Test {
               public @AnotherNonTypeUse void f();
             }
             """)
+        .doTest();
+  }
+
+  @Test
+  public void interspersedMarkdownJavadoc() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            interface Test {
+              @NonTypeUse
+              /// Javadoc!
+              public void foo();
+
+              @NonTypeUse
+              /// Line 1.
+              ///
+              /// Line 2.
+              // TODO: fix
+              public void bar();
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            interface Test {
+              /// Javadoc!
+              @NonTypeUse
+              public void foo();
+
+              /// Line 1.
+              ///
+              /// Line 2.
+              @NonTypeUse
+              // TODO: fix
+              public void bar();
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void interspersedMarkdownJavadoc_treeAlreadyHasJavadoc_noSuggestion() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            interface Test {
+              /// Actually Javadoc.
+              @NonTypeUse
+              /// Javadoc!
+              public void foo();
+            }
+            """)
+        .expectUnchanged()
+        .doTest();
+  }
+
+  @Test
+  public void interspersedMarkdownJavadoc_withMisplacedAnnotations() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            interface Test {
+              public @EitherUse
+              /// Javadoc!
+              @NonTypeUse String baz();
+
+              @TypeUse
+              /// Javadoc!
+              @NonTypeUse
+              String quux();
+
+              @NonTypeUse
+              public
+              /// Javadoc!
+              @Override String toString();
+
+              @TypeUse
+              public
+              /// Javadoc!
+              String typed();
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            interface Test {
+              /// Javadoc!
+              @NonTypeUse
+              public @EitherUse String baz();
+
+              /// Javadoc!
+              @NonTypeUse
+              @TypeUse
+              String quux();
+
+              /// Javadoc!
+              @NonTypeUse
+              @Override
+              public String toString();
+
+              /// Javadoc!
+              public @TypeUse String typed();
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void interspersedJavadoc_treeAlreadyHasJavadoc_withMisplacedAnnotation() {
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            interface Test {
+              /** Actually Javadoc. */
+              @NonTypeUse
+              /** Dangling! */
+              @TypeUse
+              public String foo();
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            interface Test {
+              /** Actually Javadoc. */
+              @NonTypeUse
+              /** Dangling! */
+              public @TypeUse String foo();
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void interspersedMarkdownJavadoc_treeAlreadyHasJavadoc_withMisplacedAnnotation() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            interface Test {
+              /// Actually Javadoc.
+              @NonTypeUse
+              /// Dangling!
+              @TypeUse
+              public String foo();
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            interface Test {
+              /// Actually Javadoc.
+              @NonTypeUse
+              /// Dangling!
+
+              public @TypeUse String foo();
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void interspersedBlockJavadoc_withUnmovedLeadingAndMisplacedAnnotation() {
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            interface Test {
+              @NonTypeUse
+              public
+              /** Javadoc! */
+              @Override String toString();
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            interface Test {
+              /** Javadoc! */
+              @NonTypeUse
+              @Override
+              public String toString();
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void emptyBlockComment_notTreatedAsJavadoc() {
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            interface Test {
+              @NonTypeUse
+              /**/
+              public boolean foo();
+            }
+            """)
+        .expectUnchanged()
+        .doTest();
+  }
+
+  @Test
+  public void markdownJavadoc_validPosition_negative() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            interface Test {
+              /// Javadoc
+              @NonTypeUse
+              public boolean foo();
+
+              /// Javadoc
+              @NonTypeUse
+              // comment
+              public boolean bar();
+            }
+            """)
+        .expectUnchanged()
         .doTest();
   }
 }

@@ -45,6 +45,7 @@ import com.google.errorprone.fixes.SuggestedFix;
 import com.google.errorprone.matchers.Description;
 import com.google.errorprone.util.ASTHelpers;
 import com.google.errorprone.util.ErrorProneComment;
+import com.google.errorprone.util.ErrorProneComment.ErrorProneCommentStyle;
 import com.google.errorprone.util.ErrorProneToken;
 import com.sun.source.tree.AnnotationTree;
 import com.sun.source.tree.ClassTree;
@@ -98,6 +99,11 @@ public final class AnnotationPosition extends BugChecker
     int treePos = getStartPosition(tree);
     ImmutableList<ErrorProneToken> tokens = annotationTokens(tree, state, treePos);
     ErrorProneComment danglingJavadoc = findOrphanedJavadoc(name, tokens);
+    if (danglingJavadoc != null
+        && JavacTrees.instance(state.context).getDocCommentTree(state.getPath()) != null) {
+      // Don't move a dangling Javadoc if the declaration already has a doc comment.
+      danglingJavadoc = null;
+    }
 
     ImmutableList<ErrorProneToken> modifierTokens =
         tokens.stream().filter(t -> isModifier(t)).collect(toImmutableList());
@@ -113,11 +119,6 @@ public final class AnnotationPosition extends BugChecker
       return description;
     }
     if (danglingJavadoc == null) {
-      return NO_MATCH;
-    }
-    // If the tree already has Javadoc, don't suggest double-Javadoccing it. It has dangling Javadoc
-    // but the suggestion will be rubbish.
-    if (JavacTrees.instance(state.context).getDocCommentTree(state.getPath()) != null) {
       return NO_MATCH;
     }
     SuggestedFix.Builder builder = SuggestedFix.builder();
@@ -223,15 +224,28 @@ public final class AnnotationPosition extends BugChecker
     }
     String javadoc = danglingJavadoc == null ? "" : removeJavadoc(state, danglingJavadoc, fix);
     if (lastModifierPos == 0) {
+      int treeStart = getStartPosition(tree);
       fix.replace(
-          getStartPosition(tree),
-          getStartPosition(tree),
+          treeStart,
+          treeStart,
           String.format("%s%s ", javadoc, joinSource(state, concat(moveBefore, moveAfter))));
     } else {
+      if (!javadoc.isEmpty()) {
+        // Insert moved Javadoc ahead of any unmoved leading annotations, or before the first
+        // modifier.
+        int javadocPos =
+            annotations.stream()
+                .filter(a -> !moveBefore.contains(a) && !moveAfter.contains(a))
+                .map(ASTHelpers::getStartPosition)
+                .filter(pos -> pos < firstModifierPos)
+                .min(naturalOrder())
+                .orElse(firstModifierPos);
+        fix.replace(javadocPos, javadocPos, javadoc);
+      }
       fix.replace(
               firstModifierPos,
               firstModifierPos,
-              String.format("%s%s ", javadoc, joinSource(state, moveBefore)))
+              String.format("%s ", joinSource(state, moveBefore)))
           .replace(
               lastModifierPos,
               lastModifierPos,
@@ -296,14 +310,18 @@ public final class AnnotationPosition extends BugChecker
       javadocEnd++;
     }
     builder.replace(javadocStart, javadocEnd, "");
-    return danglingJavadoc.getText();
+    return danglingJavadoc.getStyle() == ErrorProneCommentStyle.JAVADOC_LINE
+        ? danglingJavadoc.getText() + "\n"
+        : danglingJavadoc.getText();
   }
 
   private static @Nullable ErrorProneComment findOrphanedJavadoc(
       Name name, List<ErrorProneToken> tokens) {
     for (ErrorProneToken token : tokens) {
       for (ErrorProneComment comment : token.comments()) {
-        if (comment.getText().startsWith("/**")) {
+        ErrorProneCommentStyle style = comment.getStyle();
+        if ((style == ErrorProneCommentStyle.JAVADOC_BLOCK && !comment.getText().equals("/**/"))
+            || style == ErrorProneCommentStyle.JAVADOC_LINE) {
           return comment;
         }
       }

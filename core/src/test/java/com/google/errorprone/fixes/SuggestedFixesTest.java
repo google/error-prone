@@ -52,6 +52,7 @@ import com.google.errorprone.matchers.Matcher;
 import com.google.errorprone.scanner.ScannerSupplier;
 import com.google.errorprone.suppliers.Supplier;
 import com.google.errorprone.util.ASTHelpers;
+import com.sun.source.doctree.DocCommentTree;
 import com.sun.source.doctree.LinkTree;
 import com.sun.source.tree.AnnotationTree;
 import com.sun.source.tree.AssignmentTree;
@@ -68,6 +69,7 @@ import com.sun.source.tree.Tree;
 import com.sun.source.tree.VariableTree;
 import com.sun.source.util.DocTreePath;
 import com.sun.source.util.DocTreePathScanner;
+import com.sun.tools.javac.api.JavacTrees;
 import com.sun.tools.javac.code.Type;
 import com.sun.tools.javac.file.JavacFileManager;
 import com.sun.tools.javac.tree.DCTree;
@@ -1749,6 +1751,106 @@ class Test {
   void foo() {}
 }
 """)
+        .doTest();
+  }
+
+  /// A test check that replaces javadoc links directly via [SuggestedFixes#replaceDocTree].
+  @BugPattern(summary = "replaces javadoc links", severity = ERROR)
+  public static class DocLinkReplacer extends BugChecker implements BugChecker.ClassTreeMatcher {
+    @Override
+    public Description matchClass(ClassTree tree, VisitorState state) {
+      DocCommentTree comment =
+          JavacTrees.instance(state.context).getDocCommentTree(state.getPath());
+      if (comment == null) {
+        return Description.NO_MATCH;
+      }
+      SuggestedFix.Builder fix = SuggestedFix.builder();
+      new DocTreePathScanner<Void, Void>() {
+        @Override
+        public Void visitLink(LinkTree node, Void unused) {
+          SuggestedFixes.replaceDocTree(fix, getCurrentPath(), "REPLACED");
+          return null;
+        }
+      }.scan(new DocTreePath(state.getPath(), comment), null);
+      if (fix.isEmpty()) {
+        return Description.NO_MATCH;
+      }
+      return describeMatch(tree, fix.build());
+    }
+  }
+
+  @Test
+  public void qualifyJavadocTest_markdown() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    BugCheckerRefactoringTestHelper.newInstance(JavadocQualifier.class, getClass())
+        .addInputLines(
+            "Test.java",
+            """
+            import java.util.List;
+            import java.util.Map;
+
+            /// foo [List] bar [Map#containsKey(Object)] baz [#foo]
+            ///
+            /// qux [the list][List] arr [String#valueOf(char\\[\\])]
+            class Test {
+              void foo(List<String> l, Map<String, String> m) {}
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            import java.util.List;
+            import java.util.Map;
+
+            /// foo [java.util.List] bar [java.util.Map#containsKey(Object)] baz [Test#foo]
+            ///
+            /// qux [the list][java.util.List] arr [java.lang.String#valueOf(char\\[\\])]
+            class Test {
+              void foo(List<String> l, Map<String, String> m) {}
+            }
+            """)
+        .doTest();
+  }
+
+  // Intentional line break inside reference link to trigger MarkdownTransformer NOPOS.
+  @SuppressWarnings("MisformattedTestData")
+  @Test
+  public void qualifyJavadocTest_markdownWrappedReferenceNoPos() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    BugCheckerRefactoringTestHelper.newInstance(JavadocQualifier.class, getClass())
+        .addInputLines(
+            "Test.java",
+            """
+            import java.util.Map;
+
+            /// Wrapped: [Map
+            /// #containsKey(Object)]
+            class Test {}
+            """)
+        .expectUnchanged()
+        .doTest();
+  }
+
+  @Test
+  public void replaceDocTree_markdownSyntheticLinkNoPos() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    BugCheckerRefactoringTestHelper.newInstance(DocLinkReplacer.class, getClass())
+        .addInputLines(
+            "Test.java",
+            """
+            import java.util.List;
+
+            /// Synthetic [List] and traditional {@link List}.
+            class Test {}
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            import java.util.List;
+
+            /// Synthetic [List] and traditional REPLACED.
+            class Test {}
+            """)
         .doTest();
   }
 

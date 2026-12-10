@@ -600,7 +600,9 @@ public final class SuggestedFixes {
     return memberName;
   }
 
-  /// Replaces the leaf doctree in the given path with `replacement`.
+  /// Replaces the leaf doctree in the given path with `replacement`. Does nothing if the leaf has
+  /// no source position (for example, synthetic Markdown reference links synthesized by javac's
+  /// `MarkdownTransformer`).
   public static void replaceDocTree(
       SuggestedFix.Builder fix, DocTreePath docPath, String replacement) {
     DocTree leaf = docPath.getLeaf();
@@ -608,14 +610,14 @@ public final class SuggestedFixes {
         leaf instanceof DCTree.DCEndPosTree, "no end position information for %s", leaf.getKind());
     DCTree.DCEndPosTree<?> node = (DCTree.DCEndPosTree<?>) leaf;
     DCTree.DCDocComment comment = (DCTree.DCDocComment) docPath.getDocComment();
-    fix.replace(
-        node.pos(comment).getStartPosition(), endPosition(node, comment, docPath), replacement);
-  }
-
-  private static int endPosition(
-      DCTree.DCEndPosTree<?> node, DCTree.DCDocComment comment, DocTreePath docPath) {
     JCDiagnostic.DiagnosticPosition pos = node.pos(comment);
-    return getEndPosition(pos, docPath.getTreePath().getCompilationUnit());
+    int startPos = pos.getStartPosition();
+    int endPos = getEndPosition(pos, docPath.getTreePath().getCompilationUnit());
+    if (startPos == NOPOS || endPos == NOPOS) {
+      // javac's MarkdownTransformer synthesizes Markdown reference links ([Foo]) without positions.
+      return;
+    }
+    fix.replace(startPos, endPos, replacement);
   }
 
   /// Fully qualifies a javadoc reference, e.g. for replacing `{@link List}` with `{@link
@@ -644,6 +646,12 @@ public final class SuggestedFixes {
       qualifiedName = sym.owner.getQualifiedName() + refString.substring(idx, refString.length());
     } else {
       qualifiedName = sym.getQualifiedName().toString();
+    }
+
+    if (docPath.getParentPath().getLeaf() instanceof DCTree.DCLink link && link.pos == NOPOS) {
+      // Mirrors MarkdownTransformer.getRefSpan: CommonMark link labels cannot contain unescaped
+      // brackets.
+      qualifiedName = qualifiedName.replace("[]", "\\[\\]");
     }
 
     replaceDocTree(fix, docPath, qualifiedName);
