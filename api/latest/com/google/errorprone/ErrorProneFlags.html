@@ -101,7 +101,7 @@ loadScripts(document, 'script');</script>
 <span class="extends-implements">extends <a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Object.html" title="class or interface in java.lang" class="external-link">Object</a>
 implements <a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/io/Serializable.html" title="class or interface in java.io" class="external-link">Serializable</a></span></div>
 <div class="block"><p>Represents an immutable map of Error Prone flags to their set values.</p>
-<p>All get* methods return an <code>Optional&lt;*&gt;</code> containing the value for the given key, or empty if
+<p>All <code>get*</code> methods return an <code>Optional&lt;*&gt;</code> containing the value for the given key, or empty if
 the flag is unset.</p>
 <p>To access ErrorProneFlags from a BugChecker class, add a constructor to the class that takes one
 parameter of type ErrorProneFlags.</p>
@@ -351,7 +351,7 @@ empty set will be returned.</div>
 <div class="block"><p>Gets the flag value for the given key as an Integer, wrapped in an <a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/Optional.html" title="class or interface in java.util" class="external-link"><code>Optional</code></a>, which is empty
 if the flag is unset.</p>
 <p>If the flag's value cannot be interpreted as an Integer, throws a <a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/NumberFormatException.html" title="class or interface in java.lang" class="external-link"><code>NumberFormatException</code></a>
-(note: float values will *not* be interpreted as integers and will throw an exception!)</p>
+(note: float values will <em>not</em> be interpreted as integers and will throw an exception!)</p>
 </div>
 </div>
 </section>

@@ -196,10 +196,10 @@ that do not have a human-readable <code>toString()</code> implementation.</div>
 <dd>&nbsp;</dd>
 <dt><a href="com/google/errorprone/bugpatterns/threadsafety/ThreadSafety.Builder.html#acceptedAnnotations(java.lang.Iterable)" class="member-name-link">acceptedAnnotations(Iterable)</a> - Method in class com.google.errorprone.bugpatterns.threadsafety.<a href="com/google/errorprone/bugpatterns/threadsafety/ThreadSafety.Builder.html" title="class in com.google.errorprone.bugpatterns.threadsafety">ThreadSafety.Builder</a></dt>
 <dd>
-<div class="block">Annotations that do *not* cause a class to be tested, but which are treated as valid
-annotations to pass the test; for example, if @ThreadSafe is the marker
-annotation, @Immutable would be included in this list, as an immutable class is by
-definition thread-safe.</div>
+<div class="block">Annotations that do <em>not</em> cause a class to be tested, but which are treated as valid
+annotations to pass the test; for example, if <code>@ThreadSafe</code> is the marker annotation,
+<code>@Immutable</code> would be included in this list, as an immutable class is by definition
+thread-safe.</div>
 </dd>
 <dt><a href="com/google/errorprone/bugpatterns/threadsafety/ThreadSafety.Builder.html#acceptedTypeParameterAnnotation(java.lang.Iterable)" class="member-name-link">acceptedTypeParameterAnnotation(Iterable)</a> - Method in class com.google.errorprone.bugpatterns.threadsafety.<a href="com/google/errorprone/bugpatterns/threadsafety/ThreadSafety.Builder.html" title="class in com.google.errorprone.bugpatterns.threadsafety">ThreadSafety.Builder</a></dt>
 <dd>
@@ -1186,11 +1186,11 @@ JUnit 3.x.</div>
 <dd>&nbsp;</dd>
 <dt><a href="com/google/errorprone/bugpatterns/inject/guice/AssistedInjectScoping.html" class="type-name-link" title="class in com.google.errorprone.bugpatterns.inject.guice">AssistedInjectScoping</a> - Class in <a href="com/google/errorprone/bugpatterns/inject/guice/package-summary.html">com.google.errorprone.bugpatterns.inject.guice</a></dt>
 <dd>
-<div class="block">This checker matches iff *both* of the following conditions are true: 1) The class is
-assisted: a) If there is a constructor that is annotated with @Inject and that constructor has
-at least one parameter that is annotated with @Assisted. b) If there is no @Inject constructor
-and at least one constructor is annotated with <code>@AssistedInject</code>. 2) There is an annotation on
-the class, and the annotation is itself annotated with <code>@ScopeAnnotation</code>.</div>
+<div class="block">This checker matches iff <em>both</em> of the following conditions are true: 1) The class is assisted:
+a) If there is a constructor that is annotated with <code>@Inject</code> and that constructor has at least
+one parameter that is annotated with <code>@Assisted</code>. b) If there is no <code>@Inject</code> constructor and at
+least one constructor is annotated with <code>@AssistedInject</code>. 2) There is an annotation on the
+class, and the annotation is itself annotated with <code>@ScopeAnnotation</code>.</div>
 </dd>
 <dt><a href="com/google/errorprone/bugpatterns/inject/guice/AssistedInjectScoping.html#%3Cinit%3E()" class="member-name-link">AssistedInjectScoping()</a> - Constructor for class com.google.errorprone.bugpatterns.inject.guice.<a href="com/google/errorprone/bugpatterns/inject/guice/AssistedInjectScoping.html" title="class in com.google.errorprone.bugpatterns.inject.guice">AssistedInjectScoping</a></dt>
 <dd>&nbsp;</dd>
