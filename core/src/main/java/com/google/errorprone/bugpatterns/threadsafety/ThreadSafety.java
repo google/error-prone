@@ -116,10 +116,10 @@ public final class ThreadSafety {
     /// example, when testing a class for immutability, this should be @Immutable.
     public abstract Builder markerAnnotations(Iterable<String> markerAnnotations);
 
-    /// Annotations that do \*not\* cause a class to be tested, but which are treated as valid
-    /// annotations to pass the test; for example, if @ThreadSafe is the marker
-    /// annotation, @Immutable would be included in this list, as an immutable class is by
-    /// definition thread-safe.
+    /// Annotations that do *not* cause a class to be tested, but which are treated as valid
+    /// annotations to pass the test; for example, if `@ThreadSafe` is the marker annotation,
+    /// `@Immutable` would be included in this list, as an immutable class is by definition
+    /// thread-safe.
     public abstract Builder acceptedAnnotations(Iterable<String> acceptedAnnotations);
 
     /// An annotation which marks a generic parameter as a container type.

@@ -201,8 +201,8 @@ public final class CanBeStaticAnalyzer extends TreeScanner {
 
   /// Stores the result of a can-be-static query.
   ///
-  /// @param canPossiblyBeStatic Whether the method could \*possibly\* be static: i.e., this is
-  ///   false if it references an instance field.
+  /// @param canPossiblyBeStatic Whether the method could *possibly* be static: i.e., this is false
+  ///   if it references an instance field.
   /// @param methodsReferenced Set of instance methods referenced by the method under inspection.
   record CanBeStaticResult(
       boolean canPossiblyBeStatic, ImmutableSet<MethodSymbol> methodsReferenced) {

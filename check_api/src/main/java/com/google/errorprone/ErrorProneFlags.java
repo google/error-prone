@@ -35,7 +35,7 @@ import java.util.Set;
 
 /// Represents an immutable map of Error Prone flags to their set values.
 ///
-/// All get\* methods return an `Optional<*>` containing the value for the given key, or empty if
+/// All `get*` methods return an `Optional<*>` containing the value for the given key, or empty if
 /// the flag is unset.
 ///
 /// To access ErrorProneFlags from a BugChecker class, add a constructor to the class that takes one
@@ -126,7 +126,7 @@ public final class ErrorProneFlags implements Serializable {
   /// if the flag is unset.
   ///
   /// If the flag's value cannot be interpreted as an Integer, throws a [NumberFormatException]
-  /// (note: float values will \*not\* be interpreted as integers and will throw an exception!)
+  /// (note: float values will *not* be interpreted as integers and will throw an exception!)
   public Optional<Integer> getInteger(String key) {
     return this.get(key).map(Integer::valueOf);
   }

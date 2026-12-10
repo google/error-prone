@@ -41,7 +41,7 @@ public final class LevenshteinEditDistance {
   }
 
   /// Returns the edit distance between two strings. The algorithm used to calculate this distance
-  /// has space requirements of len(source)\*len(target).
+  /// has space requirements of `len(source) * len(target)`.
   ///
   /// @param source The source string.
   /// @param target The target string

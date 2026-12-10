@@ -165,8 +165,8 @@ import org.jspecify.annotations.Nullable;
 @SuppressWarnings("IdentifierName") // should have been "AstHelpers" but too disruptive to change
 public final class ASTHelpers {
   /// Determines whether two expressions refer to the same variable. Note that returning false
-  /// doesn't necessarily mean the expressions do \*not\* refer to the same field. We don't attempt
-  /// to do any complex analysis here, just catch the obvious cases.
+  /// doesn't necessarily mean the expressions do *not* refer to the same field. We don't attempt to
+  /// do any complex analysis here, just catch the obvious cases.
   public static boolean sameVariable(ExpressionTree expr1, ExpressionTree expr2) {
     requireNonNull(expr1);
     requireNonNull(expr2);
@@ -1072,7 +1072,7 @@ public final class ASTHelpers {
   }
 
   /// Check for the presence of an annotation with a specific simple name directly on this symbol.
-  /// Does \*not\* consider annotation inheritance.
+  /// Does *not* consider annotation inheritance.
   ///
   /// @param tree the tree to check for the presence of the annotation
   /// @param simpleName the simple name of the annotation to look for, e.g. "Nullable" or

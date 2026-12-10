@@ -56,7 +56,7 @@ public final class ErrorProneComment {
   /// Returns the source position of the character at index `index` in the comment text.
   ///
   /// The handling of javadoc comments in javac has more logic to skip over leading whitespace and
-  /// '\*' characters when indexing into doc comments, but we don't need any of that.
+  /// `*` characters when indexing into doc comments, but we don't need any of that.
   public int getSourcePos(int index) {
     checkArgument(
         0 <= index && index < (endPos - pos),

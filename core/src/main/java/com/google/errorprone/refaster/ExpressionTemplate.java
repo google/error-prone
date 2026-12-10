@@ -172,7 +172,7 @@ public abstract class ExpressionTemplate extends Template<ExpressionTemplateMatc
     return b == null || b;
   }
 
-  /// Placeholders' verification step only checks that they use variables that haven't \*yet\* been
+  /// Placeholders' verification step only checks that they use variables that haven't *yet* been
   /// matched to another local variable. This scanner reruns the verification step for the whole
   /// tree, returning false if a violation was found, and true or null otherwise.
   static final TreeScanner<Boolean, Unifier> PLACEHOLDER_VERIFIER =
