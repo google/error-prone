@@ -141,6 +141,7 @@ import com.google.errorprone.bugpatterns.EqualsIncompatibleType;
 import com.google.errorprone.bugpatterns.EqualsNaN;
 import com.google.errorprone.bugpatterns.EqualsNull;
 import com.google.errorprone.bugpatterns.EqualsReference;
+import com.google.errorprone.bugpatterns.EqualsUnrelatedType;
 import com.google.errorprone.bugpatterns.EqualsUnsafeCast;
 import com.google.errorprone.bugpatterns.EqualsUsingHashCode;
 import com.google.errorprone.bugpatterns.EqualsWrongThing;
@@ -1265,6 +1266,7 @@ public final class BuiltInCheckerSuppliers {
           EmptyIfStatement.class,
           EqualsBrokenForNull.class,
           EqualsMissingNullable.class,
+          EqualsUnrelatedType.class,
           ExpectedExceptionChecker.class,
           ExplicitArrayForVarargs.class,
           ExtendsAutoValue.class,
