@@ -2752,10 +2752,8 @@ public final class RefactorSwitchTest {
   @Test
   public void switchByEnum_assignmentSwitchDifferentReceivers_noError() {
     // "a.x" and "b.x" are the same field of different objects, so they refer to different things
-    // BUG: the switch is converted anyway, and the fix assigns to "a.x" in every case, so that
-    // `case DIAMOND` no longer assigns to "b.x". This asserts the current, incorrect behavior.
-    refactoringHelper
-        .addInputLines(
+    helper
+        .addSourceLines(
             "Test.java",
             """
             class Test {
@@ -2771,28 +2769,10 @@ public final class RefactorSwitchTest {
               }
             }
             """)
-        .addOutputLines(
-            "Test.java",
-            """
-            class Test {
-              int x;
-
-              public void foo(Suit suit, Test a, Test b) {
-                a.x =
-                    switch (suit) {
-                      case HEART -> 1;
-                      case DIAMOND -> 2;
-                      case SPADE -> throw new RuntimeException();
-                      default -> throw new NullPointerException();
-                    };
-              }
-            }
-            """)
         .setArgs(
             "-XepOpt:RefactorSwitch:EnableAssignmentSwitch",
             "-XepOpt:RefactorSwitch:EnableReturnSwitch=false",
             "-XepOpt:RefactorSwitch:EnableSimplifySwitch=false")
-        .setFixChooser(RefactorSwitchTest::assertOneFixAndChoose)
         .doTest();
   }
 

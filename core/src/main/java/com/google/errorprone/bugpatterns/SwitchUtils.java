@@ -23,6 +23,7 @@ import static com.google.errorprone.util.ASTHelpers.constValue;
 import static com.google.errorprone.util.ASTHelpers.getStartPosition;
 import static com.google.errorprone.util.ASTHelpers.getSymbol;
 import static com.google.errorprone.util.ASTHelpers.isSwitchDefault;
+import static com.google.errorprone.util.ASTHelpers.sameVariable;
 import static com.google.errorprone.util.ASTHelpers.stripParentheses;
 import static com.google.errorprone.util.Reachability.CanCompleteNormallyPatch.CANNOT_COMPLETE_NORMALLY_ANALYZE_INSIDE;
 import static com.google.errorprone.util.Reachability.CanCompleteNormallyPatch.CANNOT_COMPLETE_NORMALLY_SKIP_INSIDE;
@@ -371,7 +372,10 @@ public final class SwitchUtils {
   }
 
   /// In a switch with multiple assignments, determine whether a subsequent assignment target is
-  /// compatible with the first assignment target.
+  /// compatible with the first assignment target, i.e. whether both refer to the same variable.
+  ///
+  /// Comparing the symbols of the targets is not enough: `a.x` and `b.x` have the same symbol, but
+  /// are different variables.
   static boolean isCompatibleWithFirstAssignment(
       Optional<ExpressionTree> assignmentTargetOptional,
       Optional<ExpressionTree> caseAssignmentTargetOptional) {
@@ -380,14 +384,9 @@ public final class SwitchUtils {
       return false;
     }
 
-    Symbol assignmentTargetSymbol = getSymbol(assignmentTargetOptional.get());
-    // For non-symbol assignment targets, multiple assignments are not currently supported
-    if (assignmentTargetSymbol == null) {
-      return false;
-    }
-
-    Symbol caseAssignmentTargetSymbol = getSymbol(caseAssignmentTargetOptional.get());
-    return Objects.equals(assignmentTargetSymbol, caseAssignmentTargetSymbol);
+    // For assignment targets that are not identifiers or field accesses (such as array accesses),
+    // multiple assignments are not currently supported
+    return sameVariable(assignmentTargetOptional.get(), caseAssignmentTargetOptional.get());
   }
 
   /// Renders all comments of the supplied `variableTree` into a list of Strings, in code order.
