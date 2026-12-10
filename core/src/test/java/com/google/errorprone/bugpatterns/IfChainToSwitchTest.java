@@ -1425,6 +1425,35 @@ public final class IfChainToSwitchTest {
   }
 
   @Test
+  public void ifChain_enumConstantViaExpressionReceiver_noError() {
+    // `computeSuit().DIAMOND` evaluates `computeSuit()`, which a `case DIAMOND` label would not
+    helper
+        .addSourceLines(
+            "Test.java",
+            """
+            class Test {
+              static Suit computeSuit() {
+                throw new AssertionError();
+              }
+
+              public void foo(Suit suit) {
+                if (suit == Suit.CLUB) {
+                  System.out.println("club");
+                } else if (suit == computeSuit().DIAMOND) {
+                  System.out.println("diamond");
+                } else if (suit == Suit.HEART) {
+                  System.out.println("heart");
+                } else {
+                  System.out.println("other");
+                }
+              }
+            }
+            """)
+        .setArgs(ENABLE_MAIN, DISABLE_SAFE, MIN_CHAIN_LENGTH_3)
+        .doTest();
+  }
+
+  @Test
   public void ifChain_dupeEnum_noError() {
     // Duplicate enum
     helper
