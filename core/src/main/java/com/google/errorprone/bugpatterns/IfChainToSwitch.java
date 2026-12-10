@@ -1266,11 +1266,11 @@ public final class IfChainToSwitch extends BugChecker implements IfTreeMatcher {
   /// literal. (Enum constants are also permitted, but are handled separately by
   /// [#validateEnumPredicateForSubject].)
   ///
-  /// Note that this is deliberately narrower than `SwitchUtils.COMPILE_TIME_CONSTANT_MATCHER`,
-  /// which additionally accepts expressions that javac does not fold to a constant, such as a
-  /// parameter annotated `@CompileTimeConstant` or a conditional expression with a non-constant
-  /// condition. Using those as a case constant would produce code that does not compile ("constant
-  /// expression required").
+  /// Note that this is deliberately narrower than `CompileTimeConstantExpressionMatcher`, which
+  /// additionally accepts expressions that javac does not fold to a constant, such as a parameter
+  /// annotated `@CompileTimeConstant` or a conditional expression with a non-constant condition.
+  /// Using those as a case constant would produce code that does not compile ("constant expression
+  /// required").
   private static boolean isCaseConstant(ExpressionTree expression) {
     return isNull(expression) || constValue(expression) != null;
   }

@@ -5477,16 +5477,28 @@ public final class StatementSwitchToExpressionSwitchTest {
 
   @Test
   public void switchByEnum_assignmentSwitchToThrowingStdlibInitializer() {
-    // SwitchUtils.findCombinableVariableTree relies on CompileTimeConstantExpressionMatcher to
-    // decide whether a preceding variable initializer is side-effect-free and non-throwing so it
-    // can be elided as a dead store. Throwing stdlib initializers must not be elided.
+    // SwitchUtils.findCombinableVariableTree must only elide preceding variable initializers that
+    // are guaranteed side-effect-free and non-throwing. Throwing or side-effecting initializers
+    // must not be elided.
     refactoringHelper
         .addInputLines(
             "Test.java",
             """
+            import com.google.errorprone.annotations.CompileTimeConstant;
+            import java.util.List;
             import java.util.Optional;
 
             class Test {
+              static final @CompileTimeConstant String CONSTANT = null;
+
+              private static boolean sideEffect() {
+                throw new AssertionError();
+              }
+
+              private static Suit computeSuit() {
+                throw new AssertionError();
+              }
+
               public int parseIntInitializer(Suit suit) {
                 // Throws NumberFormatException at runtime; should not be elided.
                 int x = Integer.parseInt("not-a-number");
@@ -5522,14 +5534,98 @@ public final class StatementSwitchToExpressionSwitchTest {
                 }
                 return s;
               }
+
+              public List<String> listInitializer(Suit suit) {
+                // Throws NullPointerException at runtime; should not be elided.
+                List<String> list = List.of(CONSTANT);
+                switch (suit) {
+                  case HEART:
+                  case DIAMOND:
+                    list = List.of("red");
+                    break;
+                  case SPADE:
+                    list = List.of("black", "pointy");
+                    break;
+                  default:
+                    list = List.of();
+                    break;
+                }
+                return list;
+              }
+
+              public String conditionalInitializer(Suit suit) {
+                // Condition throws at runtime; should not be elided.
+                String s = sideEffect() ? "a" : "b";
+                switch (suit) {
+                  case HEART:
+                  case DIAMOND:
+                    s = "red";
+                    break;
+                  case SPADE:
+                    s = "black";
+                    break;
+                  default:
+                    s = "other";
+                    break;
+                }
+                return s;
+              }
+
+              public Suit enumMethodInitializer(Suit suit) {
+                // Method returning an enum throws at runtime; should not be elided.
+                Suit result = computeSuit();
+                switch (suit) {
+                  case HEART:
+                  case DIAMOND:
+                    result = Suit.HEART;
+                    break;
+                  case SPADE:
+                    result = Suit.SPADE;
+                    break;
+                  default:
+                    result = Suit.CLUB;
+                    break;
+                }
+                return result;
+              }
+
+              public Suit enumConstantOnReceiverInitializer(Suit suit) {
+                // Receiver expression throws at runtime even though HEART is an enum constant.
+                Suit result = computeSuit().HEART;
+                switch (suit) {
+                  case HEART:
+                  case DIAMOND:
+                    result = Suit.HEART;
+                    break;
+                  case SPADE:
+                    result = Suit.SPADE;
+                    break;
+                  default:
+                    result = Suit.CLUB;
+                    break;
+                }
+                return result;
+              }
             }
             """)
         .addOutputLines(
             "Test.java",
             """
+            import com.google.errorprone.annotations.CompileTimeConstant;
+            import java.util.List;
             import java.util.Optional;
 
             class Test {
+              static final @CompileTimeConstant String CONSTANT = null;
+
+              private static boolean sideEffect() {
+                throw new AssertionError();
+              }
+
+              private static Suit computeSuit() {
+                throw new AssertionError();
+              }
+
               public int parseIntInitializer(Suit suit) {
                 // Throws NumberFormatException at runtime; should not be elided.
                 int x = Integer.parseInt("not-a-number");
@@ -5552,6 +5648,112 @@ public final class StatementSwitchToExpressionSwitchTest {
                       default -> "c";
                     };
                 return s;
+              }
+
+              public List<String> listInitializer(Suit suit) {
+                // Throws NullPointerException at runtime; should not be elided.
+                List<String> list = List.of(CONSTANT);
+                list =
+                    switch (suit) {
+                      case HEART, DIAMOND -> List.of("red");
+                      case SPADE -> List.of("black", "pointy");
+                      default -> List.of();
+                    };
+                return list;
+              }
+
+              public String conditionalInitializer(Suit suit) {
+                // Condition throws at runtime; should not be elided.
+                String s = sideEffect() ? "a" : "b";
+                s =
+                    switch (suit) {
+                      case HEART, DIAMOND -> "red";
+                      case SPADE -> "black";
+                      default -> "other";
+                    };
+                return s;
+              }
+
+              public Suit enumMethodInitializer(Suit suit) {
+                // Method returning an enum throws at runtime; should not be elided.
+                Suit result = computeSuit();
+                result =
+                    switch (suit) {
+                      case HEART, DIAMOND -> Suit.HEART;
+                      case SPADE -> Suit.SPADE;
+                      default -> Suit.CLUB;
+                    };
+                return result;
+              }
+
+              public Suit enumConstantOnReceiverInitializer(Suit suit) {
+                // Receiver expression throws at runtime even though HEART is an enum constant.
+                Suit result = computeSuit().HEART;
+                result =
+                    switch (suit) {
+                      case HEART, DIAMOND -> Suit.HEART;
+                      case SPADE -> Suit.SPADE;
+                      default -> Suit.CLUB;
+                    };
+                return result;
+              }
+            }
+            """)
+        .setArgs(
+            "-XepOpt:StatementSwitchToExpressionSwitch:EnableAssignmentSwitchConversion",
+            "-XepOpt:StatementSwitchToExpressionSwitch:EnableDirectConversion=false")
+        .setFixChooser(StatementSwitchToExpressionSwitchTest::assertOneFixAndChoose)
+        .doTest();
+  }
+
+  @Test
+  public void switchByEnum_assignmentSwitchElidesBareEnumConstantInitializer() {
+    refactoringHelper
+        .addInputLines(
+            "LocalSuit.java",
+            """
+            enum LocalSuit {
+              HEART,
+              SPADE,
+              DIAMOND,
+              CLUB;
+
+              LocalSuit elideBareEnumConstant(LocalSuit suit) {
+                LocalSuit result = HEART;
+                switch (suit) {
+                  case HEART:
+                  case DIAMOND:
+                    result = HEART;
+                    break;
+                  case SPADE:
+                    result = SPADE;
+                    break;
+                  default:
+                    result = CLUB;
+                    break;
+                }
+                return result;
+              }
+            }
+            """)
+        .addOutputLines(
+            "LocalSuit.java",
+            """
+            enum LocalSuit {
+              HEART,
+              SPADE,
+              DIAMOND,
+              CLUB;
+
+              LocalSuit elideBareEnumConstant(LocalSuit suit) {
+
+                LocalSuit result =
+                    switch (suit) {
+                      case HEART, DIAMOND -> HEART;
+                      case SPADE -> SPADE;
+                      default -> CLUB;
+                    };
+                return result;
               }
             }
             """)

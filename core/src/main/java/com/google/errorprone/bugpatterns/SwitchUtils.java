@@ -19,9 +19,11 @@ package com.google.errorprone.bugpatterns;
 import static com.google.common.collect.ImmutableList.toImmutableList;
 import static com.google.common.collect.ImmutableSet.toImmutableSet;
 import static com.google.common.collect.Iterables.getLast;
+import static com.google.errorprone.util.ASTHelpers.constValue;
 import static com.google.errorprone.util.ASTHelpers.getStartPosition;
 import static com.google.errorprone.util.ASTHelpers.getSymbol;
 import static com.google.errorprone.util.ASTHelpers.isSwitchDefault;
+import static com.google.errorprone.util.ASTHelpers.stripParentheses;
 import static com.google.errorprone.util.Reachability.CanCompleteNormallyPatch.CANNOT_COMPLETE_NORMALLY_ANALYZE_INSIDE;
 import static com.google.errorprone.util.Reachability.CanCompleteNormallyPatch.CANNOT_COMPLETE_NORMALLY_SKIP_INSIDE;
 import static com.sun.source.tree.Tree.Kind.EXPRESSION_STATEMENT;
@@ -37,8 +39,6 @@ import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Iterables;
 import com.google.errorprone.VisitorState;
 import com.google.errorprone.fixes.SuggestedFix;
-import com.google.errorprone.matchers.CompileTimeConstantExpressionMatcher;
-import com.google.errorprone.matchers.Matcher;
 import com.google.errorprone.util.ASTHelpers;
 import com.google.errorprone.util.ErrorProneComment;
 import com.google.errorprone.util.Reachability;
@@ -50,6 +50,7 @@ import com.sun.source.tree.CaseTree;
 import com.sun.source.tree.ContinueTree;
 import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.IdentifierTree;
+import com.sun.source.tree.LiteralTree;
 import com.sun.source.tree.MemberSelectTree;
 import com.sun.source.tree.PatternCaseLabelTree;
 import com.sun.source.tree.StatementTree;
@@ -62,6 +63,7 @@ import com.sun.source.util.TreePath;
 import com.sun.source.util.TreePathScanner;
 import com.sun.source.util.TreeScanner;
 import com.sun.tools.javac.code.Symbol;
+import com.sun.tools.javac.code.Symbol.TypeSymbol;
 import com.sun.tools.javac.code.Symbol.VarSymbol;
 import com.sun.tools.javac.code.Type;
 import com.sun.tools.javac.tree.JCTree;
@@ -80,8 +82,6 @@ import org.jspecify.annotations.Nullable;
 
 /// Utility methods for refactoring switches.
 public final class SwitchUtils {
-  static final Matcher<ExpressionTree> COMPILE_TIME_CONSTANT_MATCHER =
-      CompileTimeConstantExpressionMatcher.instance();
   static final ImmutableSet<Kind> KINDS_RETURN_OR_THROW = ImmutableSet.of(THROW, RETURN);
   // Braces are not required if there is exactly one statement on the right hand of the arrow, and
   // it's either an ExpressionStatement or a Throw. Refer to JLS 14 §14.11.1
@@ -165,9 +165,7 @@ public final class SwitchUtils {
       return Optional.empty();
     }
     if (variableTree.getInitializer() != null
-        && !(COMPILE_TIME_CONSTANT_MATCHER.matches(variableTree.getInitializer(), state)
-            // Safe to elide dead store of an enum value
-            || isEnumValue(variableTree.getInitializer(), state))) {
+        && !isSafeToElideInitializer(variableTree.getInitializer())) {
       return Optional.empty();
     }
     // If we are reading the initialized value in the switch block, we can't remove it
@@ -179,6 +177,28 @@ public final class SwitchUtils {
       return Optional.empty();
     }
     return Optional.of(variableTree);
+  }
+
+  /// Returns true if `initializer` is safe to elide as a dead store.
+  ///
+  /// Restricted to JLS constant expressions, `null` literals, and type-qualified or bare enum
+  /// constant references. General identifiers and member selects are excluded because they can
+  /// throw on unboxing, drop `volatile` reads, evaluate side-effecting receivers, or introduce
+  /// unused-variable warnings. Enum constant references can technically trigger `<clinit>`, which
+  /// we accept pragmatically.
+  private static boolean isSafeToElideInitializer(ExpressionTree initializer) {
+    ExpressionTree unwrapped = stripParentheses(initializer);
+    if (constValue(unwrapped) != null) {
+      return true;
+    }
+    return switch (unwrapped) {
+      case LiteralTree literal -> literal.getKind() == Kind.NULL_LITERAL;
+      case IdentifierTree identifier -> ASTHelpers.isEnumConstant(identifier);
+      case MemberSelectTree memberSelect ->
+          ASTHelpers.isEnumConstant(memberSelect)
+              && getSymbol(memberSelect.getExpression()) instanceof TypeSymbol;
+      default -> false;
+    };
   }
 
   static boolean isEnumValue(ExpressionTree expression, VisitorState state) {
