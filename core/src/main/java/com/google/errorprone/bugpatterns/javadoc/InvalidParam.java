@@ -20,9 +20,13 @@ import static com.google.common.collect.ImmutableSet.toImmutableSet;
 import static com.google.common.collect.MoreCollectors.onlyElement;
 import static com.google.errorprone.BugPattern.SeverityLevel.WARNING;
 import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.diagnosticPosition;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.forEachMarkdownRegion;
 import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.getBestMatch;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.getDiagnosticPosition;
 import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.getDocComment;
 import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.getDocTreePath;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.getTextContent;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.isMarkdownComment;
 import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.replaceDocTree;
 import static com.google.errorprone.matchers.Description.NO_MATCH;
 import static com.google.errorprone.names.LevenshteinEditDistance.getEditDistance;
@@ -30,14 +34,18 @@ import static com.google.errorprone.util.ASTHelpers.getSymbol;
 import static com.google.errorprone.util.ASTHelpers.isRecord;
 
 import com.google.common.collect.ImmutableSet;
+import com.google.common.collect.Range;
 import com.google.common.collect.Sets;
 import com.google.errorprone.BugPattern;
 import com.google.errorprone.VisitorState;
 import com.google.errorprone.bugpatterns.BugChecker;
 import com.google.errorprone.bugpatterns.BugChecker.ClassTreeMatcher;
 import com.google.errorprone.bugpatterns.BugChecker.MethodTreeMatcher;
+import com.google.errorprone.bugpatterns.javadoc.JavadocUtils.MarkdownRegion;
+import com.google.errorprone.fixes.ErrorPronePosition;
 import com.google.errorprone.fixes.SuggestedFix;
 import com.google.errorprone.matchers.Description;
+import com.sun.source.doctree.DocCommentTree;
 import com.sun.source.doctree.DocTree;
 import com.sun.source.doctree.DocTree.Kind;
 import com.sun.source.doctree.LiteralTree;
@@ -48,9 +56,12 @@ import com.sun.source.tree.Tree;
 import com.sun.source.util.DocTreePath;
 import com.sun.source.util.DocTreePathScanner;
 import com.sun.tools.javac.tree.DCTree.DCDocComment;
-import com.sun.tools.javac.tree.DCTree.DCText;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import org.commonmark.node.AbstractVisitor;
+import org.commonmark.node.Code;
+import org.commonmark.node.SourceSpan;
 import org.safere.Pattern;
 
 /// Matches incorrect Javadoc `@param` tags.
@@ -144,19 +155,45 @@ public final class InvalidParam extends BugChecker implements ClassTreeMatcher, 
     }
 
     @Override
+    public Void visitDocComment(DocCommentTree docCommentTree, Void unused) {
+      // In Markdown Javadoc, inline parameter references use backtick code spans (`foo`) rather
+      // than {@code foo} tags, so javac exposes them as raw Markdown text rather than
+      // LiteralTrees. Parse Markdown regions to check inline code spans for likely parameter typos.
+      if (!parameters.isEmpty()
+          && docCommentTree instanceof DCDocComment dcDocComment
+          && isMarkdownComment(dcDocComment)
+          && dcDocComment.comment.getText().indexOf('`') >= 0) {
+        forEachMarkdownRegion(
+            dcDocComment,
+            region ->
+                region
+                    .document()
+                    .accept(
+                        new AbstractVisitor() {
+                          @Override
+                          public void visit(Code code) {
+                            String body = code.getLiteral();
+                            findLikelyParameter(body)
+                                .ifPresent(bestMatch ->
+                                    reportMarkdownCodeParam(region, code, body, bestMatch));
+                          }
+                        }));
+      }
+      return super.visitDocComment(docCommentTree, null);
+    }
+
+    @Override
     public Void visitParam(ParamTree paramTree, Void unused) {
       ImmutableSet<String> paramNames = paramTree.isTypeParameter() ? typeParameters : parameters;
       if (!paramTree.getDescription().isEmpty()) {
-        var firstDescription = paramTree.getDescription().getFirst();
-        if (firstDescription instanceof DCText dcText) {
-          if (dcText.getBody().startsWith(":")) {
-            int colonLocation = JavadocUtils.getDocTreeEndPosition(paramTree.getName(), state);
-            if (state.getSourceCode().charAt(colonLocation) == ':') {
-              state.reportMatch(
-                  describeMatch(
-                      diagnosticPosition(getCurrentPath(), state),
-                      SuggestedFix.replace(colonLocation, colonLocation + 1, "")));
-            }
+        String firstDescription = getTextContent(paramTree.getDescription().getFirst());
+        if (firstDescription != null && firstDescription.startsWith(":")) {
+          int colonLocation = JavadocUtils.getDocTreeEndPosition(paramTree.getName(), state);
+          if (state.getSourceCode().charAt(colonLocation) == ':') {
+            state.reportMatch(
+                describeMatch(
+                    diagnosticPosition(getCurrentPath(), state),
+                    SuggestedFix.replace(colonLocation, colonLocation + 1, "")));
           }
         }
       }
@@ -190,8 +227,19 @@ public final class InvalidParam extends BugChecker implements ClassTreeMatcher, 
         return super.visitLiteral(node, null);
       }
       String body = node.getBody().getBody();
+      findLikelyParameter(body)
+          .ifPresent(bestMatch ->
+              reportLikelyParameter(
+                  diagnosticPosition(getCurrentPath(), state),
+                  body,
+                  bestMatch,
+                  replaceDocTree(node.getBody(), bestMatch, state)));
+      return super.visitLiteral(node, null);
+    }
+
+    private Optional<String> findLikelyParameter(String body) {
       if (!POSSIBLE_PARAMETER.matcher(body).matches() || EXCLUSIONS.contains(body)) {
-        return super.visitLiteral(node, null);
+        return Optional.empty();
       }
       String bestMatch = null;
       int minDistance = Integer.MAX_VALUE;
@@ -205,18 +253,51 @@ public final class InvalidParam extends BugChecker implements ClassTreeMatcher, 
       if (bestMatch != null
           && !bestMatch.equals(body)
           && (double) minDistance / body.length() <= LIKELY_PARAMETER_THRESHOLD) {
-        String message =
-            String.format(
-                "`%s` is very close to the parameter `%s`. "
-                    + "Did you mean to reference the parameter?",
-                body, bestMatch);
-        state.reportMatch(
-            buildDescription(diagnosticPosition(getCurrentPath(), state))
-                .setMessage(message)
-                .addFix(replaceDocTree(node.getBody(), bestMatch, state))
-                .build());
+        return Optional.of(bestMatch);
       }
-      return super.visitLiteral(node, null);
+      return Optional.empty();
+    }
+
+    // Replaces a misspelled parameter name inside a single-line Markdown inline code span,
+    // preserving its backtick delimiter count and any CommonMark leading/trailing space padding
+    // (e.g. `` ` foo ` ``). Multi-span (line-wrapped) code spans are skipped because their source
+    // offsets are non-contiguous.
+    private void reportMarkdownCodeParam(
+        MarkdownRegion region, Code code, String body, String bestMatch) {
+      List<SourceSpan> spans = code.getSourceSpans();
+      if (spans.size() != 1) {
+        return;
+      }
+      SourceSpan span = spans.getFirst();
+      Range<Integer> sourceRange =
+          region.toSingleSourceRange(span.getInputIndex(), span.getInputIndex() + span.getLength());
+      if (sourceRange == null) {
+        return;
+      }
+      int codeStart = sourceRange.lowerEndpoint();
+      String codeText = state.getSourceCode(codeStart, sourceRange.upperEndpoint()).toString();
+      int openTicks = 0;
+      while (codeText.charAt(openTicks) == '`') {
+        openTicks++;
+      }
+      // CommonMark strips one leading/trailing space when both ends are spaces (e.g. `` ` foo `
+      // ``).
+      int contentStart = codeStart + openTicks + (codeText.charAt(openTicks) == ' ' ? 1 : 0);
+      reportLikelyParameter(
+          getDiagnosticPosition(codeStart, getCurrentPath().getTreePath().getLeaf()),
+          body,
+          bestMatch,
+          SuggestedFix.replace(contentStart, contentStart + body.length(), bestMatch));
+    }
+
+    private void reportLikelyParameter(
+        ErrorPronePosition position, String body, String bestMatch, SuggestedFix fix) {
+      String message =
+          String.format(
+              "`%s` is very close to the parameter `%s`. "
+                  + "Did you mean to reference the parameter?",
+              body, bestMatch);
+      state.reportMatch(buildDescription(position).setMessage(message).addFix(fix).build());
     }
   }
 

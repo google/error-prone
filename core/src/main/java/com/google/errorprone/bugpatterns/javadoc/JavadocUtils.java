@@ -21,14 +21,20 @@ import static com.google.errorprone.util.ASTHelpers.getSymbol;
 import static com.google.errorprone.util.ASTHelpers.isGeneratedConstructor;
 import static com.google.errorprone.util.ASTHelpers.isRecord;
 
+import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
+import com.google.common.collect.Range;
+import com.google.common.collect.RangeSet;
+import com.google.common.collect.TreeRangeSet;
 import com.google.errorprone.VisitorState;
 import com.google.errorprone.fixes.ErrorPronePosition;
 import com.google.errorprone.fixes.FixedPosition;
 import com.google.errorprone.fixes.SuggestedFix;
 import com.google.errorprone.util.ASTHelpers;
+import com.google.errorprone.util.ErrorProneComment.ErrorProneCommentStyle;
 import com.sun.source.doctree.DocCommentTree;
 import com.sun.source.doctree.DocTree;
+import com.sun.source.doctree.TextTree;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.tree.MethodTree;
@@ -39,11 +45,14 @@ import com.sun.source.tree.Tree;
 import com.sun.source.tree.VariableTree;
 import com.sun.source.util.DocSourcePositions;
 import com.sun.source.util.DocTreePath;
+import com.sun.source.util.DocTreeScanner;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.TreePathScanner;
 import com.sun.tools.javac.api.JavacTrees;
 import com.sun.tools.javac.code.Symbol;
 import com.sun.tools.javac.code.Symbol.ClassSymbol;
+import com.sun.tools.javac.parser.Tokens.Comment;
+import com.sun.tools.javac.tree.DCTree;
 import com.sun.tools.javac.tree.DCTree.DCDocComment;
 import com.sun.tools.javac.tree.DocCommentTable;
 import com.sun.tools.javac.tree.JCTree;
@@ -52,7 +61,17 @@ import com.sun.tools.javac.util.JCDiagnostic.DiagnosticPosition;
 import com.sun.tools.javac.util.Position;
 import java.lang.reflect.Method;
 import java.util.Optional;
+import java.util.function.Consumer;
 import javax.lang.model.element.ElementKind;
+import org.commonmark.ext.gfm.tables.TablesExtension;
+import org.commonmark.node.AbstractVisitor;
+import org.commonmark.node.Code;
+import org.commonmark.node.FencedCodeBlock;
+import org.commonmark.node.IndentedCodeBlock;
+import org.commonmark.node.Node;
+import org.commonmark.node.SourceSpan;
+import org.commonmark.parser.IncludeSourceSpans;
+import org.commonmark.parser.Parser;
 import org.jspecify.annotations.Nullable;
 
 /// Common utility methods for fixing Javadocs.
@@ -90,6 +109,166 @@ public final class JavadocUtils {
       return (DCDocComment) COMMENT_TREE_METHOD.invoke(docCommentTable, tree);
     } catch (ReflectiveOperationException e) {
       throw new LinkageError(e.getMessage(), e);
+    }
+  }
+
+  private static final @Nullable Method RAW_TEXT_GET_CONTENT = getRawTextGetContentMethod();
+
+  private static @Nullable Method getRawTextGetContentMethod() {
+    try {
+      return Class.forName("com.sun.source.doctree.RawTextTree").getMethod("getContent");
+    } catch (ClassNotFoundException e) {
+      return null;
+    } catch (NoSuchMethodException e) {
+      throw new LinkageError(e.getMessage(), e);
+    }
+  }
+
+  private static final Parser MARKDOWN_PARSER =
+      Parser.builder()
+          .extensions(ImmutableList.of(TablesExtension.create()))
+          .includeSourceSpans(IncludeSourceSpans.BLOCKS_AND_INLINES)
+          .build();
+
+  static boolean isMarkdownComment(@Nullable DocCommentTree docComment) {
+    return docComment instanceof DCDocComment dcDocComment
+        && ErrorProneCommentStyle.from(dcDocComment.comment.getStyle())
+            == ErrorProneCommentStyle.JAVADOC_LINE;
+  }
+
+  /// Returns the text content of a [TextTree] or JDK 23+ `RawTextTree` (`DocTree.Kind.MARKDOWN`),
+  /// or `null` for other [DocTree] kinds.
+  static @Nullable String getTextContent(DocTree docTree) {
+    if (docTree instanceof TextTree textTree) {
+      return textTree.getBody();
+    }
+    return getRawTextContent(docTree);
+  }
+
+  /// Returns the content of a JDK 23+ `RawTextTree` (`DocTree.Kind.MARKDOWN`), or `null` if
+  /// `docTree` is not a `MARKDOWN` `RawTextTree`.
+  static @Nullable String getRawTextContent(DocTree docTree) {
+    if (RAW_TEXT_GET_CONTENT == null || !docTree.getKind().name().equals("MARKDOWN")) {
+      return null;
+    }
+    try {
+      return (String) RAW_TEXT_GET_CONTENT.invoke(docTree);
+    } catch (ReflectiveOperationException e) {
+      throw new LinkageError(e.getMessage(), e);
+    }
+  }
+
+  /// Visits each Markdown region (sibling list of [DocTree] nodes containing at least one
+  /// `MARKDOWN` `RawTextTree`) in `docComment`, passing the parsed CommonMark AST and a
+  /// source-position mapper to `consumer`.
+  static void forEachMarkdownRegion(DCDocComment docComment, Consumer<MarkdownRegion> consumer) {
+    new DocTreeScanner<Void, Void>() {
+      @Override
+      public Void visitDocComment(DocCommentTree node, Void unused) {
+        scan(node.getFullBody(), null);
+        scan(node.getBlockTags(), null);
+        return null;
+      }
+
+      @Override
+      public Void scan(Iterable<? extends DocTree> nodes, Void unused) {
+        if (nodes == null) {
+          return null;
+        }
+        StringBuilder regionText = new StringBuilder();
+        ImmutableList.Builder<MarkdownSegment> segments = ImmutableList.builder();
+        for (DocTree node : nodes) {
+          String raw = getRawTextContent(node);
+          if (raw != null) {
+            int start = regionText.length();
+            regionText.append(raw);
+            segments.add(new MarkdownSegment(start, regionText.length(), ((DCTree) node).pos));
+          } else {
+            regionText.append(MarkdownCommentPrinter.PLACEHOLDER);
+          }
+        }
+        ImmutableList<MarkdownSegment> segmentList = segments.build();
+        if (!segmentList.isEmpty()) {
+          String text = regionText.toString();
+          consumer.accept(
+              new MarkdownRegion(
+                  docComment.comment, text, MARKDOWN_PARSER.parse(text), segmentList));
+        }
+        return super.scan(nodes, null);
+      }
+    }.scan(docComment, null);
+  }
+
+  /// Returns the source-file ranges of all Markdown inline code spans and fenced/indented code
+  /// blocks in `docComment`.
+  static RangeSet<Integer> markdownCodeRanges(DCDocComment docComment) {
+    RangeSet<Integer> ranges = TreeRangeSet.create();
+    forEachMarkdownRegion(
+        docComment,
+        region ->
+            region
+                .document()
+                .accept(
+                    new AbstractVisitor() {
+                      @Override
+                      public void visit(Code code) {
+                        region.addNodeSourceRanges(code, ranges);
+                      }
+
+                      @Override
+                      public void visit(FencedCodeBlock fencedCodeBlock) {
+                        region.addNodeSourceRanges(fencedCodeBlock, ranges);
+                      }
+
+                      @Override
+                      public void visit(IndentedCodeBlock indentedCodeBlock) {
+                        region.addNodeSourceRanges(indentedCodeBlock, ranges);
+                      }
+                    }));
+    return ranges;
+  }
+
+  private record MarkdownSegment(int regionStart, int regionEnd, int commentStart) {}
+
+  /// A CommonMark-parsed region of a Markdown Javadoc comment together with coordinate mapping back
+  /// to source-file offsets.
+  record MarkdownRegion(
+      Comment comment, String text, Node document, ImmutableList<MarkdownSegment> segments) {
+
+    /// Maps `[regionStart, regionEnd)` in [#text] to its source-file offset range, or `null` if it
+    /// does not fall within a single `RawTextTree` segment.
+    @Nullable Range<Integer> toSingleSourceRange(int regionStart, int regionEnd) {
+      for (MarkdownSegment seg : segments) {
+        if (regionStart >= seg.regionStart() && regionEnd <= seg.regionEnd()) {
+          return sourceRange(seg, regionStart, regionEnd);
+        }
+      }
+      return null;
+    }
+
+    /// Adds the source-file ranges for all `RawTextTree` portions of `[regionStart, regionEnd)` to
+    /// `target`.
+    void addSourceRanges(int regionStart, int regionEnd, RangeSet<Integer> target) {
+      for (MarkdownSegment seg : segments) {
+        int overlapStart = Math.max(regionStart, seg.regionStart());
+        int overlapEnd = Math.min(regionEnd, seg.regionEnd());
+        if (overlapStart < overlapEnd) {
+          target.add(sourceRange(seg, overlapStart, overlapEnd));
+        }
+      }
+    }
+
+    /// Adds the source-file ranges for all [SourceSpan]s of `node` to `target`.
+    void addNodeSourceRanges(Node node, RangeSet<Integer> target) {
+      for (SourceSpan span : node.getSourceSpans()) {
+        addSourceRanges(span.getInputIndex(), span.getInputIndex() + span.getLength(), target);
+      }
+    }
+
+    private Range<Integer> sourceRange(MarkdownSegment seg, int start, int end) {
+      int commentStart = seg.commentStart() + start - seg.regionStart();
+      int commentEnd = seg.commentStart() + end - seg.regionStart();
+      return Range.closedOpen(comment.getSourcePos(commentStart), comment.getSourcePos(commentEnd));
     }
   }
 

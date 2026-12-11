@@ -16,6 +16,7 @@
 
 package com.google.errorprone.bugpatterns.javadoc;
 
+import static com.google.common.truth.TruthJUnit.assume;
 import static org.junit.Assert.assertEquals;
 
 import com.google.errorprone.BugCheckerRefactoringTestHelper;
@@ -285,7 +286,7 @@ public final class InvalidInlineTagTest {
     assertEquals(
         "@type is not a valid tag, but is a parameter name. Use {@code type} to refer to parameter"
             + " names inline.",
-        InvalidInlineTag.getMessageForInvalidTag("type"));
+        InvalidInlineTag.getMessageForInvalidTagInTraditionalJavadoc("type"));
   }
 
   @Test
@@ -326,6 +327,124 @@ public final class InvalidInlineTagTest {
               // tag.
               /** {@since 1.0} */
               void baz();
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void markdown_malformedAndIncorrectParens() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    refactoring
+        .addInputLines(
+            "Test.java",
+            """
+            interface Test {
+              /// Frobnicates — a @code{foo}.
+              void malformed(String foo);
+
+              /// Frobnicates a (@code foo) and (@link #parens(String)).
+              void parens(String foo);
+
+              /// Frobnicates a @param foo.
+              void danglingParam(String foo);
+
+              /// Provide an {@a}, {@param a}, {@param b}, {@lnk #unknownTags(int)}, and {@Test}.
+              void unknownTags(int a);
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            interface Test {
+              /// Frobnicates — a {@code foo}.
+              void malformed(String foo);
+
+              /// Frobnicates a {@code foo} and {@link #parens(String)}.
+              void parens(String foo);
+
+              /// Frobnicates a `foo`.
+              void danglingParam(String foo);
+
+              /// Provide an `a`, `a`, {@param b}, {@link #unknownTags(int)}, and {@link Test}.
+              void unknownTags(int a);
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void markdown_ignoresCodeSpansAndBlocks() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    refactoring
+        .addInputLines(
+            "Test.java",
+            """
+            interface Test {
+              /// Do not write `@code{foo}`, `(@code foo)`, or `@param foo`.
+              ///
+              /// ```
+              /// @code{foo}
+              /// (@code foo)
+              /// @param foo
+              /// ```
+              ///
+              ///     @code{foo}
+              ///     (@code foo)
+              ///     @param foo
+              void frobnicate(String foo);
+            }
+            """)
+        .expectUnchanged()
+        .doTest();
+  }
+
+  @Test
+  public void markdown_mixedCodeSpanAndProse() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    refactoring
+        .addInputLines(
+            "Test.java",
+            """
+            interface Test {
+              /// Ignore `@param foo` in code and fix @param foo in prose.
+              ///
+              /// @return the `@param foo` and @param foo
+              String frobnicate(String foo);
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            interface Test {
+              /// Ignore `@param foo` in code and fix `foo` in prose.
+              ///
+              /// @return the `@param foo` and `foo`
+              String frobnicate(String foo);
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void markdown_diagnosticMessages() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    helper
+        .addSourceLines(
+            "Test.java",
+            """
+            interface Test {
+              // BUG: Diagnostic contains: Use `a` to refer to parameter names inline.
+              /// Provide an {@a}
+              void paramAsTag(int a);
+
+              // BUG: Diagnostic contains: `a` is recommended
+              /// Provide {@param a}
+              void inlineParamTag(int a);
+
+              // BUG: Diagnostic contains: tags: {@code
+              /// Frobnicates a (@code foo).
+              void parens(String foo);
             }
             """)
         .doTest();
