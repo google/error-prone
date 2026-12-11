@@ -3480,6 +3480,46 @@ public final class TraditionalJavadocToMarkdownTest {
   }
 
   @Test
+  public void blockTagDescriptionStartingWithDash() {
+    helper
+        .addInputLines(
+            "Test.java",
+            """
+            public class Test {
+              /**
+               * Foo.
+               *
+               * @param x - the x
+               * @param y -1 if absent
+               * @return - the result
+               * @throws Exception - if it fails
+               */
+              public int foo(int x, int y) throws Exception {
+                return 0;
+              }
+            }
+            """)
+        // javadoc parses the description of a block tag as a separate Markdown document, so an
+        // unescaped `- ` at the start of the description would begin a list.
+        .addOutputLines(
+            "Test.java",
+            """
+            public class Test {
+              /// Foo.
+              ///
+              /// @param x \\- the x
+              /// @param y -1 if absent
+              /// @return \\- the result
+              /// @throws Exception \\- if it fails
+              public int foo(int x, int y) throws Exception {
+                return 0;
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
   public void unknownInlineTagAndInheritDocSupertype() {
     helper
         .addInputLines(
