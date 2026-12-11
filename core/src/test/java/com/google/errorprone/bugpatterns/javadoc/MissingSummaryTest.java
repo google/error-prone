@@ -16,6 +16,8 @@
 
 package com.google.errorprone.bugpatterns.javadoc;
 
+import static com.google.common.truth.TruthJUnit.assume;
+
 import com.google.errorprone.BugCheckerRefactoringTestHelper;
 import com.google.errorprone.CompilationTestHelper;
 import org.junit.Test;
@@ -289,6 +291,232 @@ public final class MissingSummaryTest {
             /** */
             // BUG: Diagnostic contains: summary line is required
             public class Test {}
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void replaceReturn_markdown() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    refactoring
+        .addInputLines(
+            "Test.java",
+            """
+            interface Test {
+              /// @param n foo
+              /// @return n
+              int test(int n);
+
+              /// @return the value
+              int testOnlyReturn();
+
+              /// @return the value
+              ///
+              /// @param n foo
+              /// @throws IllegalStateException if invalid
+              int testReturnFirst(int n);
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            interface Test {
+              /// Returns n.
+              ///
+              /// @param n foo
+              int test(int n);
+
+              /// Returns the value.
+              int testOnlyReturn();
+
+              /// Returns the value.
+              ///
+              /// @param n foo
+              /// @throws IllegalStateException if invalid
+              int testReturnFirst(int n);
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void replaceReturn_markdown_multilineAndLinks() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    refactoring
+        .addInputLines(
+            "Test.java",
+            """
+            interface Test {
+              /// @param n foo
+              /// @return the value
+              ///   computed from [String]
+              int test(int n);
+
+              /// @param n foo
+              /// @return the value
+              ///   from [the string][String]
+              int testLabeledLink(int n);
+
+              /// @param n foo
+              /// @return the value.
+              ///
+              ///   More details about [String].
+              int testMultiParagraph(int n);
+
+              ///
+              /// @param n foo
+              /// @return the value
+              int testLeadingBlankLine(int n);
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            interface Test {
+              /// Returns the value computed from [String].
+              ///
+              /// @param n foo
+              int test(int n);
+
+              /// Returns the value from [the string][String].
+              ///
+              /// @param n foo
+              int testLabeledLink(int n);
+
+              /// Returns the value.
+              ///
+              /// More details about [String].
+              ///
+              /// @param n foo
+              int testMultiParagraph(int n);
+
+              /// Returns the value.
+              ///
+              /// @param n foo
+              int testLeadingBlankLine(int n);
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void replaceReturn_traditional_multiline() {
+    refactoring
+        .addInputLines(
+            "Test.java",
+            """
+            interface Test {
+              /**
+               * @param n foo
+               * @return the value
+               *     computed from {@link String}
+               */
+              int test(int n);
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            interface Test {
+              /**
+               * Returns the value computed from {@link String}.
+               *
+               * @param n foo
+               */
+              int test(int n);
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void replaceSee_markdown() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    refactoring
+        .addInputLines(
+            "Test.java",
+            """
+            interface Test {
+              /// @param n foo
+              /// @see List other impl
+              void test(int n);
+
+              /// @param n foo
+              /// @see List
+              void test2(int n);
+
+              /// @see List
+              void testOnlySee();
+
+              /// @see String#valueOf(char[])
+              void testArrayParam();
+
+              /// @see "Some Title"
+              void testQuotedTitle();
+
+              /// @see List label [0]
+              void testBracketedLabel();
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            interface Test {
+              /// See [other impl][List].
+              ///
+              /// @param n foo
+              void test(int n);
+
+              /// See [List].
+              ///
+              /// @param n foo
+              void test2(int n);
+
+              /// See [List].
+              void testOnlySee();
+
+              /// See [String#valueOf(char\\[\\])].
+              void testArrayParam();
+
+              /// See "Some Title".
+              void testQuotedTitle();
+
+              /// See {@link List label [0]}.
+              void testBracketedLabel();
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void emptyReturn_markdown() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    helper
+        .addSourceLines(
+            "Test.java",
+            """
+            interface Test {
+              // BUG: Diagnostic contains:
+              /// @return
+              int test(int n);
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void negative_markdown() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    helper
+        .addSourceLines(
+            "Test.java",
+            """
+            interface Test {
+              /// Summary line!
+              ///
+              /// @return n
+              int test();
+            }
             """)
         .doTest();
   }

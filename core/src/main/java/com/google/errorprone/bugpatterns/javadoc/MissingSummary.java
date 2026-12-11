@@ -37,7 +37,9 @@ import com.google.errorprone.bugpatterns.BugChecker.MethodTreeMatcher;
 import com.google.errorprone.bugpatterns.BugChecker.VariableTreeMatcher;
 import com.google.errorprone.fixes.SuggestedFix;
 import com.google.errorprone.matchers.Description;
+import com.sun.source.doctree.BlockTagTree;
 import com.sun.source.doctree.DocTree;
+import com.sun.source.doctree.ReferenceTree;
 import com.sun.source.doctree.ReturnTree;
 import com.sun.source.doctree.SeeTree;
 import com.sun.source.tree.ClassTree;
@@ -128,20 +130,26 @@ public final class MissingSummary extends BugChecker
 
   private Description generateReturnFix(
       DocTreePath docTreePath, ReturnTree returnTree, VisitorState state) {
-    int pos = ((DCDocComment) docTreePath.getDocComment()).comment.getSourcePos(0);
-    String description = returnTree.toString().replaceAll("^@return ", "");
+    DCDocComment docComment = (DCDocComment) docTreePath.getDocComment();
+    boolean isMarkdown = JavadocUtils.isMarkdownComment(docComment);
+    int pos = getInsertPosition(docComment);
+    String description = extractReturnDescription(docComment, returnTree, isMarkdown);
     if (description.isEmpty()) {
       return NO_MATCH;
     }
+    SuggestedFix replacement = JavadocUtils.replaceDocTree(returnTree, "", state);
     SuggestedFix fix =
-        JavadocUtils.replaceDocTree(returnTree, "", state).toBuilder()
-            .replace(
-                pos,
+        replacement.isEmpty()
+            ? SuggestedFix.emptyFix()
+            : buildSummaryFix(
+                docComment,
+                returnTree,
+                replacement,
                 pos,
                 String.format(
-                    "Returns %s%s\n",
-                    lowerFirstLetter(description), description.endsWith(".") ? "" : "."))
-            .build();
+                    "Returns %s%s",
+                    lowerFirstLetter(description), description.endsWith(".") ? "" : "."),
+                state);
     return buildDescription(diagnosticPosition(docTreePath, state))
         .setMessage(CONSIDER_USING_MESSAGE, "return")
         .addFix(fix)
@@ -149,38 +157,144 @@ public final class MissingSummary extends BugChecker
   }
 
   private Description generateSeeFix(DocTreePath docTreePath, SeeTree seeTree, VisitorState state) {
-    int pos = ((DCDocComment) docTreePath.getDocComment()).comment.getSourcePos(0);
+    DCDocComment docComment = (DCDocComment) docTreePath.getDocComment();
+    boolean isMarkdown = JavadocUtils.isMarkdownComment(docComment);
+    int pos = getInsertPosition(docComment);
     // javac fails to provide an endpos for @see sometimes; don't emit a fix in that case.
     SuggestedFix replacement = JavadocUtils.replaceDocTree(seeTree, "", state);
     SuggestedFix fix =
         replacement.isEmpty()
-            ? replacement
-            : replacement.toBuilder()
-                .replace(
-                    pos,
-                    pos,
-                    String.format(
-                        "See {@link %s}.\n",
-                        seeTree.getReference().stream()
-                            .map(Object::toString)
-                            .collect(joining(" "))))
-                .build();
+            ? SuggestedFix.emptyFix()
+            : buildSummaryFix(
+                docComment,
+                seeTree,
+                replacement,
+                pos,
+                formatSeeSummary(seeTree, isMarkdown),
+                state);
     return buildDescription(diagnosticPosition(docTreePath, state))
         .setMessage(CONSIDER_USING_MESSAGE, "see")
         .addFix(fix)
         .build();
   }
 
-  private static <T> @Nullable T findFirst(DocTreePath docTreePath, Class<T> clazz) {
-    return new DocTreeScanner<T, Void>() {
-      @Override
-      public T scan(DocTree docTree, Void unused) {
-        if (clazz.isInstance(docTree)) {
-          return clazz.cast(docTree);
+  private static int getInsertPosition(DCDocComment docComment) {
+    String text = docComment.comment.getText();
+    int firstNonWhite = 0;
+    while (firstNonWhite < text.length() && Character.isWhitespace(text.charAt(firstNonWhite))) {
+      firstNonWhite++;
+    }
+    return docComment.comment.getSourcePos(firstNonWhite);
+  }
+
+  private static String extractReturnDescription(
+      DCDocComment docComment, ReturnTree returnTree, boolean isMarkdown) {
+    if (isMarkdown) {
+      String tagText = JavadocUtils.getBlockTagText(docComment, returnTree);
+      if (tagText != null) {
+        String prefix = "@" + returnTree.getTagName();
+        if (tagText.startsWith(prefix)) {
+          return tagText.substring(prefix.length()).strip();
         }
-        return super.scan(docTree, null);
       }
-    }.scan(docTreePath.getLeaf(), null);
+    }
+    return returnTree.toString().replaceAll("^@return ", "");
+  }
+
+  private static String formatSeeSummary(SeeTree seeTree, boolean isMarkdown) {
+    List<? extends DocTree> refs = seeTree.getReference();
+    if (isMarkdown && !refs.isEmpty()) {
+      if (refs.getFirst() instanceof ReferenceTree ref) {
+        String signature = ref.getSignature().replace("[]", "\\[\\]");
+        if (refs.size() == 1) {
+          return String.format("See [%s].", signature);
+        }
+        String label =
+            refs.subList(1, refs.size()).stream()
+                .map(Object::toString)
+                .collect(joining(" "))
+                .trim();
+        if (!label.isEmpty() && label.indexOf('[') == -1 && label.indexOf(']') == -1) {
+          return String.format("See [%s][%s].", label, signature);
+        }
+      } else {
+        return String.format(
+            "See %s.", refs.stream().map(Object::toString).collect(joining(" ")).trim());
+      }
+    }
+    return String.format(
+        "See {@link %s}.", refs.stream().map(Object::toString).collect(joining(" ")));
+  }
+
+  private static SuggestedFix buildSummaryFix(
+      DCDocComment docComment,
+      BlockTagTree tagTree,
+      SuggestedFix removalFix,
+      int insertPos,
+      String summary,
+      VisitorState state) {
+    if (!JavadocUtils.isMarkdownComment(docComment)) {
+      return removalFix.toBuilder().replace(insertPos, insertPos, summary + "\n").build();
+    }
+    String indent = lineIndent(state.getSourceCode(), insertPos);
+    String formattedSummary = formatMarkdownSummary(summary, indent);
+    int tagStart = JavadocUtils.getDocTreeStartPosition(tagTree, state);
+    if (tagStart == insertPos) {
+      String suffix = docComment.getBlockTags().size() > 1 ? "\n" + indent + "///" : "";
+      return JavadocUtils.replaceDocTree(tagTree, formattedSummary + suffix, state);
+    }
+    return removalFix.toBuilder()
+        .replace(insertPos, insertPos, formattedSummary + "\n" + indent + "///\n" + indent + "/// ")
+        .build();
+  }
+
+  private static String lineIndent(CharSequence source, int pos) {
+    int lineStart = pos;
+    while (lineStart > 0 && source.charAt(lineStart - 1) != '\n') {
+      lineStart--;
+    }
+    int indentEnd = lineStart;
+    while (indentEnd < pos
+        && (source.charAt(indentEnd) == ' ' || source.charAt(indentEnd) == '\t')) {
+      indentEnd++;
+    }
+    return source.subSequence(lineStart, indentEnd).toString();
+  }
+
+  private static String formatMarkdownSummary(String summary, String indent) {
+    StringBuilder sb = new StringBuilder(summary.length());
+    String[] lines = summary.split("\n", -1);
+    for (int i = 0; i < lines.length; i++) {
+      if (i > 0) {
+        sb.append('\n').append(indent).append("///");
+        if (!lines[i].isEmpty()) {
+          sb.append(' ');
+        }
+      }
+      sb.append(lines[i]);
+    }
+    return sb.toString();
+  }
+
+  private static <T> @Nullable T findFirst(DocTreePath docTreePath, Class<T> clazz) {
+    var scanner =
+        new DocTreeScanner<Void, Void>() {
+          @Nullable T found;
+
+          @Override
+          public Void scan(DocTree docTree, Void unused) {
+            if (found != null) {
+              return null;
+            }
+            if (clazz.isInstance(docTree)) {
+              found = clazz.cast(docTree);
+              return null;
+            }
+            return super.scan(docTree, null);
+          }
+        };
+    scanner.scan(docTreePath.getLeaf(), null);
+    return scanner.found;
   }
 
   private static String lowerFirstLetter(String description) {

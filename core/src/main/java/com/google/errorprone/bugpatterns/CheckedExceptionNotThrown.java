@@ -39,9 +39,11 @@ import com.google.errorprone.bugpatterns.BugChecker.MethodTreeMatcher;
 import com.google.errorprone.fixes.SuggestedFix;
 import com.google.errorprone.matchers.Description;
 import com.google.errorprone.util.ASTHelpers;
+import com.google.errorprone.util.ErrorProneComment.ErrorProneCommentStyle;
 import com.google.errorprone.util.ErrorProneToken;
 import com.google.errorprone.util.ErrorProneTokens;
 import com.sun.source.doctree.DocCommentTree;
+import com.sun.source.doctree.DocTree;
 import com.sun.source.doctree.ReferenceTree;
 import com.sun.source.doctree.ThrowsTree;
 import com.sun.source.tree.ClassTree;
@@ -52,11 +54,14 @@ import com.sun.source.tree.Tree;
 import com.sun.source.tree.VariableTree;
 import com.sun.source.util.DocSourcePositions;
 import com.sun.source.util.DocTreePath;
-import com.sun.source.util.DocTreePathScanner;
 import com.sun.tools.javac.api.JavacTrees;
 import com.sun.tools.javac.code.Symbol.MethodSymbol;
 import com.sun.tools.javac.code.Type;
 import com.sun.tools.javac.parser.Tokens.TokenKind;
+import com.sun.tools.javac.tree.DCTree;
+import com.sun.tools.javac.tree.DCTree.DCDocComment;
+import com.sun.tools.javac.util.Position;
+import java.util.List;
 import java.util.Objects;
 import java.util.stream.Stream;
 import javax.lang.model.element.Element;
@@ -157,28 +162,56 @@ public final class CheckedExceptionNotThrown extends BugChecker implements Metho
     }
     SuggestedFix.Builder fix = SuggestedFix.builder();
     DocTreePath docTreePath = new DocTreePath(state.getPath(), docCommentTree);
-    new DocTreePathScanner<Void, Void>() {
-      @Override
-      public Void visitThrows(ThrowsTree throwsTree, Void unused) {
-        ReferenceTree exName = throwsTree.getExceptionName();
-        Element element =
-            JavacTrees.instance(state.context)
-                .getElement(new DocTreePath(getCurrentPath(), exName));
-        if (element != null) {
-          Type type = (Type) element.asType();
-          if (!actuallyThrownTypes.contains(type)) {
-            DocSourcePositions positions = JavacTrees.instance(state.context).getSourcePositions();
-            CompilationUnitTree compilationUnitTree = state.getPath().getCompilationUnit();
-            fix.replace(
-                (int) positions.getStartPosition(compilationUnitTree, docCommentTree, throwsTree),
-                (int) positions.getEndPosition(compilationUnitTree, docCommentTree, throwsTree),
-                "");
+    DocSourcePositions positions = JavacTrees.instance(state.context).getSourcePositions();
+    CompilationUnitTree compilationUnitTree = state.getPath().getCompilationUnit();
+    List<? extends DocTree> blockTags = docCommentTree.getBlockTags();
+    for (int i = 0; i < blockTags.size(); i++) {
+      if (!(blockTags.get(i) instanceof ThrowsTree throwsTree)) {
+        continue;
+      }
+      ReferenceTree exName = throwsTree.getExceptionName();
+      Element element =
+          JavacTrees.instance(state.context)
+              .getElement(new DocTreePath(new DocTreePath(docTreePath, throwsTree), exName));
+      if (element != null) {
+        Type type = (Type) element.asType();
+        if (!actuallyThrownTypes.contains(type)) {
+          int startPos =
+              (int) positions.getStartPosition(compilationUnitTree, docCommentTree, throwsTree);
+          int endPos =
+              getThrowsEndPosition(compilationUnitTree, docCommentTree, throwsTree, i, positions);
+          if (startPos != Position.NOPOS && endPos != Position.NOPOS && startPos <= endPos) {
+            fix.replace(startPos, endPos, "");
           }
         }
-        return super.visitThrows(throwsTree, null);
       }
-    }.scan(docTreePath, null);
+    }
     return fix.build();
+  }
+
+  private static int getThrowsEndPosition(
+      CompilationUnitTree compilationUnitTree,
+      DocCommentTree docCommentTree,
+      ThrowsTree throwsTree,
+      int index,
+      DocSourcePositions positions) {
+    if (docCommentTree instanceof DCDocComment dcDocComment
+        && ErrorProneCommentStyle.from(dcDocComment.comment.getStyle())
+            == ErrorProneCommentStyle.JAVADOC_LINE) {
+      int start = ((DCTree) throwsTree).pos;
+      String commentText = dcDocComment.comment.getText();
+      List<? extends DocTree> blockTags = dcDocComment.getBlockTags();
+      int end = commentText.length();
+      for (int j = index + 1; j < blockTags.size(); j++) {
+        int nextPos = ((DCTree) blockTags.get(j)).pos;
+        if (nextPos != Position.NOPOS && nextPos >= start) {
+          end = Math.min(nextPos, commentText.length());
+          break;
+        }
+      }
+      return dcDocComment.comment.getSourcePos(end);
+    }
+    return (int) positions.getEndPosition(compilationUnitTree, docCommentTree, throwsTree);
   }
 
   private static SuggestedFix deleteEntireThrowsClause(MethodTree tree, VisitorState state) {

@@ -22,6 +22,8 @@ import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.diagnosticP
 import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.getDocComment;
 import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.getDocTreePath;
 import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.getDocTreeStartPosition;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.isMarkdownComment;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.isSyntheticMarkdownLink;
 import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.replaceDocTree;
 import static com.google.errorprone.matchers.Description.NO_MATCH;
 import static com.google.errorprone.util.ErrorProneLog.deferredDiagnosticHandler;
@@ -46,10 +48,12 @@ import com.sun.source.tree.VariableTree;
 import com.sun.source.util.DocTreePath;
 import com.sun.source.util.DocTreePathScanner;
 import com.sun.tools.javac.api.JavacTrees;
+import com.sun.tools.javac.tree.DCTree;
 import com.sun.tools.javac.tree.DCTree.DCDocComment;
 import com.sun.tools.javac.tree.DCTree.DCText;
 import com.sun.tools.javac.tree.DocTreeMaker;
 import com.sun.tools.javac.util.Log;
+import com.sun.tools.javac.util.Position;
 import javax.lang.model.element.Element;
 import org.safere.Matcher;
 import org.safere.Pattern;
@@ -65,7 +69,11 @@ public final class InvalidLink extends BugChecker
   public Description matchClass(ClassTree classTree, VisitorState state) {
     DocTreePath path = getDocTreePath(state);
     if (path != null) {
-      new InvalidLinkChecker(state, classTree, /* parameters= */ ImmutableSet.of())
+      new InvalidLinkChecker(
+              state,
+              classTree,
+              /* parameters= */ ImmutableSet.of(),
+              isMarkdownComment(path.getDocComment()))
           .scan(path, null);
     }
     return NO_MATCH;
@@ -79,7 +87,8 @@ public final class InvalidLink extends BugChecker
           methodTree.getParameters().stream()
               .map(v -> v.getName().toString())
               .collect(toImmutableSet());
-      new InvalidLinkChecker(state, methodTree, parameters).scan(path, null);
+      new InvalidLinkChecker(state, methodTree, parameters, isMarkdownComment(path.getDocComment()))
+          .scan(path, null);
     }
     return NO_MATCH;
   }
@@ -88,7 +97,11 @@ public final class InvalidLink extends BugChecker
   public Description matchVariable(VariableTree variableTree, VisitorState state) {
     DocTreePath path = getDocTreePath(state);
     if (path != null) {
-      new InvalidLinkChecker(state, variableTree, /* parameters= */ ImmutableSet.of())
+      new InvalidLinkChecker(
+              state,
+              variableTree,
+              /* parameters= */ ImmutableSet.of(),
+              isMarkdownComment(path.getDocComment()))
           .scan(path, null);
     }
     return NO_MATCH;
@@ -98,11 +111,14 @@ public final class InvalidLink extends BugChecker
     private final VisitorState state;
     private final Tree tree;
     private final ImmutableSet<String> parameters;
+    private final boolean isMarkdown;
 
-    private InvalidLinkChecker(VisitorState state, Tree tree, ImmutableSet<String> parameters) {
+    private InvalidLinkChecker(
+        VisitorState state, Tree tree, ImmutableSet<String> parameters, boolean isMarkdown) {
       this.state = state;
       this.tree = tree;
       this.parameters = parameters;
+      this.isMarkdown = isMarkdown;
     }
 
     @Override
@@ -122,19 +138,32 @@ public final class InvalidLink extends BugChecker
         if (!match.matches()) {
           return null;
         }
-        String target = match.group(1);
-        String reference = erroneousTree.getBody().replaceFirst("\\{@link ", "");
+        String target = match.group(1).trim();
+        String reference = erroneousTree.getBody().replaceFirst("\\{@link ", "").trim();
         String fixedLink = fixLink(reference, target);
         DCDocComment docComment = getDocComment(state, tree);
-        if (!(next instanceof DCText nextText)) {
+        String nextBody;
+        if (next instanceof DCText nextText) {
+          nextBody = nextText.text;
+        } else if (next.getKind().name().equals("MARKDOWN")) {
+          nextBody = next.toString();
+        } else {
           return null;
         }
-        int endPos = docComment.comment.getSourcePos(nextText.pos + nextText.text.indexOf("}") + 1);
-        SuggestedFix fix =
-            SuggestedFix.replace(getDocTreeStartPosition(erroneousTree, state), endPos, fixedLink);
+        int closeBrace = nextBody.indexOf('}');
+        int nextPos = ((DCTree) next).pos;
+        if (closeBrace == -1 || nextPos == Position.NOPOS) {
+          return null;
+        }
+        int startPos = getDocTreeStartPosition(erroneousTree, state);
+        int endPos = docComment.comment.getSourcePos(nextPos + closeBrace + 1);
+        if (startPos == Position.NOPOS || endPos == Position.NOPOS || startPos > endPos) {
+          return null;
+        }
+        SuggestedFix fix = SuggestedFix.replace(startPos, endPos, fixedLink);
         state.reportMatch(
             buildDescription(diagnosticPosition(getCurrentPath(), state))
-                .setMessage("{@link} cannot be used for HTTP links. Use an <a> tag instead.")
+                .setMessage(httpLinkMessage())
                 .addFix(fix)
                 .build());
       }
@@ -159,7 +188,7 @@ public final class InvalidLink extends BugChecker
         // TODO: cushon - remove if https://bugs.openjdk.org/browse/JDK-8371248 is fixed
         state.reportMatch(
             buildDescription(diagnosticPosition(getCurrentPath(), state))
-                .addFix(replaceDocTree(linkTree, String.format("{@code %s}", reference), state))
+                .addFix(replaceDocTree(linkTree, formatCode(reference), state))
                 .build());
       }
       // Don't warn about fully qualified types; they won't always be known at compile-time.
@@ -168,7 +197,7 @@ public final class InvalidLink extends BugChecker
       }
       if (reference.contains("#")) {
         String classPart = reference.substring(0, reference.indexOf('#'));
-        if (classPart.isEmpty() || classExists(classPart)) {
+        if (classPart.isEmpty() || referenceExists(classPart)) {
           state.reportMatch(
               buildDescription(diagnosticPosition(getCurrentPath(), state))
                   .setMessage(
@@ -188,39 +217,48 @@ public final class InvalidLink extends BugChecker
       }
       if (parameters.contains(reference)) {
         String message =
-            String.format(
-                "`%s` is a parameter; use {@code paramName} to refer to parameters inline.",
-                reference);
+            isMarkdown
+                ? String.format(
+                    "`%1$s` is a parameter; use backticks (`%1$s`) to refer to parameters inline.",
+                    reference)
+                : String.format(
+                    "`%s` is a parameter; use {@code paramName} to refer to parameters inline.",
+                    reference);
         state.reportMatch(
             buildDescription(diagnosticPosition(getCurrentPath(), state))
                 .setMessage(message)
-                .addFix(replaceDocTree(linkTree, String.format("{@code %s}", reference), state))
+                .addFix(replaceDocTree(linkTree, formatCode(reference), state))
                 .build());
         return super.visitLink(linkTree, null);
       }
-      if (Character.isLowerCase(reference.charAt(0)) && !reference.contains("#")) {
+      if (!reference.isEmpty()
+          && Character.isLowerCase(reference.charAt(0))
+          && !reference.contains("#")
+          && (!isSyntheticMarkdownLink(linkTree)
+              || (!reference.contains("/") && referenceExists("#" + reference)))) {
         String message =
             String.format(
                 "`%s` is not known here. Should it be a reference to a method?", reference);
         // TODO(ghm): Find a way (JavacTrees#searchMethod?) to check whether the suggestion is
         // valid.
         int pos = getDocTreeStartPosition(linkTree.getReference(), state);
-        state.reportMatch(
-            buildDescription(diagnosticPosition(getCurrentPath(), state))
-                .setMessage(message)
-                .addFix(SuggestedFix.replace(pos, pos, "#"))
-                .build());
+        Description.Builder description =
+            buildDescription(diagnosticPosition(getCurrentPath(), state)).setMessage(message);
+        if (pos != Position.NOPOS) {
+          description.addFix(SuggestedFix.replace(pos, pos, "#"));
+        }
+        state.reportMatch(description.build());
         return super.visitLink(linkTree, null);
       }
       return super.visitLink(linkTree, null);
     }
 
-    private boolean classExists(String classPart) {
+    private boolean referenceExists(String signature) {
       try {
         DocTreeMaker maker = DocTreeMaker.instance(state.context);
-        ReferenceTree classReference = maker.newReferenceTree(classPart);
-        return getElement(classReference) != null;
-      } catch (NullPointerException | AssertionError e) {
+        ReferenceTree reference = maker.newReferenceTree(signature);
+        return getElement(reference) != null;
+      } catch (IllegalArgumentException | NullPointerException | AssertionError e) {
         return false;
       }
     }
@@ -237,10 +275,27 @@ public final class InvalidLink extends BugChecker
     }
 
     private String fixLink(String reference, String label) {
+      if (isMarkdown) {
+        label = label.replaceAll("\\s+", " ").trim();
+      }
       if (label.isEmpty()) {
         label = "link";
       }
-      return String.format("<a href=\"%s\">%s</a>", reference, label);
+      return isMarkdown
+          ? String.format("[%s](%s)", label, reference)
+          : String.format("<a href=\"%s\">%s</a>", reference, label);
+    }
+
+    private String formatCode(String code) {
+      return isMarkdown
+          ? String.format("`%s`", code.replaceAll("\\s+", " ").trim())
+          : String.format("{@code %s}", code);
+    }
+
+    private String httpLinkMessage() {
+      return isMarkdown
+          ? "Javadoc links cannot be used for HTTP links. Use a Markdown link instead."
+          : "{@link} cannot be used for HTTP links. Use an <a> tag instead.";
     }
   }
 }

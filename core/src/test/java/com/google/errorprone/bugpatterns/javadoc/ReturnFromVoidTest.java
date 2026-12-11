@@ -16,6 +16,8 @@
 
 package com.google.errorprone.bugpatterns.javadoc;
 
+import static com.google.common.truth.TruthJUnit.assume;
+
 import com.google.errorprone.BugCheckerRefactoringTestHelper;
 import com.google.errorprone.CompilationTestHelper;
 import org.junit.Test;
@@ -63,6 +65,52 @@ public final class ReturnFromVoidTest {
                * @return anything
                */
               int foo();
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void returnsVoid_markdown_trailingLink() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    refactoring
+        .addInputLines(
+            "Test.java",
+            """
+            interface Test {
+              /// Summary.
+              ///
+              /// @return [String]
+              void shortcutLink();
+
+              /// Summary.
+              ///
+              /// @return [the string][String]
+              void labeledLink();
+
+              /// Summary.
+              ///
+              /// @return see [Test#helper(
+              ///   int, int)]
+              void wrappedLink();
+
+              void helper(int a, int b);
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            interface Test {
+              /// Summary.
+              void shortcutLink();
+
+              /// Summary.
+              void labeledLink();
+
+              /// Summary.
+              void wrappedLink();
+
+              void helper(int a, int b);
             }
             """)
         .doTest();

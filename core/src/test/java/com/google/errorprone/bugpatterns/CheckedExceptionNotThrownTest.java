@@ -16,6 +16,8 @@
 
 package com.google.errorprone.bugpatterns;
 
+import static com.google.common.truth.TruthJUnit.assume;
+
 import com.google.errorprone.BugCheckerRefactoringTestHelper;
 import com.google.errorprone.CompilationTestHelper;
 import org.junit.Test;
@@ -201,6 +203,75 @@ public final class CheckedExceptionNotThrownTest {
             }
             """)
         .expectUnchanged()
+        .doTest();
+  }
+
+  @Test
+  public void markdown_trailingLinks() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    helper
+        .addInputLines(
+            "Test.java",
+            """
+            public final class Test {
+              /// Frobnicate.
+              ///
+              /// @throws Exception if [String]
+              void shortcutLink() throws Exception {}
+
+              /// Frobnicate.
+              ///
+              /// @throws Exception if [the string][String]
+              void labeledLink() throws Exception {}
+
+              /// Frobnicate.
+              ///
+              /// @throws Exception if [String][]
+              void collapsedLink() throws Exception {}
+
+              /// Frobnicate.
+              ///
+              /// @throws Exception if [Test#helper(
+              ///   int, int)]
+              void wrappedLink() throws Exception {}
+
+              /// Frobnicate.
+              ///
+              /// @throws Exception if [String]
+              /// @throws IllegalStateException if [Integer]
+              /// @throws IllegalArgumentException if [Long]
+              void oneCheckedTwoUnchecked()
+                  throws IllegalStateException, IllegalArgumentException, Exception {}
+
+              void helper(int a, int b) {}
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            public final class Test {
+              /// Frobnicate.
+              void shortcutLink() {}
+
+              /// Frobnicate.
+              void labeledLink() {}
+
+              /// Frobnicate.
+              void collapsedLink() {}
+
+              /// Frobnicate.
+              void wrappedLink() {}
+
+              /// Frobnicate.
+              ///
+              /// @throws IllegalStateException if [Integer]
+              /// @throws IllegalArgumentException if [Long]
+              void oneCheckedTwoUnchecked()
+                  throws IllegalStateException, IllegalArgumentException {}
+
+              void helper(int a, int b) {}
+            }
+            """)
         .doTest();
   }
 }

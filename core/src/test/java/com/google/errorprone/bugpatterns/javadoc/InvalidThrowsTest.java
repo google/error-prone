@@ -16,6 +16,8 @@
 
 package com.google.errorprone.bugpatterns.javadoc;
 
+import static com.google.common.truth.TruthJUnit.assume;
+
 import com.google.errorprone.BugCheckerRefactoringTestHelper;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -112,6 +114,75 @@ public final class InvalidThrowsTest {
             }
             """)
         .expectUnchanged()
+        .doTest();
+  }
+
+  @Test
+  public void markdown_trailingLink() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    refactoring
+        .addInputLines(
+            "Test.java",
+            """
+            import java.io.IOException;
+
+            interface Test {
+              /// Summary.
+              ///
+              /// @throws IOException when [String]
+              void shortcutLink();
+
+              /// Summary.
+              ///
+              /// @throws IOException when [the string][String]
+              void labeledLink();
+
+              /// Summary.
+              ///
+              /// @throws IOException when [String][]
+              void collapsedLink();
+
+              /// Summary.
+              ///
+              /// @throws IOException when [Test#helper(
+              ///   int, int)]
+              void wrappedLink();
+
+              /// Summary.
+              ///
+              /// @throws IOException when [String]
+              /// @param a the value
+              void followedByAnotherTag(int a);
+
+              void helper(int a, int b);
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            import java.io.IOException;
+
+            interface Test {
+              /// Summary.
+              void shortcutLink();
+
+              /// Summary.
+              void labeledLink();
+
+              /// Summary.
+              void collapsedLink();
+
+              /// Summary.
+              void wrappedLink();
+
+              /// Summary.
+              ///
+              /// @param a the value
+              void followedByAnotherTag(int a);
+
+              void helper(int a, int b);
+            }
+            """)
         .doTest();
   }
 }

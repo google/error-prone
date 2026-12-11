@@ -282,12 +282,160 @@ interface Test {
             "Test.java",
             """
             public class Test {
-              /// Hello [bar]
               // BUG: Diagnostic contains: `bar` is a parameter
+              /// Hello [bar]
               static void foo(int bar) {}
             }
             """)
         .setArgs("--release", "22")
+        .doTest();
+  }
+
+  @Test
+  public void markdown_parameterFix() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    refactoring
+        .addInputLines(
+            "Test.java",
+            """
+            public class Test {
+              /// Hello [bar], [the param][bar], [bar][], [bar][bar], and {@link bar}.
+              static void foo(int bar) {}
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            public class Test {
+              /// Hello `bar`, `bar`, `bar`, `bar`, and `bar`.
+              static void foo(int bar) {}
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void markdown_lowercaseProse_noFalsePositive() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    helper
+        .addSourceLines(
+            "Test.java",
+            """
+            public class Test {
+              /// Returns the value [optional] or [default] or [defaultValue].
+              ///
+              /// Sets matrix[i][j] to [value] for index [n], in [read/write] or [a/b] mode.
+              /// Also [frobnicate(
+              ///   int, int)] and [String#valueOf(char\\[\\])].
+              static void foo() {}
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void markdown_outerClassMemberLink() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    refactoring
+        .addInputLines(
+            "Test.java",
+            """
+            class Outer {
+              void frobnicate() {}
+
+              class Inner {
+                /// Calls [frobnicate] and [the method][frobnicate].
+                void foo() {}
+              }
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            class Outer {
+              void frobnicate() {}
+
+              class Inner {
+                /// Calls [#frobnicate] and [the method][#frobnicate].
+                void foo() {}
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void markdown_explicitInlineLink_shouldBeMethodLink() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    refactoring
+        .addInputLines(
+            "Test.java",
+            """
+            /// {@link frobnicate}
+            interface A {}
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            /// {@link #frobnicate}
+            interface A {}
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void markdown_badMethodLink() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    helper
+        .addSourceLines(
+            "Test.java",
+            """
+            import java.util.List;
+
+            interface Test {
+              // BUG: Diagnostic contains: The reference `#nonExistent()` to a method doesn't resolve
+              /// [#nonExistent()]
+              void foo();
+
+              // BUG: Diagnostic contains: The reference `List#nonExistent()` to a method doesn't resolve
+              /// [List#nonExistent()]
+              void bar();
+
+              // BUG: Diagnostic contains: to a method doesn't resolve
+              /// [#baz(
+              ///   int, int)]
+              void baz();
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void markdown_httpLink() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    refactoring
+        .addInputLines(
+            "Test.java",
+            """
+            interface Test {
+              /// {@link https://foo/bar/baz}
+              void foo();
+
+              /// {@link https://foo/bar/baz foo}
+              void bar();
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            interface Test {
+              /// [link](https://foo/bar/baz)
+              void foo();
+
+              /// [foo](https://foo/bar/baz)
+              void bar();
+            }
+            """)
         .doTest();
   }
 
@@ -302,6 +450,31 @@ interface Test {
             public class Test {
               // BUG: Diagnostic contains:
               /** {@link double.NAN} */
+              static void foo() {}
+            }
+            """)
+        .doTest();
+  }
+
+  // https://bugs.openjdk.org/browse/JDK-8371248
+  @Test
+  public void markdown_crash() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    assume().that(Runtime.version().feature()).isLessThan(26);
+    refactoring
+        .addInputLines(
+            "Test.java",
+            """
+            public class Test {
+              /// [double.NAN]
+              static void foo() {}
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            public class Test {
+              /// `double.NAN`
               static void foo() {}
             }
             """)

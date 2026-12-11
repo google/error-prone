@@ -16,6 +16,8 @@
 
 package com.google.errorprone.bugpatterns.javadoc;
 
+import static com.google.common.truth.TruthJUnit.assume;
+
 import com.google.errorprone.BugCheckerRefactoringTestHelper;
 import com.google.errorprone.CompilationTestHelper;
 import org.junit.Test;
@@ -245,6 +247,39 @@ public final class InvalidBlockTagTest {
             class Test {}
             """)
         .setArgs("-XepOpt:Javadoc:customBlockTags=customTag1,customTag2")
+        .doTest();
+  }
+
+  @Test
+  public void returnOnClass_markdown_trailingLink() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    refactoring
+        .addInputLines(
+            "Test.java",
+            """
+            class Test {
+              /// Summary.
+              ///
+              /// @return [String]
+              interface ShortcutLink {}
+
+              /// Summary.
+              ///
+              /// @return [the string][String]
+              interface LabeledLink {}
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            class Test {
+              /// Summary.
+              interface ShortcutLink {}
+
+              /// Summary.
+              interface LabeledLink {}
+            }
+            """)
         .doTest();
   }
 }

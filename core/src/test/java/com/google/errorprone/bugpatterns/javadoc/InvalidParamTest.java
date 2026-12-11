@@ -446,4 +446,59 @@ interface Test {
             """)
         .doTest();
   }
+
+  @Test
+  public void markdown_trailingLink() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    refactoring
+        .addInputLines(
+            "Test.java",
+            """
+            interface Test {
+              /// Summary.
+              ///
+              /// @param unknown see [String]
+              /// @param a valid
+              void shortcutLink(int a);
+
+              /// Summary.
+              ///
+              /// @param unknown see [the string][String]
+              /// @param a valid
+              void labeledLink(int a);
+
+              /// Summary.
+              ///
+              /// @param a valid
+              /// @param unknown see [Test#helper(
+              ///   int, int)]
+              void wrappedLink(int a);
+
+              void helper(int a, int b);
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            interface Test {
+              /// Summary.
+              ///
+              /// @param a valid
+              void shortcutLink(int a);
+
+              /// Summary.
+              ///
+              /// @param a valid
+              void labeledLink(int a);
+
+              /// Summary.
+              ///
+              /// @param a valid
+              void wrappedLink(int a);
+
+              void helper(int a, int b);
+            }
+            """)
+        .doTest();
+  }
 }
