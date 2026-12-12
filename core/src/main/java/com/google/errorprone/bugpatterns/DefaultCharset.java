@@ -34,6 +34,7 @@ import com.google.errorprone.BugPattern.StandardTags;
 import com.google.errorprone.ClassName;
 import com.google.errorprone.ErrorProneFlags;
 import com.google.errorprone.VisitorState;
+import com.google.errorprone.bugpatterns.BugChecker.MemberReferenceTreeMatcher;
 import com.google.errorprone.bugpatterns.BugChecker.MethodInvocationTreeMatcher;
 import com.google.errorprone.bugpatterns.BugChecker.NewClassTreeMatcher;
 import com.google.errorprone.fixes.Fix;
@@ -46,6 +47,7 @@ import com.google.errorprone.util.ASTHelpers;
 import com.sun.source.tree.AssignmentTree;
 import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.ImportTree;
+import com.sun.source.tree.MemberReferenceTree;
 import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.NewClassTree;
 import com.sun.source.tree.Tree;
@@ -70,7 +72,7 @@ import javax.inject.Inject;
     severity = WARNING,
     tags = StandardTags.FRAGILE_CODE)
 public class DefaultCharset extends BugChecker
-    implements MethodInvocationTreeMatcher, NewClassTreeMatcher {
+    implements MethodInvocationTreeMatcher, NewClassTreeMatcher, MemberReferenceTreeMatcher {
 
   enum CharsetFix {
     UTF_8_FIX("UTF_8", "Specify UTF-8") {
@@ -177,6 +179,17 @@ public class DefaultCharset extends BugChecker
               .forClass("java.util.Scanner")
               .withParameters("java.nio.channels.ReadableByteChannel"));
 
+  private static final Matcher<ExpressionTree> DEFAULT_CHARSET_REFERENCE =
+      anyOf(
+          CTOR,
+          FILE_READER,
+          FILE_WRITER,
+          PRINT_WRITER,
+          PRINT_WRITER_OUTPUTSTREAM,
+          SCANNER_MATCHER,
+          STRING_GET_BYTES,
+          FILE_NEW_WRITER);
+
   private final boolean byteArrayOutputStreamToString;
 
   @Inject
@@ -202,7 +215,7 @@ public class DefaultCharset extends BugChecker
     if (FILE_NEW_WRITER.matches(tree, state)) {
       return appendCharsets(tree, tree.getMethodSelect(), tree.getArguments(), state);
     }
-    if (byteArrayOutputStreamToString && BYTE_ARRAY_OUTPUT_STREAM_TO_STRING.matches(tree, state)) {
+    if (matchesByteArrayOutputStreamToString(tree, state)) {
       return appendCharsets(tree, tree.getMethodSelect(), tree.getArguments(), state);
     }
     return NO_MATCH;
@@ -243,6 +256,21 @@ public class DefaultCharset extends BugChecker
     fix.replace(
         state.getEndPosition(ASTHelpers.getReceiver(tree)), state.getEndPosition(tree), suffix);
     return fix;
+  }
+
+  private boolean matchesByteArrayOutputStreamToString(ExpressionTree tree, VisitorState state) {
+    return byteArrayOutputStreamToString && BYTE_ARRAY_OUTPUT_STREAM_TO_STRING.matches(tree, state);
+  }
+
+  @Override
+  public Description matchMemberReference(MemberReferenceTree tree, VisitorState state) {
+    if (state.isAndroidCompatible()) {
+      return NO_MATCH;
+    }
+    return DEFAULT_CHARSET_REFERENCE.matches(tree, state)
+            || matchesByteArrayOutputStreamToString(tree, state)
+        ? describeMatch(tree)
+        : NO_MATCH;
   }
 
   @Override

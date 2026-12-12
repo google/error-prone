@@ -655,4 +655,176 @@ class Test {
             """)
         .doTest();
   }
+
+  @Test
+  public void constructorMethodReference() {
+    compilationHelper
+        .addSourceLines(
+            "Test.java",
+            """
+            import java.io.*;
+            import java.util.Optional;
+            class Test {
+              void f(InputStream in, OutputStream out) {
+                // BUG: Diagnostic contains: default charset
+                Optional.ofNullable(in).map(InputStreamReader::new);
+                // BUG: Diagnostic contains: default charset
+                Optional.ofNullable(out).map(OutputStreamWriter::new);
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void stringConstructorMethodReferences() {
+    compilationHelper
+        .addSourceLines(
+            "Test.java",
+            """
+            import java.util.function.Function;
+
+            class Test {
+              interface RangeDecoder {
+                String decode(byte[] bytes, int offset, int length);
+              }
+
+              // BUG: Diagnostic contains: default charset
+              Function<byte[], String> decode = String::new;
+              // BUG: Diagnostic contains: default charset
+              RangeDecoder decodeRange = String::new;
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void constructorMethodReferencesWithExplicitCharset() {
+    compilationHelper
+        .addSourceLines(
+            "Test.java",
+            """
+            import java.io.*;
+            import java.nio.charset.Charset;
+            import java.util.function.BiFunction;
+
+            class Test {
+              BiFunction<InputStream, Charset, InputStreamReader> reader = InputStreamReader::new;
+              BiFunction<OutputStream, Charset, OutputStreamWriter> writer = OutputStreamWriter::new;
+              BiFunction<byte[], Charset, String> decode = String::new;
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void ioConstructorReferences() {
+    compilationHelper
+        .addSourceLines(
+            "Test.java",
+            """
+            import java.io.*;
+            import java.nio.charset.Charset;
+            import java.util.Scanner;
+            import java.util.function.Function;
+
+            class Test {
+              interface Open<T> {
+                T open(File file) throws IOException;
+              }
+
+              interface OpenWithCharset<T> {
+                T open(File file, Charset charset) throws IOException;
+              }
+
+              // BUG: Diagnostic contains: default charset
+              Open<FileReader> reader = FileReader::new;
+              // BUG: Diagnostic contains: default charset
+              Open<FileWriter> writer = FileWriter::new;
+              // BUG: Diagnostic contains: default charset
+              Open<PrintWriter> printFile = PrintWriter::new;
+              // BUG: Diagnostic contains: default charset
+              Function<OutputStream, PrintWriter> printStream = PrintWriter::new;
+              // BUG: Diagnostic contains: default charset
+              Function<InputStream, Scanner> scanStream = Scanner::new;
+
+              OpenWithCharset<FileReader> explicitReader = FileReader::new;
+              OpenWithCharset<FileWriter> explicitWriter = FileWriter::new;
+              OpenWithCharset<PrintWriter> explicitPrinter = PrintWriter::new;
+              Function<Writer, PrintWriter> printText = PrintWriter::new;
+              Function<String, Scanner> scanText = Scanner::new;
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void instanceMethodReferences() {
+    compilationHelper
+        .addSourceLines(
+            "Test.java",
+            """
+            import java.io.ByteArrayOutputStream;
+            import java.nio.charset.Charset;
+            import java.util.function.*;
+
+            class Test {
+              void use(String text, ByteArrayOutputStream buffer) {
+                // BUG: Diagnostic contains: default charset
+                Function<String, byte[]> encode = String::getBytes;
+                // BUG: Diagnostic contains: default charset
+                Supplier<byte[]> encodeText = text::getBytes;
+                // BUG: Diagnostic contains: default charset
+                Function<ByteArrayOutputStream, String> decode = ByteArrayOutputStream::toString;
+                // BUG: Diagnostic contains: default charset
+                Supplier<String> decodeBuffer = buffer::toString;
+
+                BiFunction<String, Charset, byte[]> explicitEncode = String::getBytes;
+                Function<Charset, String> explicitDecode = buffer::toString;
+                Function<Object, String> objectToString = Object::toString;
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void byteArrayOutputStreamReferenceWithCheckDisabled() {
+    compilationHelper
+        .setArgs("-XepOpt:DefaultCharset:ByteArrayOutputStreamToString=false")
+        .addSourceLines(
+            "Test.java",
+            """
+            import java.io.ByteArrayOutputStream;
+            import java.util.function.Function;
+
+            class Test {
+              Function<ByteArrayOutputStream, String> decode = ByteArrayOutputStream::toString;
+              // BUG: Diagnostic contains: default charset
+              Function<String, byte[]> encode = String::getBytes;
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void androidMethodReferences() {
+    compilationHelper
+        .setArgs("-XDandroidCompatible=true")
+        .addSourceLines(
+            "Test.java",
+            """
+            import java.io.ByteArrayOutputStream;
+            import java.io.InputStream;
+            import java.util.Scanner;
+            import java.util.function.Function;
+
+            class Test {
+              Function<InputStream, Scanner> scan = Scanner::new;
+              Function<String, byte[]> encode = String::getBytes;
+              Function<ByteArrayOutputStream, String> decode = ByteArrayOutputStream::toString;
+            }
+            """)
+        .doTest();
+  }
 }
