@@ -21,10 +21,12 @@ import static com.google.errorprone.util.ASTHelpers.getSymbol;
 
 import com.google.common.base.CharMatcher;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableSet;
 import com.google.errorprone.bugpatterns.javadoc.MarkdownCommentPrinter.PrintedComment;
 import com.google.errorprone.util.ErrorProneComment.ErrorProneCommentStyle;
 import com.sun.source.doctree.DocCommentTree;
 import com.sun.source.doctree.DocTree;
+import com.sun.source.doctree.UnknownBlockTagTree;
 import com.sun.source.tree.AnnotationTree;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.CompilationUnitTree;
@@ -66,7 +68,8 @@ public final class TraditionalJavadocConverter {
             != ErrorProneCommentStyle.JAVADOC_BLOCK) {
       return Optional.empty();
     }
-    if (isDeprecatedOnlyByJavadoc(docComment, declaration, compilationUnit)) {
+    if (isDeprecatedOnlyByJavadoc(docComment, declaration, compilationUnit)
+        || hasMetalavaLegacySurfaceTag(docComment)) {
       return Optional.empty();
     }
     Optional<CommentRange> range = findComment(docComment, docTrees, compilationUnit, source);
@@ -189,6 +192,36 @@ public final class TraditionalJavadocConverter {
         };
     return annotations.stream()
         .noneMatch(annotation -> isJavaLangDeprecated(annotation, compilationUnit));
+  }
+
+  /// Metalava deliberately ignores legacy surface doc tags (`@hide`, `@removed`, `@doconly`) in
+  /// `///` Markdown comments, requiring explicit annotations such as `@Hide` instead. See
+  /// b/591714134 and
+  /// https://android.googlesource.com/platform/tools/metalava/+/metalava-main/metalava-model-source/src/main/java/com/android/tools/metalava/model/source/AbstractItemDocumentation.kt.
+  private static final ImmutableSet<String> METALAVA_LEGACY_SURFACE_TAGS =
+      ImmutableSet.of("hide", "removed", "doconly");
+
+  private static boolean hasMetalavaLegacySurfaceTag(DCDocComment docComment) {
+    return docComment.getBlockTags().stream()
+        .anyMatch(tag ->
+            tag instanceof UnknownBlockTagTree unknown
+                && METALAVA_LEGACY_SURFACE_TAGS.contains(
+                    leadingAsciiLetters(unknown.getTagName())));
+  }
+
+  /// Extracts the leading ASCII-letter prefix of `tagName` to match Metalava's `[a-zA-Z]+` block
+  /// tag boundary (javac's `DocCommentParser.readTagName` includes punctuation like `.` and `-`).
+  private static String leadingAsciiLetters(String tagName) {
+    int end = 0;
+    while (end < tagName.length()) {
+      char c = tagName.charAt(end);
+      if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) {
+        end++;
+      } else {
+        break;
+      }
+    }
+    return tagName.substring(0, end);
   }
 
   private static boolean isJavaLangDeprecated(

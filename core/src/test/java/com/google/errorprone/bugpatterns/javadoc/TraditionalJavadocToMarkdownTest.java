@@ -4213,4 +4213,92 @@ public final class TraditionalJavadocToMarkdownTest {
                         new Region(ImmutableList.of(commentWithAt), "<!--\n@foo\n-->")))))
         .isFalse();
   }
+
+  @Test
+  public void metalavaLegacySurfaceTagsSkipped() {
+    helper
+        .addInputLines(
+            "Test.java",
+            """
+            /**
+             * Public class doc.
+             */
+            public class Test {
+              /**
+               * Hidden method.
+               *
+               * @hide
+               */
+              public void hidden() {}
+
+              /**
+               * Removed method.
+               *
+               * @removed
+               */
+              public void removed() {}
+
+              /**
+               * Doc-only method.
+               *
+               * @doconly
+               */
+              public void docOnly() {}
+
+              /**
+               * Hidden with trailing punctuation.
+               *
+               * @hide.
+               */
+              public void hiddenWithDot() {}
+
+              /**
+               * Unrelated tag starting with hide.
+               *
+               * @hidden note
+               */
+              public void unrelatedTag() {}
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            /// Public class doc.
+            public class Test {
+              /**
+               * Hidden method.
+               *
+               * @hide
+               */
+              public void hidden() {}
+
+              /**
+               * Removed method.
+               *
+               * @removed
+               */
+              public void removed() {}
+
+              /**
+               * Doc-only method.
+               *
+               * @doconly
+               */
+              public void docOnly() {}
+
+              /**
+               * Hidden with trailing punctuation.
+               *
+               * @hide.
+               */
+              public void hiddenWithDot() {}
+
+              /// Unrelated tag starting with hide.
+              ///
+              /// @hidden note
+              public void unrelatedTag() {}
+            }
+            """)
+        .doTest();
+  }
 }
