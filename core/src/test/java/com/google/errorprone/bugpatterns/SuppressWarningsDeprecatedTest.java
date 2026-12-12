@@ -60,6 +60,7 @@ public class SuppressWarningsDeprecatedTest {
              * @author sjnickerson@google.com (Simon Nickerson)
              */
             public class SuppressWarningsDeprecatedPositiveCases {
+              private static final String DEPRECATED = "deprecated";
 
               // BUG: Diagnostic contains: @SuppressWarnings("deprecation")
               @SuppressWarnings("deprecated")
@@ -106,6 +107,10 @@ public class SuppressWarningsDeprecatedTest {
               // BUG: Diagnostic contains: @SuppressWarnings(value = "deprecation")
               @SuppressWarnings(value = "deprecated")
               public static void positiveCase9() {}
+
+              // BUG: Diagnostic contains: @SuppressWarnings("deprecation")
+              @SuppressWarnings(DEPRECATED)
+              public static void positiveCase10() {}
             }
             """)
         .doTest();
