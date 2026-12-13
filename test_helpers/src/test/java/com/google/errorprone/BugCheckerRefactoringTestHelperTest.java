@@ -23,6 +23,7 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.fail;
 
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableSet;
 import com.google.errorprone.TestProcessors.FailingProcessor;
 import com.google.errorprone.bugpatterns.BugChecker;
 import com.google.errorprone.bugpatterns.BugChecker.AnnotationTreeMatcher;
@@ -41,6 +42,13 @@ import com.sun.tools.javac.main.Option;
 import com.sun.tools.javac.util.Options;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
+import javax.annotation.processing.AbstractProcessor;
+import javax.annotation.processing.ProcessingEnvironment;
+import javax.annotation.processing.RoundEnvironment;
+import javax.lang.model.SourceVersion;
+import javax.lang.model.element.TypeElement;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -742,5 +750,96 @@ public class BugCheckerRefactoringTestHelperTest {
     IllegalArgumentException thrown =
         assertThrows(IllegalArgumentException.class, testHelper::doTest);
     assertThat(thrown).hasMessageThat().contains("requires an argument");
+  }
+
+  public static final class CountingProcessor extends AbstractProcessor {
+    static final AtomicInteger initCount = new AtomicInteger();
+
+    @Override
+    public synchronized void init(ProcessingEnvironment processingEnv) {
+      super.init(processingEnv);
+      initCount.incrementAndGet();
+    }
+
+    @Override
+    public ImmutableSet<String> getSupportedAnnotationTypes() {
+      return ImmutableSet.of("*");
+    }
+
+    @Override
+    public SourceVersion getSupportedSourceVersion() {
+      return SourceVersion.latestSupported();
+    }
+
+    @Override
+    public boolean process(Set<? extends TypeElement> annotations, RoundEnvironment roundEnv) {
+      return false;
+    }
+  }
+
+  @Test
+  public void multiFileRefactoring_compilesInputsAndOutputsOnce() {
+    CountingProcessor.initCount.set(0);
+    BugCheckerRefactoringTestHelper.newInstance(ReturnNullRefactoring.class, getClass())
+        .setArgs("-processor", CountingProcessor.class.getName())
+        .addInputLines("Helper.java", "public class Helper {}")
+        .expectUnchanged()
+        .addInputLines(
+            "A.java",
+            """
+            public class A {
+              Object f(Helper h) {
+                return h;
+              }
+            }
+            """)
+        .addOutputLines(
+            "A.java",
+            """
+            public class A {
+              Object f(Helper h) {
+                return null;
+              }
+            }
+            """)
+        .addInputLines(
+            "B.java",
+            """
+            public class B {
+              Object g(Helper h) {
+                return h;
+              }
+            }
+            """)
+        .addOutputLines(
+            "B.java",
+            """
+            public class B {
+              Object g(Helper h) {
+                return null;
+              }
+            }
+            """)
+        .doTest();
+    assertThat(CountingProcessor.initCount.get()).isEqualTo(2);
+  }
+
+  @Test
+  public void multiFileRefactoring_allUnchangedSkipsOutputCompilation() {
+    CountingProcessor.initCount.set(0);
+    BugCheckerRefactoringTestHelper.newInstance(ReturnNullRefactoring.class, getClass())
+        .setArgs("-processor", CountingProcessor.class.getName())
+        .addInputLines("A.java", "public class A {}")
+        .expectUnchanged()
+        .addInputLines(
+            "B.java",
+            """
+            public class B {
+              A a;
+            }
+            """)
+        .expectUnchanged()
+        .doTest();
+    assertThat(CountingProcessor.initCount.get()).isEqualTo(1);
   }
 }

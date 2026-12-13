@@ -91,12 +91,12 @@ public final class BugCheckerRefactoringTestHelper {
           JavaFileObject expectedSource,
           boolean allowFormattingErrors)
           throws IOException {
-        assertThat(
-                maybeFormat(
-                    refactoredSource.getCharContent(false).toString(), allowFormattingErrors))
-            .isEqualTo(
-                maybeFormat(
-                    expectedSource.getCharContent(false).toString(), allowFormattingErrors));
+        String refactoredText = refactoredSource.getCharContent(false).toString();
+        String expectedText = expectedSource.getCharContent(false).toString();
+        if (!refactoredText.equals(expectedText)) {
+          assertThat(maybeFormat(refactoredText, allowFormattingErrors))
+              .isEqualTo(maybeFormat(expectedText, allowFormattingErrors));
+        }
       }
 
       private String maybeFormat(String input, boolean allowFormattingErrors) {
@@ -296,9 +296,9 @@ public final class BugCheckerRefactoringTestHelper {
     checkState(!run, "doTest should only be called once");
 
     this.run = true;
-    for (Map.Entry<JavaFileObject, JavaFileObject> entry : sources.entrySet()) {
+    if (!sources.isEmpty()) {
       try {
-        runTestOnPair(entry.getKey(), entry.getValue(), testMode);
+        runTest(testMode);
       } catch (IOException e) {
         throw new UncheckedIOException(e);
       }
@@ -312,36 +312,55 @@ public final class BugCheckerRefactoringTestHelper {
     return this;
   }
 
-  private void runTestOnPair(JavaFileObject input, JavaFileObject output, TestMode testMode)
-      throws IOException {
+  private record TransformedFile(JavaFileObject transformed, JavaFileObject expected) {}
+
+  private void runTest(TestMode testMode) throws IOException {
     Context context = new Context();
     setupMessageBundle(context);
     DiagnosticCollector<JavaFileObject> diagnosticsCollector = new DiagnosticCollector<>();
-    JCCompilationUnit tree = doCompile(input, sources.keySet(), context, diagnosticsCollector);
-    handleDiagnostics(diagnosticsCollector);
-    JavaFileObject transformed = applyDiff(input, context, tree);
-    handleDiagnostics(diagnosticsCollector);
-    closeCompiler(context);
-    testMode.verifyMatch(transformed, output, allowFormattingErrors);
-    if (!allowBreakingChanges) {
+    List<TransformedFile> transformedFiles = new ArrayList<>(sources.size());
+    try {
+      ImmutableMap<URI, JCCompilationUnit> trees =
+          doCompile(sources.keySet(), context, diagnosticsCollector);
+      handleDiagnostics(diagnosticsCollector);
+      for (Map.Entry<JavaFileObject, JavaFileObject> entry : sources.entrySet()) {
+        JavaFileObject input = entry.getKey();
+        JCCompilationUnit tree = trees.get(input.toUri());
+        JavaFileObject transformed = applyDiff(input, context, tree);
+        handleDiagnostics(diagnosticsCollector);
+        transformedFiles.add(new TransformedFile(transformed, entry.getValue()));
+      }
+    } finally {
+      closeCompiler(context);
+    }
+    for (TransformedFile file : transformedFiles) {
+      testMode.verifyMatch(file.transformed(), file.expected(), allowFormattingErrors);
+    }
+    if (!allowBreakingChanges && !allUnchanged()) {
       Context anotherContext = new Context();
-      doCompile(output, sources.values(), anotherContext);
-      closeCompiler(anotherContext);
+      try {
+        doCompile(sources.values(), anotherContext);
+      } finally {
+        closeCompiler(anotherContext);
+      }
     }
   }
 
-  @CanIgnoreReturnValue
-  private JCCompilationUnit doCompile(
-      JavaFileObject input, Iterable<JavaFileObject> files, Context context) throws IOException {
-    DiagnosticCollector<JavaFileObject> diagnosticsCollector = new DiagnosticCollector<>();
-    JCCompilationUnit unit = doCompile(input, files, context, diagnosticsCollector);
-    handleDiagnostics(diagnosticsCollector);
-    return unit;
+  private boolean allUnchanged() {
+    return sources.entrySet().stream().allMatch(entry -> entry.getKey().equals(entry.getValue()));
   }
 
   @CanIgnoreReturnValue
-  private JCCompilationUnit doCompile(
-      JavaFileObject input,
+  private ImmutableMap<URI, JCCompilationUnit> doCompile(
+      Iterable<JavaFileObject> files, Context context) throws IOException {
+    DiagnosticCollector<JavaFileObject> diagnosticsCollector = new DiagnosticCollector<>();
+    ImmutableMap<URI, JCCompilationUnit> units = doCompile(files, context, diagnosticsCollector);
+    handleDiagnostics(diagnosticsCollector);
+    return units;
+  }
+
+  @CanIgnoreReturnValue
+  private ImmutableMap<URI, JCCompilationUnit> doCompile(
       Iterable<JavaFileObject> files,
       Context context,
       DiagnosticCollector<JavaFileObject> diagnosticsCollector)
@@ -364,14 +383,15 @@ public final class BugCheckerRefactoringTestHelper {
             context);
     Iterable<? extends CompilationUnitTree> trees = task.parse();
     task.analyze();
-    ImmutableMap<URI, ? extends CompilationUnitTree> byUri =
-        stream(trees).collect(toImmutableMap(t -> t.getSourceFile().toUri(), t -> t));
-    URI inputUri = input.toUri();
-    assertWithMessage("%s%s", out, Joiner.on('\n').join(diagnosticsCollector.getDiagnostics()))
-        .that(byUri)
-        .containsKey(inputUri);
-    JCCompilationUnit tree = (JCCompilationUnit) byUri.get(inputUri);
-    return tree;
+    ImmutableMap<URI, JCCompilationUnit> byUri =
+        stream(trees)
+            .collect(toImmutableMap(t -> t.getSourceFile().toUri(), JCCompilationUnit.class::cast));
+    for (JavaFileObject file : files) {
+      assertWithMessage("%s%s", out, Joiner.on('\n').join(diagnosticsCollector.getDiagnostics()))
+          .that(byUri)
+          .containsKey(file.toUri());
+    }
+    return byUri;
   }
 
   private static void handleDiagnostics(DiagnosticCollector<JavaFileObject> diagnosticsCollector) {
