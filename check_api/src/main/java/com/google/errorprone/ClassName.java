@@ -26,7 +26,6 @@ import com.sun.tools.javac.code.Symbol.ClassSymbol;
 import com.sun.tools.javac.code.Type;
 import com.sun.tools.javac.util.Convert;
 import com.sun.tools.javac.util.Name;
-import java.lang.ref.SoftReference;
 import org.jspecify.annotations.Nullable;
 
 /// Encapsulates a qualified class name and caches its resolved javac [ClassSymbol], [Type], and
@@ -48,8 +47,6 @@ public final class ClassName {
 
   /// Per-compilation cached javac state for this class name.
   ///
-  /// @param invocation the javac compilation instance that owns the interned [Name]s and
-  ///   [ClassSymbol]
   /// @param binaryName the binary name of the class in this compilation's [Name] table
   /// @param enclosingCandidates candidate enclosing class names from
   ///   [Convert#enclosingCandidates(Name)] (for example, `["pkg.Outer", "pkg.Outer$Middle"]` for
@@ -59,33 +56,28 @@ public final class ClassName {
   /// @param symbol the resolved [ClassSymbol], or `null` if it has not been resolved yet (or was
   ///   not found in the compilation)
   private record CacheEntry(
-      JavacInvocationInstance invocation,
       Name binaryName,
       @Nullable ImmutableList<Name> enclosingCandidates,
       @Nullable ClassSymbol symbol) {
-    static CacheEntry create(JavacInvocationInstance invocation, Name binaryName) {
-      return new CacheEntry(
-          invocation, binaryName, /* enclosingCandidates= */ null, /* symbol= */ null);
+    static CacheEntry create(Name binaryName) {
+      return new CacheEntry(binaryName, /* enclosingCandidates= */ null, /* symbol= */ null);
     }
 
     CacheEntry withEnclosingCandidates() {
       return new CacheEntry(
-          invocation,
-          binaryName,
-          ImmutableList.copyOf(Convert.enclosingCandidates(binaryName)),
-          symbol);
+          binaryName, ImmutableList.copyOf(Convert.enclosingCandidates(binaryName)), symbol);
     }
 
     CacheEntry withSymbol(ClassSymbol symbol) {
-      return new CacheEntry(invocation, binaryName, enclosingCandidates, symbol);
+      return new CacheEntry(binaryName, enclosingCandidates, symbol);
     }
   }
 
   private final String binaryNameString;
 
-  // Memoized per-Context javac state via SoftReference
+  // Per-compilation cached javac state stored in the compilation's ContextCache.
   @SuppressWarnings("Immutable")
-  private volatile SoftReference<CacheEntry> cache = new SoftReference<>(null);
+  private final ContextCache.Slot<CacheEntry> cache = new ContextCache.Slot<>();
 
   // Stateless method reference delegating to type(VisitorState)
   @SuppressWarnings("Immutable")
@@ -112,7 +104,7 @@ public final class ClassName {
     // compilation so repeated negative lookups don't recompute Convert.enclosingCandidates.
     if (entry.enclosingCandidates() == null) {
       entry = entry.withEnclosingCandidates();
-      cache = new SoftReference<>(entry);
+      cache.put(state, entry);
     }
     // Look up binaryName in Symtab; if it is a nested class whose outer class has been entered but
     // not yet completed, getSymbolFromName completes enclosingCandidates first so the nested class
@@ -121,17 +113,16 @@ public final class ClassName {
     // compilation unit.
     ClassSymbol sym = state.getSymbolFromName(entry.binaryName(), entry.enclosingCandidates());
     if (sym != null) {
-      cache = new SoftReference<>(entry.withSymbol(sym));
+      cache.put(state, entry.withSymbol(sym));
     }
     return sym;
   }
 
   private CacheEntry getOrCreateCacheEntry(VisitorState state) {
-    JavacInvocationInstance invocation = state.javacInvocationInstance();
-    CacheEntry entry = cache.get();
-    if (entry == null || entry.invocation() != invocation) {
-      entry = CacheEntry.create(invocation, state.getName(binaryNameString));
-      cache = new SoftReference<>(entry);
+    CacheEntry entry = cache.get(state);
+    if (entry == null) {
+      entry = CacheEntry.create(state.getName(binaryNameString));
+      cache.put(state, entry);
     }
     return entry;
   }

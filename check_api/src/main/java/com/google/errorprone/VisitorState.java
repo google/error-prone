@@ -59,7 +59,6 @@ import com.sun.tools.javac.util.Names;
 import com.sun.tools.javac.util.Options;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.lang.ref.SoftReference;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -215,8 +214,12 @@ public final class VisitorState {
     return sharedState.severityMap;
   }
 
-  JavacInvocationInstance javacInvocationInstance() {
-    return sharedState.javacInvocationInstance;
+  ContextCache contextCache() {
+    return sharedState.contextCache;
+  }
+
+  long contextCacheId() {
+    return sharedState.contextCacheId;
   }
 
   public void reportMatch(Description description) {
@@ -638,32 +641,25 @@ public final class VisitorState {
     we don't have a result. If you want to cache a computation which can return null, wrap it in an
     Optional at the call site. */
 
-    private SoftReference<T> cache = new SoftReference<>(null);
-    private JavacInvocationInstance provenance;
+    private final ContextCache.Slot<T> slot = new ContextCache.Slot<>();
 
     private Cache(Supplier<T> impl) {
       this.impl = impl;
-      // provenance intentionally left null-initialized
     }
 
     @Override
-    public synchronized T get(VisitorState state) {
-      /* javac is single-threaded, so in principle we don't really need to lock.
-      But in practice it's cheap enough to be worth getting peace of mind that this is
-      always correct. */
-      T value = cache.get();
+    public T get(VisitorState state) {
+      T value = slot.get(state);
+      return value != null ? value : computeAndCache(state);
+    }
+
+    // Serialize cache-miss computations across threads in case a Supplier is not thread-safe.
+    private synchronized T computeAndCache(VisitorState state) {
+      T value = slot.get(state);
       if (value == null) {
         value = compute(state);
         if (value != null) {
-          cache = new SoftReference<>(value);
-          provenance = state.sharedState.javacInvocationInstance;
-        }
-      } else {
-        JavacInvocationInstance current = state.sharedState.javacInvocationInstance;
-        if (provenance != current) {
-          value = compute(state);
-          cache = new SoftReference<>(value);
-          provenance = current;
+          slot.put(state, value);
         }
       }
       return value;
@@ -699,7 +695,8 @@ public final class VisitorState {
     private final boolean recordTimings;
     private final Types types;
     private final TreeMaker treeMaker;
-    private final JavacInvocationInstance javacInvocationInstance;
+    private final ContextCache contextCache;
+    private final long contextCacheId;
 
     private final DescriptionListener descriptionListener;
     private final StatisticsCollector statisticsCollector;
@@ -727,7 +724,8 @@ public final class VisitorState {
       this.recordTimings = errorProneOptions.recordTimings();
       this.types = Types.instance(context);
       this.treeMaker = TreeMaker.instance(context);
-      this.javacInvocationInstance = JavacInvocationInstance.instance(context);
+      this.contextCache = ContextCache.instance(context);
+      this.contextCacheId = contextCache.id;
 
       this.descriptionListener = descriptionListener;
       this.statisticsCollector = statisticsCollector;

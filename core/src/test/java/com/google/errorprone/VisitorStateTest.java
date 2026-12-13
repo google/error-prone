@@ -23,6 +23,8 @@ import static com.google.common.truth.Truth.assertThat;
 import static com.google.errorprone.BugPattern.SeverityLevel.ERROR;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Locale.ENGLISH;
+import static java.util.concurrent.TimeUnit.MILLISECONDS;
+import static java.util.concurrent.TimeUnit.SECONDS;
 import static javax.tools.StandardLocation.ANNOTATION_PROCESSOR_PATH;
 
 import com.google.common.base.Splitter;
@@ -30,6 +32,8 @@ import com.google.common.base.StandardSystemProperty;
 import com.google.common.collect.ImmutableList;
 import com.google.common.jimfs.Configuration;
 import com.google.common.jimfs.Jimfs;
+import com.google.common.testing.GcFinalization;
+import com.google.common.util.concurrent.Uninterruptibles;
 import com.google.errorprone.bugpatterns.BugChecker;
 import com.google.errorprone.bugpatterns.BugChecker.ClassTreeMatcher;
 import com.google.errorprone.matchers.Description;
@@ -43,10 +47,15 @@ import com.sun.tools.javac.util.Context;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.lang.ref.Reference;
+import java.lang.ref.WeakReference;
 import java.nio.file.FileSystem;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
 import java.util.stream.Stream;
@@ -190,5 +199,211 @@ public class VisitorStateTest {
             .filter(d -> d.getKind() == Diagnostic.Kind.ERROR)
             .collect(onlyElement());
     assertThat(diagnostic.getMessage(ENGLISH)).contains("UnsupportedOperationException");
+  }
+
+  private static VisitorState newUtilityState() {
+    Context context = new Context();
+    JavacFileManager.preRegister(context);
+    return VisitorState.createForUtilityPurposes(context);
+  }
+
+  private static WeakReference<Object> populateInTransientCompilation(Supplier<Object> supplier) {
+    VisitorState state = newUtilityState();
+    return new WeakReference<>(supplier.get(state));
+  }
+
+  @Test
+  public void memoize_doesNotRetainValueAfterCompilation() {
+    Supplier<Object> supplier = VisitorState.memoize(s -> new Object());
+    WeakReference<Object> valueRef = populateInTransientCompilation(supplier);
+    try {
+      GcFinalization.awaitClear(valueRef);
+    } finally {
+      Reference.reachabilityFence(supplier);
+    }
+  }
+
+  @Test
+  public void memoize_retainsValueWhileCompilationIsAlive() {
+    AtomicInteger calls = new AtomicInteger();
+    Supplier<Object> supplier =
+        VisitorState.memoize(s -> {
+          calls.incrementAndGet();
+          return new Object();
+        });
+    VisitorState state = newUtilityState();
+    try {
+      WeakReference<Object> valueRef = new WeakReference<>(supplier.get(state));
+      GcFinalization.awaitFullGc();
+      assertThat(valueRef.get()).isNotNull();
+      assertThat(supplier.get(state)).isSameInstanceAs(valueRef.get());
+      assertThat(calls.get()).isEqualTo(1);
+    } finally {
+      Reference.reachabilityFence(state);
+    }
+  }
+
+  private record TransientRefs(
+      WeakReference<Supplier<Object>> supplier, WeakReference<Object> value) {}
+
+  private static TransientRefs populateWithTransientSupplier(VisitorState state) {
+    Supplier<Object> transientSupplier = VisitorState.memoize(s -> new Object());
+    return new TransientRefs(
+        new WeakReference<>(transientSupplier), new WeakReference<>(transientSupplier.get(state)));
+  }
+
+  @Test
+  public void memoize_releasesUnreferencedSupplierWithinSameCompilation() {
+    VisitorState state = newUtilityState();
+    try {
+      TransientRefs refs = populateWithTransientSupplier(state);
+      GcFinalization.awaitClear(refs.supplier());
+      GcFinalization.awaitDone(() -> {
+        // MapMaker drains cleared weak-key entries lazily on subsequent map writes.
+        Object unused = VisitorState.memoize(s -> new Object()).get(state);
+        return refs.value().get() == null;
+      });
+    } finally {
+      Reference.reachabilityFence(state);
+    }
+  }
+
+  @Test
+  public void memoize_sharesCacheAcrossVisitorStatesWithSameContext() {
+    AtomicInteger calls = new AtomicInteger();
+    Supplier<Object> supplier =
+        VisitorState.memoize(s -> {
+          calls.incrementAndGet();
+          return new Object();
+        });
+    Context context = new Context();
+    JavacFileManager.preRegister(context);
+    VisitorState state1 = VisitorState.createForUtilityPurposes(context);
+    VisitorState state2 = VisitorState.createForUtilityPurposes(context);
+    Object value1 = supplier.get(state1);
+    Object value2 = supplier.get(state2);
+    assertThat(value2).isSameInstanceAs(value1);
+    assertThat(calls.get()).isEqualTo(1);
+  }
+
+  @Test
+  public void memoize_interleavedCompilationsDoNotThrash() {
+    AtomicInteger calls = new AtomicInteger();
+    Supplier<Object> supplier =
+        VisitorState.memoize(s -> {
+          calls.incrementAndGet();
+          return new Object();
+        });
+    VisitorState stateA = newUtilityState();
+    VisitorState stateB = newUtilityState();
+    Object valueA = supplier.get(stateA);
+    Object valueB = supplier.get(stateB);
+    assertThat(valueA).isNotSameInstanceAs(valueB);
+    assertThat(supplier.get(stateA)).isSameInstanceAs(valueA);
+    assertThat(supplier.get(stateB)).isSameInstanceAs(valueB);
+    assertThat(calls.get()).isEqualTo(2);
+  }
+
+  @Test
+  public void memoize_doesNotCacheNull() {
+    AtomicInteger calls = new AtomicInteger();
+    Object resolved = new Object();
+    Supplier<Object> supplier =
+        VisitorState.memoize(s -> calls.incrementAndGet() < 3 ? null : resolved);
+    VisitorState state = newUtilityState();
+    assertThat(supplier.get(state)).isNull();
+    assertThat(supplier.get(state)).isNull();
+    assertThat(supplier.get(state)).isSameInstanceAs(resolved);
+    assertThat(supplier.get(state)).isSameInstanceAs(resolved);
+    assertThat(calls.get()).isEqualTo(3);
+  }
+
+  @Test
+  public void memoize_serializesConcurrentMisses() throws Exception {
+    CountDownLatch firstStarted = new CountDownLatch(1);
+    CountDownLatch releaseFirst = new CountDownLatch(1);
+    AtomicInteger inFlight = new AtomicInteger();
+    AtomicInteger maxInFlight = new AtomicInteger();
+    AtomicInteger calls = new AtomicInteger();
+    Supplier<Object> supplier =
+        VisitorState.memoize(s -> {
+          int current = inFlight.incrementAndGet();
+          maxInFlight.accumulateAndGet(current, Math::max);
+          try {
+            if (calls.incrementAndGet() == 1) {
+              firstStarted.countDown();
+              assertThat(Uninterruptibles.awaitUninterruptibly(releaseFirst, 10, SECONDS)).isTrue();
+            }
+            return new Object();
+          } finally {
+            inFlight.decrementAndGet();
+          }
+        });
+    VisitorState stateA = newUtilityState();
+    VisitorState stateB = newUtilityState();
+    FutureTask<Object> first = new FutureTask<>(() -> supplier.get(stateA));
+    FutureTask<Object> second = new FutureTask<>(() -> supplier.get(stateB));
+    Thread t1 = new Thread(first);
+    Thread t2 = new Thread(second);
+    try {
+      t1.start();
+      assertThat(firstStarted.await(10, SECONDS)).isTrue();
+      t2.start();
+      awaitBlocked(t2, maxInFlight);
+      assertThat(maxInFlight.get()).isEqualTo(1);
+    } finally {
+      releaseFirst.countDown();
+    }
+    assertThat(first.get(10, SECONDS)).isNotSameInstanceAs(second.get(10, SECONDS));
+    assertThat(maxInFlight.get()).isEqualTo(1);
+    assertThat(calls.get()).isEqualTo(2);
+  }
+
+  @Test
+  public void memoize_concurrentMissesOnSameContextComputeOnce() throws Exception {
+    CountDownLatch firstStarted = new CountDownLatch(1);
+    CountDownLatch releaseFirst = new CountDownLatch(1);
+    AtomicInteger inFlight = new AtomicInteger();
+    AtomicInteger maxInFlight = new AtomicInteger();
+    AtomicInteger calls = new AtomicInteger();
+    Supplier<Object> supplier =
+        VisitorState.memoize(s -> {
+          int current = inFlight.incrementAndGet();
+          maxInFlight.accumulateAndGet(current, Math::max);
+          try {
+            if (calls.incrementAndGet() == 1) {
+              firstStarted.countDown();
+              assertThat(Uninterruptibles.awaitUninterruptibly(releaseFirst, 10, SECONDS)).isTrue();
+            }
+            return new Object();
+          } finally {
+            inFlight.decrementAndGet();
+          }
+        });
+    VisitorState state = newUtilityState();
+    FutureTask<Object> first = new FutureTask<>(() -> supplier.get(state));
+    FutureTask<Object> second = new FutureTask<>(() -> supplier.get(state));
+    Thread t1 = new Thread(first);
+    Thread t2 = new Thread(second);
+    try {
+      t1.start();
+      assertThat(firstStarted.await(10, SECONDS)).isTrue();
+      t2.start();
+      awaitBlocked(t2, maxInFlight);
+      assertThat(maxInFlight.get()).isEqualTo(1);
+    } finally {
+      releaseFirst.countDown();
+    }
+    assertThat(second.get(10, SECONDS)).isSameInstanceAs(first.get(10, SECONDS));
+    assertThat(maxInFlight.get()).isEqualTo(1);
+    assertThat(calls.get()).isEqualTo(1);
+  }
+
+  private static void awaitBlocked(Thread thread, AtomicInteger maxInFlight) {
+    long deadlineNanos = System.nanoTime() + SECONDS.toNanos(10);
+    while (thread.getState() != Thread.State.BLOCKED && maxInFlight.get() <= 1) {
+      assertThat(System.nanoTime()).isLessThan(deadlineNanos);
+      Uninterruptibles.sleepUninterruptibly(1, MILLISECONDS);
+    }
   }
 }

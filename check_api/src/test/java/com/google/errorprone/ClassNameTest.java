@@ -22,6 +22,7 @@ import static org.junit.Assert.assertThrows;
 
 import com.google.common.collect.ImmutableList;
 import com.google.common.testing.EqualsTester;
+import com.google.common.testing.GcFinalization;
 import com.sun.source.util.JavacTask;
 import com.sun.tools.javac.api.BasicJavacTask;
 import com.sun.tools.javac.api.JavacTaskImpl;
@@ -30,6 +31,8 @@ import com.sun.tools.javac.code.Symbol.ClassSymbol;
 import com.sun.tools.javac.code.Symtab;
 import com.sun.tools.javac.file.JavacFileManager;
 import com.sun.tools.javac.util.Context;
+import java.lang.ref.Reference;
+import java.lang.ref.WeakReference;
 import org.junit.Test;
 
 /// Tests for [ClassName].
@@ -155,6 +158,27 @@ public final class ClassNameTest {
     ClassSymbol sym2 = spliteratorOfInt.symbol(invocation2State);
     assertThat(sym2).isNotNull();
     assertThat(sym2).isNotSameInstanceAs(sym1);
+    // Interleaved lookup back on context1 still returns sym1 without clobbering.
+    assertThat(spliteratorOfInt.symbol(unit1State)).isSameInstanceAs(sym1);
+    assertThat(spliteratorOfInt.symbol(invocation2State)).isSameInstanceAs(sym2);
+  }
+
+  @Test
+  public void doesNotRetainContextAfterCompilation() {
+    ClassName listName = ClassName.of("java.util.List");
+    WeakReference<ClassSymbol> symbolRef = resolveInTransientCompilation(listName);
+    try {
+      GcFinalization.awaitClear(symbolRef);
+    } finally {
+      Reference.reachabilityFence(listName);
+    }
+  }
+
+  private static WeakReference<ClassSymbol> resolveInTransientCompilation(ClassName className) {
+    VisitorState state = VisitorState.createForUtilityPurposes(newContext());
+    ClassSymbol symbol = className.symbol(state);
+    assertThat(symbol).isNotNull();
+    return new WeakReference<>(symbol);
   }
 
   private static Context newContext() {
