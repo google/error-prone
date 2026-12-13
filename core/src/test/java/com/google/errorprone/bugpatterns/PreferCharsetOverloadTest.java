@@ -565,4 +565,238 @@ public class PreferCharsetOverloadTest {
         .expectUnchanged()
         .doTest();
   }
+
+  @Test
+  public void inaccessiblePrivateOverload() {
+    helper
+        .addInputLines(
+            "ArchiveStream.java",
+            """
+            import java.nio.charset.Charset;
+
+            public class ArchiveStream {
+              public void setEncoding(String encoding) {
+                setEncoding(Charset.forName(encoding));
+              }
+
+              private void setEncoding(Charset encoding) {}
+            }
+            """)
+        .expectUnchanged()
+        .addInputLines(
+            "Caller.java",
+            """
+            class Caller {
+              void configure(ArchiveStream stream, String encoding) {
+                stream.setEncoding(encoding);
+              }
+            }
+            """)
+        // TODO(user): setEncoding(Charset) is private
+        // and inaccessible from Caller; this should be expectUnchanged().
+        .addOutputLines(
+            "Caller.java",
+            """
+            import java.nio.charset.Charset;
+
+            class Caller {
+              void configure(ArchiveStream stream, String encoding) {
+                stream.setEncoding(Charset.forName(encoding));
+              }
+            }
+            """)
+        .allowBreakingChanges()
+        .doTest();
+  }
+
+  @Test
+  public void inaccessiblePackagePrivateOverload() {
+    helper
+        .addInputLines(
+            "a/ArchiveStream.java",
+            """
+            package a;
+
+            import java.nio.charset.Charset;
+
+            public class ArchiveStream {
+              public void setEncoding(String encoding) {
+                setEncoding(Charset.forName(encoding));
+              }
+
+              void setEncoding(Charset encoding) {}
+            }
+            """)
+        .expectUnchanged()
+        .addInputLines(
+            "b/Caller.java",
+            """
+            package b;
+
+            import a.ArchiveStream;
+
+            class Caller {
+              void configure(ArchiveStream stream, String encoding) {
+                stream.setEncoding(encoding);
+              }
+            }
+            """)
+        // TODO(user): setEncoding(Charset) is
+        // package-private in package a and inaccessible from package b; this should be
+        // expectUnchanged().
+        .addOutputLines(
+            "b/Caller.java",
+            """
+            package b;
+
+            import a.ArchiveStream;
+            import java.nio.charset.Charset;
+
+            class Caller {
+              void configure(ArchiveStream stream, String encoding) {
+                stream.setEncoding(Charset.forName(encoding));
+              }
+            }
+            """)
+        .allowBreakingChanges()
+        .doTest();
+  }
+
+  @Test
+  public void inaccessibleProtectedOverload() {
+    helper
+        .addInputLines(
+            "a/ArchiveStream.java",
+            """
+            package a;
+
+            import java.nio.charset.Charset;
+
+            public class ArchiveStream {
+              public void setEncoding(String encoding) {
+                setEncoding(Charset.forName(encoding));
+              }
+
+              protected void setEncoding(Charset encoding) {}
+            }
+            """)
+        .expectUnchanged()
+        .addInputLines(
+            "b/Caller.java",
+            """
+            package b;
+
+            import a.ArchiveStream;
+
+            class Caller {
+              void configure(ArchiveStream stream, String encoding) {
+                stream.setEncoding(encoding);
+              }
+            }
+            """)
+        // TODO(user): setEncoding(Charset) is
+        // protected in package a and inaccessible from non-subclass Caller in package b; this
+        // should be expectUnchanged().
+        .addOutputLines(
+            "b/Caller.java",
+            """
+            package b;
+
+            import a.ArchiveStream;
+            import java.nio.charset.Charset;
+
+            class Caller {
+              void configure(ArchiveStream stream, String encoding) {
+                stream.setEncoding(Charset.forName(encoding));
+              }
+            }
+            """)
+        .allowBreakingChanges()
+        .doTest();
+  }
+
+  @Test
+  public void inaccessiblePrivateConstructor() {
+    helper
+        .addInputLines(
+            "ArchiveStream.java",
+            """
+            import java.nio.charset.Charset;
+
+            public class ArchiveStream {
+              public ArchiveStream(String encoding) {
+                this(Charset.forName(encoding));
+              }
+
+              private ArchiveStream(Charset encoding) {}
+            }
+            """)
+        .expectUnchanged()
+        .addInputLines(
+            "Caller.java",
+            """
+            class Caller {
+              ArchiveStream create(String encoding) {
+                return new ArchiveStream(encoding);
+              }
+            }
+            """)
+        // TODO(user): ArchiveStream(Charset) is
+        // private and inaccessible from Caller; this should be expectUnchanged().
+        .addOutputLines(
+            "Caller.java",
+            """
+            import java.nio.charset.Charset;
+
+            class Caller {
+              ArchiveStream create(String encoding) {
+                return new ArchiveStream(Charset.forName(encoding));
+              }
+            }
+            """)
+        .allowBreakingChanges()
+        .doTest();
+  }
+
+  @Test
+  public void accessiblePrivateOverloadWithinSameClass() {
+    helper
+        .addInputLines(
+            "ArchiveStream.java",
+            """
+            import java.nio.charset.Charset;
+
+            public class ArchiveStream {
+              public void setEncoding(String encoding) {
+                setEncoding(Charset.forName(encoding));
+              }
+
+              private void setEncoding(Charset encoding) {}
+
+              void useDefault() {
+                setEncoding("UTF-8");
+              }
+            }
+            """)
+        .addOutputLines(
+            "ArchiveStream.java",
+            """
+            import static java.nio.charset.StandardCharsets.UTF_8;
+
+            import java.nio.charset.Charset;
+
+            public class ArchiveStream {
+              public void setEncoding(String encoding) {
+                setEncoding(Charset.forName(encoding));
+              }
+
+              private void setEncoding(Charset encoding) {}
+
+              void useDefault() {
+                setEncoding(UTF_8);
+              }
+            }
+            """)
+        .doTest();
+  }
 }
