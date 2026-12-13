@@ -16,6 +16,7 @@
 
 package com.google.errorprone.bugpatterns;
 
+import com.google.errorprone.BugCheckerRefactoringTestHelper;
 import com.google.errorprone.CompilationTestHelper;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -27,6 +28,9 @@ public class BadShiftAmountTest {
 
   private final CompilationTestHelper compilationHelper =
       CompilationTestHelper.newInstance(BadShiftAmount.class, getClass());
+
+  private final BugCheckerRefactoringTestHelper refactoringHelper =
+      BugCheckerRefactoringTestHelper.newInstance(BadShiftAmount.class, getClass());
 
   @Test
   public void positiveCase() {
@@ -102,6 +106,106 @@ public class BadShiftAmountTest {
                 result += x << 3;
                 result += x >>> 3;
                 result += (long) (x & 0xff) >> 40;
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void constantExpressions() {
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            class Test {
+              private static final int BITS = 32;
+              private static final int HUNDRED = 100;
+              private static final int ONE = 1;
+              private static final long LONG_BITS = 32L;
+              private static final long HUGE = 1L << 32;
+
+              long foo(int x) {
+                long result = 0;
+                result += x << BITS;
+                result += 1 << BITS;
+                result += x >> Integer.SIZE;
+                result += x >>> (16 + 16);
+                result += x >> HUNDRED;
+                result += x >> -ONE;
+                result += x << LONG_BITS;
+                result += x << HUGE;
+                return result;
+              }
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            class Test {
+              private static final int BITS = 32;
+              private static final int HUNDRED = 100;
+              private static final int ONE = 1;
+              private static final long LONG_BITS = 32L;
+              private static final long HUGE = 1L << 32;
+
+              long foo(int x) {
+                long result = 0;
+                result += (long) x << BITS;
+                result += 1L << BITS;
+                result += (long) x >> Integer.SIZE;
+                result += (long) x >>> (16 + 16);
+                result += x >> 4;
+                result += x >> 31;
+                result += (long) x << LONG_BITS;
+                result += x << 0;
+                return result;
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void constantExpressions_negative() {
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            class Test {
+              private static final int IN_RANGE = 31;
+              private static final int BITS = 32;
+
+              long foo(int x, int nonConst) {
+                long result = 0;
+                result += x << IN_RANGE;
+                result += x >> (16 + 15);
+                result += x << nonConst;
+                result += (long) x << BITS;
+                return result;
+              }
+            }
+            """)
+        .expectUnchanged()
+        .doTest();
+  }
+
+  @Test
+  public void checkConstantExpressionsDisabled() {
+    compilationHelper
+        .setArgs("-XepOpt:BadShiftAmount:CheckConstantExpressions=false")
+        .addSourceLines(
+            "Test.java",
+            """
+            class Test {
+              private static final int BITS = 32;
+
+              long foo(int x) {
+                long result = 0;
+                // BUG: Diagnostic contains: (long) x << 32
+                result += x << 32;
+                result += x << BITS;
+                return result;
               }
             }
             """)
