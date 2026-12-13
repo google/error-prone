@@ -59,6 +59,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Stream;
+import javax.lang.model.element.Modifier;
 import org.jspecify.annotations.Nullable;
 
 /// A [BugChecker]; see the associated [BugPattern] annotation for details.
@@ -95,7 +96,7 @@ public final class PreferCharsetOverload extends BugChecker
       List<? extends ExpressionTree> arguments,
       @Nullable MethodSymbol methodSymbol,
       VisitorState state) {
-    if (methodSymbol == null) {
+    if (methodSymbol == null || !methodSymbol.getModifiers().contains(Modifier.PUBLIC)) {
       return Description.NO_MATCH;
     }
 
@@ -202,6 +203,9 @@ public final class PreferCharsetOverload extends BugChecker
       ImmutableList<Integer> candidateIndices,
       VisitorState state) {
     if (candidate.equals(methodSymbol)) {
+      return false;
+    }
+    if (!candidate.getModifiers().contains(Modifier.PUBLIC)) {
       return false;
     }
     if (methodSymbol.isConstructor() && !candidate.owner.equals(methodSymbol.owner)) {

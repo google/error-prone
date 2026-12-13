@@ -37,9 +37,9 @@ public class PreferCharsetOverloadTest {
 
             class Test {
               static class MyWriter {
-                MyWriter(OutputStream out, String charsetName) {}
+                public MyWriter(OutputStream out, String charsetName) {}
 
-                MyWriter(OutputStream out, Charset cs) {}
+                public MyWriter(OutputStream out, Charset cs) {}
               }
 
               void test(OutputStream out) {
@@ -57,9 +57,9 @@ public class PreferCharsetOverloadTest {
 
             class Test {
               static class MyWriter {
-                MyWriter(OutputStream out, String charsetName) {}
+                public MyWriter(OutputStream out, String charsetName) {}
 
-                MyWriter(OutputStream out, Charset cs) {}
+                public MyWriter(OutputStream out, Charset cs) {}
               }
 
               void test(OutputStream out) {
@@ -80,9 +80,9 @@ public class PreferCharsetOverloadTest {
 
             class Test {
               static class MyString {
-                MyString(byte[] bytes, String charsetName) {}
+                public MyString(byte[] bytes, String charsetName) {}
 
-                MyString(byte[] bytes, Charset cs) {}
+                public MyString(byte[] bytes, Charset cs) {}
               }
 
               void test(byte[] bytes) {
@@ -99,9 +99,9 @@ public class PreferCharsetOverloadTest {
 
             class Test {
               static class MyString {
-                MyString(byte[] bytes, String charsetName) {}
+                public MyString(byte[] bytes, String charsetName) {}
 
-                MyString(byte[] bytes, Charset cs) {}
+                public MyString(byte[] bytes, Charset cs) {}
               }
 
               void test(byte[] bytes) {
@@ -121,9 +121,9 @@ public class PreferCharsetOverloadTest {
             import java.nio.charset.Charset;
 
             class Test {
-              void log(String msg, String encoding) {}
+              public void log(String msg, String encoding) {}
 
-              void log(String msg, Charset encoding) {}
+              public void log(String msg, Charset encoding) {}
 
               void test() {
                 log("hello", "US-ASCII");
@@ -138,9 +138,9 @@ public class PreferCharsetOverloadTest {
             import java.nio.charset.Charset;
 
             class Test {
-              void log(String msg, String encoding) {}
+              public void log(String msg, String encoding) {}
 
-              void log(String msg, Charset encoding) {}
+              public void log(String msg, Charset encoding) {}
 
               void test() {
                 log("hello", US_ASCII);
@@ -159,9 +159,9 @@ public class PreferCharsetOverloadTest {
             import java.nio.charset.Charset;
 
             class Test {
-              void log(String msg, String cs) {}
+              public void log(String msg, String cs) {}
 
-              void log(String msg, Charset cs) {}
+              public void log(String msg, Charset cs) {}
 
               void test(String customEncoding) {
                 log("hello", customEncoding);
@@ -174,9 +174,9 @@ public class PreferCharsetOverloadTest {
             import java.nio.charset.Charset;
 
             class Test {
-              void log(String msg, String cs) {}
+              public void log(String msg, String cs) {}
 
-              void log(String msg, Charset cs) {}
+              public void log(String msg, Charset cs) {}
 
               void test(String customEncoding) {
                 log("hello", Charset.forName(customEncoding));
@@ -195,9 +195,9 @@ public class PreferCharsetOverloadTest {
             import java.nio.charset.Charset;
 
             class Test {
-              void log(String msg, String encoding) {}
+              public void log(String msg, String encoding) {}
 
-              void log(String msg, Charset encoding) {}
+              public void log(String msg, Charset encoding) {}
 
               void test() {
                 log("hello", "latin1");
@@ -214,9 +214,9 @@ public class PreferCharsetOverloadTest {
             import java.nio.charset.Charset;
 
             class Test {
-              void log(String msg, String encoding) {}
+              public void log(String msg, String encoding) {}
 
-              void log(String msg, Charset encoding) {}
+              public void log(String msg, Charset encoding) {}
 
               void test() {
                 log("hello", ISO_8859_1);
@@ -236,9 +236,9 @@ public class PreferCharsetOverloadTest {
             import java.nio.charset.Charset;
 
             class Test {
-              void log(String msg, String encoding) {}
+              public void log(String msg, String encoding) {}
 
-              void log(String msg, Charset encoding) {}
+              public void log(String msg, Charset encoding) {}
 
               void test() {
                 log("hello", "windows-1252");
@@ -251,9 +251,9 @@ public class PreferCharsetOverloadTest {
             import java.nio.charset.Charset;
 
             class Test {
-              void log(String msg, String encoding) {}
+              public void log(String msg, String encoding) {}
 
-              void log(String msg, Charset encoding) {}
+              public void log(String msg, Charset encoding) {}
 
               void test() {
                 log("hello", Charset.forName("windows-1252"));
@@ -272,9 +272,9 @@ public class PreferCharsetOverloadTest {
             import java.nio.charset.Charset;
 
             class Test {
-              void log(String msg, String encoding) {}
+              public void log(String msg, String encoding) {}
 
-              void log(String msg, Charset encoding) {}
+              public void log(String msg, Charset encoding) {}
 
               void test() {
                 // Not aliases of UTF-8 or UTF-16BE.
@@ -297,9 +297,9 @@ public class PreferCharsetOverloadTest {
             import java.nio.charset.Charset;
 
             class Test {
-              void log(String msg, String encoding) {}
+              public void log(String msg, String encoding) {}
 
-              void log(String msg, Charset encoding) {}
+              public void log(String msg, Charset encoding) {}
 
               void test(Charset cs) {
                 log("hello", cs.name());
@@ -314,9 +314,9 @@ public class PreferCharsetOverloadTest {
             import java.nio.charset.Charset;
 
             class Test {
-              void log(String msg, String encoding) {}
+              public void log(String msg, String encoding) {}
 
-              void log(String msg, Charset encoding) {}
+              public void log(String msg, Charset encoding) {}
 
               void test(Charset cs) {
                 log("hello", cs);
@@ -337,13 +337,13 @@ public class PreferCharsetOverloadTest {
             import java.nio.charset.Charset;
 
             class Test {
-              void convert(byte[] data, String fromCharset, String toCharset) {}
+              public void convert(byte[] data, String fromCharset, String toCharset) {}
 
-              void convert(byte[] data, Charset fromCharset, String toCharset) {}
+              public void convert(byte[] data, Charset fromCharset, String toCharset) {}
 
-              void convert(byte[] data, String fromCharset, Charset toCharset) {}
+              public void convert(byte[] data, String fromCharset, Charset toCharset) {}
 
-              void convert(byte[] data, Charset fromCharset, Charset toCharset) {}
+              public void convert(byte[] data, Charset fromCharset, Charset toCharset) {}
 
               void test(byte[] data) {
                 convert(data, "UTF-8", "ISO-8859-1");
@@ -359,13 +359,13 @@ public class PreferCharsetOverloadTest {
             import java.nio.charset.Charset;
 
             class Test {
-              void convert(byte[] data, String fromCharset, String toCharset) {}
+              public void convert(byte[] data, String fromCharset, String toCharset) {}
 
-              void convert(byte[] data, Charset fromCharset, String toCharset) {}
+              public void convert(byte[] data, Charset fromCharset, String toCharset) {}
 
-              void convert(byte[] data, String fromCharset, Charset toCharset) {}
+              public void convert(byte[] data, String fromCharset, Charset toCharset) {}
 
-              void convert(byte[] data, Charset fromCharset, Charset toCharset) {}
+              public void convert(byte[] data, Charset fromCharset, Charset toCharset) {}
 
               void test(byte[] data) {
                 convert(data, UTF_8, ISO_8859_1);
@@ -384,9 +384,9 @@ public class PreferCharsetOverloadTest {
             import java.nio.charset.Charset;
 
             class Test {
-              void process(String inputCsName, String destCs) {}
+              public void process(String inputCsName, String destCs) {}
 
-              void process(Charset inputCsName, Charset destCs) {}
+              public void process(Charset inputCsName, Charset destCs) {}
 
               void test() {
                 process("UTF-8", "US-ASCII");
@@ -402,9 +402,9 @@ public class PreferCharsetOverloadTest {
             import java.nio.charset.Charset;
 
             class Test {
-              void process(String inputCsName, String destCs) {}
+              public void process(String inputCsName, String destCs) {}
 
-              void process(Charset inputCsName, Charset destCs) {}
+              public void process(Charset inputCsName, Charset destCs) {}
 
               void test() {
                 process(UTF_8, US_ASCII);
@@ -423,9 +423,9 @@ public class PreferCharsetOverloadTest {
             import java.nio.charset.Charset;
 
             class Test {
-              void log(String msg, String format) {}
+              public void log(String msg, String format) {}
 
-              void log(String msg, Charset format) {}
+              public void log(String msg, Charset format) {}
 
               void test() {
                 log("hello", "UTF-8");
@@ -446,9 +446,9 @@ public class PreferCharsetOverloadTest {
 
             class Outer {
               class Inner {
-                Inner(String charset) {}
+                public Inner(String charset) {}
 
-                Inner(Charset cs) {}
+                public Inner(Charset cs) {}
               }
 
               void test() {
@@ -465,9 +465,9 @@ public class PreferCharsetOverloadTest {
 
             class Outer {
               class Inner {
-                Inner(String charset) {}
+                public Inner(String charset) {}
 
-                Inner(Charset cs) {}
+                public Inner(Charset cs) {}
               }
 
               void test() {
@@ -488,9 +488,9 @@ public class PreferCharsetOverloadTest {
 
             class Test {
               static class MyClass {
-                MyClass(String arg0) {}
+                public MyClass(String arg0) {}
 
-                MyClass(Charset cs) {}
+                public MyClass(Charset cs) {}
               }
 
               void test() {
@@ -511,9 +511,9 @@ public class PreferCharsetOverloadTest {
             import java.nio.charset.Charset;
 
             class Test {
-              void log(String msg, String encoding, Object... args) {}
+              public void log(String msg, String encoding, Object... args) {}
 
-              void log(String msg, Charset encoding, Object... args) {}
+              public void log(String msg, Charset encoding, Object... args) {}
 
               void test() {
                 log("hello", "UTF-8", 1, 2);
@@ -529,9 +529,9 @@ public class PreferCharsetOverloadTest {
             import java.nio.charset.Charset;
 
             class Test {
-              void log(String msg, String encoding, Object... args) {}
+              public void log(String msg, String encoding, Object... args) {}
 
-              void log(String msg, Charset encoding, Object... args) {}
+              public void log(String msg, Charset encoding, Object... args) {}
 
               void test() {
                 log("hello", UTF_8, 1, 2);
@@ -592,20 +592,7 @@ public class PreferCharsetOverloadTest {
               }
             }
             """)
-        // TODO(user): setEncoding(Charset) is private
-        // and inaccessible from Caller; this should be expectUnchanged().
-        .addOutputLines(
-            "Caller.java",
-            """
-            import java.nio.charset.Charset;
-
-            class Caller {
-              void configure(ArchiveStream stream, String encoding) {
-                stream.setEncoding(Charset.forName(encoding));
-              }
-            }
-            """)
-        .allowBreakingChanges()
+        .expectUnchanged()
         .doTest();
   }
 
@@ -641,24 +628,7 @@ public class PreferCharsetOverloadTest {
               }
             }
             """)
-        // TODO(user): setEncoding(Charset) is
-        // package-private in package a and inaccessible from package b; this should be
-        // expectUnchanged().
-        .addOutputLines(
-            "b/Caller.java",
-            """
-            package b;
-
-            import a.ArchiveStream;
-            import java.nio.charset.Charset;
-
-            class Caller {
-              void configure(ArchiveStream stream, String encoding) {
-                stream.setEncoding(Charset.forName(encoding));
-              }
-            }
-            """)
-        .allowBreakingChanges()
+        .expectUnchanged()
         .doTest();
   }
 
@@ -694,24 +664,7 @@ public class PreferCharsetOverloadTest {
               }
             }
             """)
-        // TODO(user): setEncoding(Charset) is
-        // protected in package a and inaccessible from non-subclass Caller in package b; this
-        // should be expectUnchanged().
-        .addOutputLines(
-            "b/Caller.java",
-            """
-            package b;
-
-            import a.ArchiveStream;
-            import java.nio.charset.Charset;
-
-            class Caller {
-              void configure(ArchiveStream stream, String encoding) {
-                stream.setEncoding(Charset.forName(encoding));
-              }
-            }
-            """)
-        .allowBreakingChanges()
+        .expectUnchanged()
         .doTest();
   }
 
@@ -741,25 +694,12 @@ public class PreferCharsetOverloadTest {
               }
             }
             """)
-        // TODO(user): ArchiveStream(Charset) is
-        // private and inaccessible from Caller; this should be expectUnchanged().
-        .addOutputLines(
-            "Caller.java",
-            """
-            import java.nio.charset.Charset;
-
-            class Caller {
-              ArchiveStream create(String encoding) {
-                return new ArchiveStream(Charset.forName(encoding));
-              }
-            }
-            """)
-        .allowBreakingChanges()
+        .expectUnchanged()
         .doTest();
   }
 
   @Test
-  public void accessiblePrivateOverloadWithinSameClass() {
+  public void nonPublicOverloadWithinSameClass() {
     helper
         .addInputLines(
             "ArchiveStream.java",
@@ -778,25 +718,31 @@ public class PreferCharsetOverloadTest {
               }
             }
             """)
-        .addOutputLines(
+        .expectUnchanged()
+        .doTest();
+  }
+
+  @Test
+  public void nonPublicStringOverload() {
+    helper
+        .addInputLines(
             "ArchiveStream.java",
             """
-            import static java.nio.charset.StandardCharsets.UTF_8;
-
             import java.nio.charset.Charset;
 
             public class ArchiveStream {
-              public void setEncoding(String encoding) {
+              void setEncoding(String encoding) {
                 setEncoding(Charset.forName(encoding));
               }
 
-              private void setEncoding(Charset encoding) {}
+              public void setEncoding(Charset encoding) {}
 
               void useDefault() {
-                setEncoding(UTF_8);
+                setEncoding("UTF-8");
               }
             }
             """)
+        .expectUnchanged()
         .doTest();
   }
 }
