@@ -35,7 +35,7 @@
     <autovalue.version>1.11.1</autovalue.version>
     <junit.version>4.13.2</junit.version>
     <dataflow.version>3.41.0-eisop1</dataflow.version>
-    <mockito.version>5.24.0</mockito.version>
+    <mockito.version>5.25.0</mockito.version>
     <compile.testing.version>0.24.0</compile.testing.version>
     <caffeine.version>3.3.1</caffeine.version>
     <flogger.version>0.9</flogger.version>
