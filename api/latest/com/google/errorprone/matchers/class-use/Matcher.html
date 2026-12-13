@@ -94,7 +94,10 @@ loadScripts(document, 'script');</script>
 <div class="table-header col-last">Description</div>
 <div class="col-first even-row-color"><code>static final <a href="../Matcher.html" title="interface in com.google.errorprone.matchers">Matcher</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/21/docs/api/jdk.compiler/com/sun/source/tree/BinaryTree.html" title="class or interface in com.sun.source.tree" class="external-link">BinaryTree</a>&gt;</code></div>
 <div class="col-second even-row-color"><span class="type-name-label">BadShiftAmount.</span><code><a href="../../bugpatterns/BadShiftAmount.html#BINARY_TREE_MATCHER" class="member-name-link">BINARY_TREE_MATCHER</a></code></div>
-<div class="col-last even-row-color">&nbsp;</div>
+<div class="col-last even-row-color">
+<div class="block">Matches if the left operand is an int, byte, short, or char, and the right operand is a
+compile-time constant that is not in the range 0-31 inclusive.</div>
+</div>
 <div class="col-first odd-row-color"><code>static final <a href="../Matcher.html" title="interface in com.google.errorprone.matchers">Matcher</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/21/docs/api/jdk.compiler/com/sun/source/tree/ExpressionTree.html" title="class or interface in com.sun.source.tree" class="external-link">ExpressionTree</a>&gt;</code></div>
 <div class="col-second odd-row-color"><span class="type-name-label">CollectorShouldNotUseState.</span><code><a href="../../bugpatterns/CollectorShouldNotUseState.html#COLLECTOR_OF_CALL" class="member-name-link">COLLECTOR_OF_CALL</a></code></div>
 <div class="col-last odd-row-color">&nbsp;</div>

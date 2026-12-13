@@ -130,7 +130,10 @@ implements <a href="BugChecker.BinaryTreeMatcher.html" title="interface in com.g
 <div class="table-header col-last">Description</div>
 <div class="col-first even-row-color"><code>static final <a href="../matchers/Matcher.html" title="interface in com.google.errorprone.matchers">Matcher</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/21/docs/api/jdk.compiler/com/sun/source/tree/BinaryTree.html" title="class or interface in com.sun.source.tree" class="external-link">BinaryTree</a>&gt;</code></div>
 <div class="col-second even-row-color"><code><a href="#BINARY_TREE_MATCHER" class="member-name-link">BINARY_TREE_MATCHER</a></code></div>
-<div class="col-last even-row-color">&nbsp;</div>
+<div class="col-last even-row-color">
+<div class="block">Matches if the left operand is an int, byte, short, or char, and the right operand is a
+compile-time constant that is not in the range 0-31 inclusive.</div>
+</div>
 </div>
 </section>
 </li>
@@ -190,6 +193,11 @@ implements <a href="BugChecker.BinaryTreeMatcher.html" title="interface in com.g
 <h3>BINARY_TREE_MATCHER</h3>
 <div class="horizontal-scroll">
 <div class="member-signature"><span class="modifiers">public static final</span>&nbsp;<span class="return-type"><a href="../matchers/Matcher.html" title="interface in com.google.errorprone.matchers">Matcher</a>&lt;<a href="https://docs.oracle.com/en/java/javase/21/docs/api/jdk.compiler/com/sun/source/tree/BinaryTree.html" title="class or interface in com.sun.source.tree" class="external-link">BinaryTree</a>&gt;</span>&nbsp;<span class="element-name">BINARY_TREE_MATCHER</span></div>
+<div class="block"><p>Matches if the left operand is an int, byte, short, or char, and the right operand is a
+compile-time constant that is not in the range 0-31 inclusive.</p>
+<p>In a shift expression, byte, short, and char undergo unary numeric promotion and are promoted
+to int. See JLS 5.6.1.</p>
+</div>
 </div>
 </section>
 </li>
