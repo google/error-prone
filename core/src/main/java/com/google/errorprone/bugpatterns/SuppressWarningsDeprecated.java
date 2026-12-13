@@ -16,25 +16,21 @@
 
 package com.google.errorprone.bugpatterns;
 
+import static com.google.common.collect.ImmutableList.toImmutableList;
 import static com.google.errorprone.BugPattern.SeverityLevel.ERROR;
-import static com.google.errorprone.matchers.Matchers.allOf;
-import static com.google.errorprone.matchers.Matchers.hasArgumentWithValue;
 import static com.google.errorprone.matchers.Matchers.isType;
-import static com.google.errorprone.matchers.Matchers.stringLiteral;
+import static com.google.errorprone.util.ASTHelpers.getAnnotationMirror;
 import static com.google.errorprone.util.AnnotationNames.SUPPRESS_WARNINGS_ANNOTATION;
 import static com.google.errorprone.util.MoreAnnotations.getStrings;
-import static java.util.stream.Collectors.toList;
 
+import com.google.common.collect.ImmutableList;
 import com.google.errorprone.BugPattern;
 import com.google.errorprone.VisitorState;
 import com.google.errorprone.bugpatterns.BugChecker.AnnotationTreeMatcher;
 import com.google.errorprone.fixes.SuggestedFixes;
 import com.google.errorprone.matchers.Description;
 import com.google.errorprone.matchers.Matcher;
-import com.google.errorprone.util.ASTHelpers;
 import com.sun.source.tree.AnnotationTree;
-import java.util.List;
-import javax.lang.model.element.AnnotationMirror;
 
 /// Find uses of SuppressWarnings with "deprecated".
 ///
@@ -44,23 +40,25 @@ import javax.lang.model.element.AnnotationMirror;
     severity = ERROR)
 public class SuppressWarningsDeprecated extends BugChecker implements AnnotationTreeMatcher {
 
-  private static final Matcher<AnnotationTree> matcher =
-      allOf(
-          isType(SUPPRESS_WARNINGS_ANNOTATION),
-          hasArgumentWithValue("value", stringLiteral("deprecated")));
+  private static final Matcher<AnnotationTree> IS_SUPPRESS_WARNINGS =
+      isType(SUPPRESS_WARNINGS_ANNOTATION);
 
   @Override
   public final Description matchAnnotation(AnnotationTree annotationTree, VisitorState state) {
-    if (!matcher.matches(annotationTree, state)) {
+    if (!IS_SUPPRESS_WARNINGS.matches(annotationTree, state)) {
       return Description.NO_MATCH;
     }
 
-    AnnotationMirror mirror = ASTHelpers.getAnnotationMirror(annotationTree);
-    List<String> values =
-        getStrings(mirror, "value").stream()
+    ImmutableList<String> strings = getStrings(getAnnotationMirror(annotationTree), "value");
+    if (!strings.contains("deprecated")) {
+      return Description.NO_MATCH;
+    }
+
+    ImmutableList<String> values =
+        strings.stream()
             .map(v -> v.equals("deprecated") ? "deprecation" : v)
             .map(state::getConstantExpression)
-            .collect(toList());
+            .collect(toImmutableList());
 
     return describeMatch(
         annotationTree,

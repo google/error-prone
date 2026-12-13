@@ -16,6 +16,7 @@
 
 package com.google.errorprone.bugpatterns;
 
+import com.google.errorprone.BugCheckerRefactoringTestHelper;
 import com.google.errorprone.CompilationTestHelper;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -29,6 +30,8 @@ public class SuppressWarningsDeprecatedTest {
 
   private final CompilationTestHelper compilationHelper =
       CompilationTestHelper.newInstance(SuppressWarningsDeprecated.class, getClass());
+  private final BugCheckerRefactoringTestHelper refactoringHelper =
+      BugCheckerRefactoringTestHelper.newInstance(SuppressWarningsDeprecated.class, getClass());
 
   @Test
   public void positiveCase() {
@@ -154,6 +157,80 @@ public class SuppressWarningsDeprecatedTest {
               }
             }
             """)
+        .doTest();
+  }
+
+  @Test
+  public void constantValue() {
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            class Test {
+              static final String DEPRECATED = "deprecated";
+
+              @SuppressWarnings(DEPRECATED)
+              void singleConstant() {}
+
+              @SuppressWarnings({DEPRECATED, "foobarbaz"})
+              void arrayWithConstant() {}
+
+              @SuppressWarnings("depre" + "cated")
+              void concatenation() {}
+
+              @SuppressWarnings(value = DEPRECATED)
+              void explicitValue() {}
+
+              @SuppressWarnings(value = {DEPRECATED})
+              void explicitArrayValue() {}
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            class Test {
+              static final String DEPRECATED = "deprecated";
+
+              @SuppressWarnings("deprecation")
+              void singleConstant() {}
+
+              @SuppressWarnings({"deprecation", "foobarbaz"})
+              void arrayWithConstant() {}
+
+              @SuppressWarnings("deprecation")
+              void concatenation() {}
+
+              @SuppressWarnings(value = "deprecation")
+              void explicitValue() {}
+
+              @SuppressWarnings(value = "deprecation")
+              void explicitArrayValue() {}
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void constantValueNegative() {
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            class Test {
+              static final String DEPRECATION = "deprecation";
+              static final String UNCHECKED = "unchecked";
+
+              @SuppressWarnings(DEPRECATION)
+              void singleConstant() {}
+
+              @SuppressWarnings({DEPRECATION, UNCHECKED})
+              void arrayWithConstants() {}
+
+              @SuppressWarnings("depre" + "cation")
+              void concatenation() {}
+            }
+            """)
+        .expectUnchanged()
         .doTest();
   }
 }
