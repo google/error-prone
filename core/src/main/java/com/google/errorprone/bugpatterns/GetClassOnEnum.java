@@ -29,7 +29,7 @@ import com.google.errorprone.util.ASTHelpers;
 import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.MethodInvocationTree;
 
-/** A {@link BugChecker}; see the associated {@link BugPattern} annotation for details. */
+/// A [BugChecker]; see the associated [BugPattern] annotation for details.
 @BugPattern(
     summary = "Calling getClass() on an enum may return a subclass of the enum type",
     severity = WARNING,
@@ -37,7 +37,7 @@ import com.sun.source.tree.MethodInvocationTree;
 public class GetClassOnEnum extends BugChecker implements BugChecker.MethodInvocationTreeMatcher {
 
   private static final Matcher<ExpressionTree> ENUM_CLASS =
-      instanceMethod().onDescendantOf(Enum.class.getName()).named("getClass").withNoParameters();
+      instanceMethod().onDescendantOf("java.lang.Enum").named("getClass").withNoParameters();
 
   @Override
   public Description matchMethodInvocation(MethodInvocationTree tree, VisitorState state) {

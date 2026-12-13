@@ -20,6 +20,7 @@ import com.google.auto.value.AutoValue;
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.base.Joiner;
 import com.google.common.base.Splitter;
+import com.google.common.collect.ImmutableMap;
 import com.google.errorprone.util.ASTHelpers;
 import com.sun.source.tree.Tree;
 import com.sun.tools.javac.code.Symbol;
@@ -29,13 +30,13 @@ import java.util.ArrayList;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
-/**
- * Identifier for a class type.
- *
- * @author lowasser@google.com (Louis Wasserman)
- */
+/// Identifier for a class type.
+///
+/// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UClassIdent extends UIdent {
+  private static final long serialVersionUID = 0;
+
   @VisibleForTesting
   public static UClassIdent create(String qualifiedName) {
     List<String> topLevelPath = new ArrayList<>();
@@ -79,5 +80,15 @@ abstract class UClassIdent extends UIdent {
     return symbol != null
         ? getName().unify(symbol.getQualifiedName(), unifier)
         : Choice.<Unifier>none();
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    out.addRequiredClassIdent(getName().contents());
+  }
+
+  @Override
+  RootDispatch classifyRootDispatch() {
+    return RootDispatch.symbolExprDispatch();
   }
 }

@@ -19,18 +19,19 @@ package com.google.errorprone.refaster;
 import static com.google.errorprone.refaster.Unifier.unifications;
 
 import com.google.auto.value.AutoValue;
+import com.google.common.collect.ImmutableMap;
 import com.sun.source.tree.ConditionalExpressionTree;
 import com.sun.source.tree.TreeVisitor;
 import com.sun.tools.javac.tree.JCTree.JCConditional;
 import org.jspecify.annotations.Nullable;
 
-/**
- * {@link UTree} version of {@link ConditionalExpressionTree}.
- *
- * @author lowasser@google.com (Louis Wasserman)
- */
+/// [UTree] version of [ConditionalExpressionTree].
+///
+/// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UConditional extends UExpression implements ConditionalExpressionTree {
+  private static final long serialVersionUID = 0;
+
   public static UConditional create(
       UExpression conditionExpr, UExpression trueExpr, UExpression falseExpr) {
     return new AutoValue_UConditional(conditionExpr, trueExpr, falseExpr);
@@ -58,6 +59,18 @@ abstract class UConditional extends UExpression implements ConditionalExpression
                 .unify(conditional.getCondition(), unifier.fork())
                 .flatMap(unifications(getFalseExpression(), conditional.getTrueExpression()))
                 .flatMap(unifications(getTrueExpression(), conditional.getFalseExpression())));
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(getCondition(), argTypes, out);
+    collectRequirements(getTrueExpression(), argTypes, out);
+    collectRequirements(getFalseExpression(), argTypes, out);
+  }
+
+  @Override
+  RootDispatch classifyRootDispatch() {
+    return RootDispatch.ofKind(Kind.CONDITIONAL_EXPRESSION);
   }
 
   @Override

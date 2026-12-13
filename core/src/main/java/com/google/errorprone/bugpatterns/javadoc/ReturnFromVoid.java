@@ -17,7 +17,7 @@
 package com.google.errorprone.bugpatterns.javadoc;
 
 import static com.google.errorprone.BugPattern.SeverityLevel.WARNING;
-import static com.google.errorprone.bugpatterns.javadoc.Utils.diagnosticPosition;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.diagnosticPosition;
 import static com.google.errorprone.util.ASTHelpers.getType;
 import static com.google.errorprone.util.ASTHelpers.isSameType;
 
@@ -32,11 +32,9 @@ import com.sun.source.tree.MethodTree;
 import com.sun.source.util.DocTreePath;
 import com.sun.source.util.DocTreePathScanner;
 
-/**
- * Finds common Javadoc errors, and tries to suggest useful fixes.
- *
- * @author ghm@google.com (Graeme Morgan)
- */
+/// Finds common Javadoc errors, and tries to suggest useful fixes.
+///
+/// @author ghm@google.com (Graeme Morgan)
 @BugPattern(
     summary = "Void methods should not have a @return tag.",
     severity = WARNING,
@@ -46,7 +44,7 @@ public final class ReturnFromVoid extends BugChecker implements MethodTreeMatche
 
   @Override
   public Description matchMethod(MethodTree methodTree, VisitorState state) {
-    DocTreePath path = Utils.getDocTreePath(state);
+    DocTreePath path = JavadocUtils.getDocTreePath(state);
     if (path != null) {
       new VoidReturnTypeChecker(state, methodTree).scan(path, null);
     }
@@ -67,7 +65,8 @@ public final class ReturnFromVoid extends BugChecker implements MethodTreeMatche
       if (isSameType(getType(methodTree.getReturnType()), state.getSymtab().voidType, state)) {
         state.reportMatch(
             describeMatch(
-                diagnosticPosition(getCurrentPath(), state), Utils.replace(returnTree, "", state)));
+                diagnosticPosition(getCurrentPath(), state),
+                JavadocUtils.replaceDocTree(returnTree, "", state)));
       }
       return super.visitReturn(returnTree, null);
     }

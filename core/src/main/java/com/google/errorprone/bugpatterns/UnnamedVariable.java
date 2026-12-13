@@ -20,6 +20,8 @@ import static com.google.errorprone.BugPattern.SeverityLevel.WARNING;
 import static com.google.errorprone.matchers.Description.NO_MATCH;
 import static com.google.errorprone.util.ASTHelpers.getStartPosition;
 import static com.google.errorprone.util.ASTHelpers.getSymbol;
+import static com.google.errorprone.util.ASTHelpers.getType;
+import static com.google.errorprone.util.MoreAnnotations.targetsElement;
 
 import com.google.errorprone.BugPattern;
 import com.google.errorprone.ErrorProneFlags;
@@ -29,19 +31,30 @@ import com.google.errorprone.fixes.SuggestedFix;
 import com.google.errorprone.fixes.SuggestedFixes;
 import com.google.errorprone.matchers.Description;
 import com.google.errorprone.util.SourceVersion;
+import com.sun.source.tree.AnnotationTree;
 import com.sun.source.tree.AssignmentTree;
 import com.sun.source.tree.BlockTree;
+import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.tree.EnhancedForLoopTree;
+import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.ForLoopTree;
 import com.sun.source.tree.IdentifierTree;
 import com.sun.source.tree.LambdaExpressionTree;
+import com.sun.source.tree.MemberReferenceTree;
+import com.sun.source.tree.NewArrayTree;
+import com.sun.source.tree.NewClassTree;
+import com.sun.source.tree.ParameterizedTypeTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.TryTree;
+import com.sun.source.tree.TypeCastTree;
 import com.sun.source.tree.VariableTree;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.TreePathScanner;
+import com.sun.source.util.TreeScanner;
 import com.sun.tools.javac.code.Symbol;
+import com.sun.tools.javac.code.TypeTag;
+import java.lang.annotation.ElementType;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -49,7 +62,7 @@ import java.util.Set;
 import javax.inject.Inject;
 import javax.lang.model.element.ElementKind;
 
-/** A bug pattern that suggests renaming unused variables to {@code var _}. */
+/// A bug pattern that suggests renaming unused variables to `var _`.
 @BugPattern(
     summary = "Use the unnamed variable syntax (`_`) for unused variables and lambda parameters.",
     severity = WARNING)
@@ -101,16 +114,22 @@ public final class UnnamedVariable extends BugChecker implements CompilationUnit
     SuggestedFix fix = SuggestedFixes.renameVariable(tree, "_", state);
     if (canUseVar(tree, symbol, path)) {
       SuggestedFix.Builder builder = fix.toBuilder();
-      SuggestedFixes.replaceVariableType(tree, "var", state).ifPresent(builder::merge);
+      SuggestedFixes.replaceVariableType(tree, "var", state)
+          .ifPresent(typeFix -> {
+            builder.merge(typeFix);
+            for (AnnotationTree annotation : tree.getModifiers().getAnnotations()) {
+              if (!targetsElement(getSymbol(annotation), ElementType.LOCAL_VARIABLE)) {
+                builder.delete(annotation);
+              }
+            }
+          });
       return builder.build();
     }
     return fix;
   }
 
-  /**
-   * Returns true if we can remove the declared type of the lambda parameter at the given {@link
-   * TreePath}.
-   */
+  /// Returns true if we can remove the declared type of the lambda parameter at the given
+  /// [TreePath].
   private static boolean canRemoveLambdaParameterType(TreePath path, Set<Symbol> unusedSymbols) {
     // We can only remove the declared type if variable is used as an initializer in a
     // `VariableTree` or as the expression in an `AssignmentTree`, as these are contexts in which
@@ -135,16 +154,13 @@ public final class UnnamedVariable extends BugChecker implements CompilationUnit
     return true;
   }
 
-  /**
-   * Returns true if the given variable can be declared using {@code var}. This is true if the
-   * variable is:
-   *
-   * <ul>
-   *   <li>A local or resource variable.
-   *   <li>Part of an enhanced for loop or has a non-null initializer.
-   *   <li>Not part of a compound declaration (e.g., {@code int a, b;}).
-   * </ul>
-   */
+  /// Returns true if the given variable can be declared using `var`. This is true if the variable
+  /// is:
+  ///
+  /// - A local or resource variable.
+  /// - Part of an enhanced for loop or has an initializer whose type can be inferred for `var` (JLS
+  ///   14.4.1).
+  /// - Not part of a compound declaration (e.g., `int a, b;`).
   private static boolean canUseVar(VariableTree tree, Symbol symbol, TreePath path) {
     boolean isLocalOrResource =
         switch (symbol.getKind()) {
@@ -153,17 +169,84 @@ public final class UnnamedVariable extends BugChecker implements CompilationUnit
         };
     boolean isForEachOrHasInitializer =
         path.getParentPath().getLeaf() instanceof EnhancedForLoopTree
-            || (tree.getInitializer() != null
-                && tree.getInitializer().getKind() != Tree.Kind.NULL_LITERAL);
+            || (tree.getInitializer() != null && hasValidVarInitializer(tree.getInitializer()));
     boolean isNotCompound = !isPartOfCompoundDeclaration(tree, path);
 
     return isLocalOrResource && isForEachOrHasInitializer && isNotCompound;
   }
 
-  /**
-   * Returns true if the given variable is part of a compound declaration (e.g., {@code int a, b;}).
-   * In javac, compound declarations share the same type tree object instance and start position.
-   */
+  /// Returns true if javac can infer a type for `var` from the given initializer (JLS 14.4.1).
+  ///
+  /// The initializer must not have the null type, must not be an array initializer, and must not
+  /// contain (outside of a cast, an anonymous class body, or an array creation with an explicit
+  /// element type):
+  ///
+  /// - a lambda expression or method reference, or
+  /// - an anonymous class instance creation using the diamond operator.
+  ///
+  /// This is stricter than javac's syntactic check (`Attr.LocalInitScanner`), which also allows
+  /// lambdas and method references nested in method invocations and class instance creations. Those
+  /// can still fail type inference without a target type, e.g. `var x = List.of(() -> {})`, so we
+  /// conservatively keep the explicit type for them. Similarly, without a target type, `new
+  /// Comparator<>() {...}` infers `Comparator<Object>`, so methods in the class body may no longer
+  /// override the interface's methods.
+  private static boolean hasValidVarInitializer(ExpressionTree initializer) {
+    if (getType(initializer).hasTag(TypeTag.BOT)) {
+      return false;
+    }
+    var scanner =
+        new TreeScanner<Void, Void>() {
+          boolean needsExplicitType = false;
+
+          @Override
+          public Void visitLambdaExpression(LambdaExpressionTree tree, Void unused) {
+            needsExplicitType = true;
+            return null;
+          }
+
+          @Override
+          public Void visitMemberReference(MemberReferenceTree tree, Void unused) {
+            needsExplicitType = true;
+            return null;
+          }
+
+          @Override
+          public Void visitNewArray(NewArrayTree tree, Void unused) {
+            if (tree.getType() == null) {
+              needsExplicitType = true;
+            }
+            return null;
+          }
+
+          @Override
+          public Void visitNewClass(NewClassTree tree, Void unused) {
+            if (tree.getClassBody() != null
+                && tree.getIdentifier() instanceof ParameterizedTypeTree parameterizedType
+                && parameterizedType.getTypeArguments().isEmpty()) {
+              needsExplicitType = true;
+            }
+            return super.visitNewClass(tree, null);
+          }
+
+          // Poly expressions in an anonymous class body don't affect the type of the instance
+          // creation expression.
+          @Override
+          public Void visitClass(ClassTree tree, Void unused) {
+            return null;
+          }
+
+          // A cast provides a target type for any nested poly expressions.
+          @Override
+          public Void visitTypeCast(TypeCastTree tree, Void unused) {
+            return null;
+          }
+        };
+    scanner.scan(initializer, null);
+    return !scanner.needsExplicitType;
+  }
+
+  /// Returns true if the given variable is part of a compound declaration (e.g., `int a, b;`). In
+  /// javac, compound declarations share the same type tree object instance and start position.
   private static boolean isPartOfCompoundDeclaration(VariableTree tree, TreePath path) {
     Tree parent = path.getParentPath().getLeaf();
     if (parent instanceof BlockTree blockTree) {
@@ -178,10 +261,8 @@ public final class UnnamedVariable extends BugChecker implements CompilationUnit
     return false;
   }
 
-  /**
-   * Returns true if any other variable in the list of trees shares the same start position as the
-   * given variable.
-   */
+  /// Returns true if any other variable in the list of trees shares the same start position as the
+  /// given variable.
   private static boolean isCompound(VariableTree tree, List<? extends Tree> trees) {
     for (Tree sibling : trees) {
       if (sibling instanceof VariableTree siblingVar && siblingVar != tree) {

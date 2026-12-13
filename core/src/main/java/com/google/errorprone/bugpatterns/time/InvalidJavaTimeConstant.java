@@ -54,12 +54,10 @@ import java.time.DateTimeException;
 import java.time.temporal.ChronoField;
 import java.util.List;
 
-/**
- * This checker errors on calls to {@code java.time} methods using values that are guaranteed to
- * throw a {@link DateTimeException}.
- *
- * @author kak@google.com (Kurt Alfred Kluever)
- */
+/// This checker errors on calls to `java.time` methods using values that are guaranteed to throw a
+/// [DateTimeException].
+///
+/// @author kak@google.com (Kurt Alfred Kluever)
 @BugPattern(
     summary =
         "This checker errors on calls to java.time methods using values that are guaranteed to "
@@ -282,7 +280,7 @@ public final class InvalidJavaTimeConstant extends BugChecker
           JavaTimeType::className);
 
   private static final Matcher<ExpressionTree> JAVA_MATCHER =
-      anyOf(packageStartsWith("java."), packageStartsWith("tck.java."));
+      anyOf(packageStartsWith("java"), packageStartsWith("tck.java"));
 
   @Override
   public Description matchMethodInvocation(MethodInvocationTree tree, VisitorState state) {

@@ -27,7 +27,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
 
-/** Tests for {@link IfChainToSwitch}. */
+/// Tests for [IfChainToSwitch].
 @RunWith(JUnit4.class)
 public final class IfChainToSwitchTest {
   private static final String SUIT =
@@ -2897,6 +2897,29 @@ public final class IfChainToSwitchTest {
                 System.out.println("yo");
                 if (suit instanceof String) {
                   System.out.println("It's a string!");
+                } else throw new AssertionError();
+              }
+            }
+            """)
+        .setArgs(ENABLE_MAIN, DISABLE_SAFE, MIN_CHAIN_LENGTH_3)
+        .doTest();
+  }
+
+  @Test
+  public void ifChain_lengthTwoWithMinChainLengthThree_noError() {
+    // A chain of length two is below the minimum chain length
+    helper
+        .addSourceLines(
+            "Test.java",
+            """
+            class Test {
+              public void foo(Suit s) {
+                Object suit = s;
+                System.out.println("hello");
+                if (suit instanceof String) {
+                  System.out.println("It's a string!");
+                } else if (suit instanceof Number) {
+                  System.out.println("It's a number!");
                 } else throw new AssertionError();
               }
             }
@@ -5860,7 +5883,7 @@ class Test {
         .doTest();
   }
 
-  /** Substitute underscore for {@code unused} variables, if supported. */
+  /// Substitute underscore for `unused` variables, if supported.
   private static String maybeChangeToUnnamedVariable(String s) {
     if (Runtime.version().feature() >= 22) {
       return s.replace(" unused", " _");
@@ -6024,11 +6047,9 @@ class Test {
         .doTest();
   }
 
-  /**
-   * Asserts that there is exactly one suggested fix and returns it.
-   *
-   * <p>Similar to {@code FixChoosers.FIRST}, but also asserts that there is exactly one fix.
-   */
+  /// Asserts that there is exactly one suggested fix and returns it.
+  ///
+  /// Similar to `FixChoosers.FIRST`, but also asserts that there is exactly one fix.
   public static Fix assertOneFixAndChoose(List<Fix> fixes) {
     assertThat(fixes).hasSize(1);
     return fixes.get(0);

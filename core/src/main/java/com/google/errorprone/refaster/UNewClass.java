@@ -21,6 +21,7 @@ import static com.google.errorprone.refaster.Unifier.unifyNullable;
 
 import com.google.auto.value.AutoValue;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import com.sun.source.tree.NewClassTree;
 import com.sun.source.tree.TreeVisitor;
 import com.sun.tools.javac.tree.JCTree.JCExpression;
@@ -28,13 +29,13 @@ import com.sun.tools.javac.tree.JCTree.JCNewClass;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
-/**
- * {@link UTree} version of {@link NewClassTree}, which represents a constructor invocation.
- *
- * @author lowasser@google.com (Louis Wasserman)
- */
+/// [UTree] version of [NewClassTree], which represents a constructor invocation.
+///
+/// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UNewClass extends UExpression implements NewClassTree {
+
+  private static final long serialVersionUID = 0;
 
   public static UNewClass create(
       UExpression enclosingExpression,
@@ -62,11 +63,9 @@ abstract class UNewClass extends UExpression implements NewClassTree {
   @Override
   public abstract @Nullable UExpression getEnclosingExpression();
 
-  /**
-   * Note: these are not the type arguments to the class, but to the constructor, for those
-   * extremely rare constructors that look like e.g. {@code <E> Foo(E e)}, where the type parameter
-   * is for the constructor alone and not the class.
-   */
+  /// Note: these are not the type arguments to the class, but to the constructor, for those
+  /// extremely rare constructors that look like e.g. `<E> Foo(E e)`, where the type parameter is
+  /// for the constructor alone and not the class.
   @Override
   public abstract ImmutableList<UExpression> getTypeArguments();
 
@@ -86,6 +85,20 @@ abstract class UNewClass extends UExpression implements NewClassTree {
         .flatMap(unifications(getIdentifier(), newClass.getIdentifier()))
         .flatMap(unifications(getClassBody(), newClass.getClassBody()))
         .flatMap(unifications(getArguments(), newClass.getArguments(), /* allowVarargs= */ true));
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(getEnclosingExpression(), argTypes, out);
+    collectRequirements(getTypeArguments(), argTypes, out);
+    collectRequirements(getIdentifier(), argTypes, out);
+    collectRequirements(getClassBody(), argTypes, out);
+    collectRequirements(getArguments(), argTypes, out);
+  }
+
+  @Override
+  RootDispatch classifyRootDispatch() {
+    return RootDispatch.ofKind(Kind.NEW_CLASS);
   }
 
   @Override

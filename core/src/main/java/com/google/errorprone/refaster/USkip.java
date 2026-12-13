@@ -20,12 +20,12 @@ import com.sun.source.tree.EmptyStatementTree;
 import com.sun.source.tree.TreeVisitor;
 import com.sun.tools.javac.tree.JCTree.JCSkip;
 
-/**
- * A {@link UTree} representation of an {@link EmptyStatementTree}
- *
- * @author lowasser@google.com (Louis Wasserman)
- */
+/// A [UTree] representation of an [EmptyStatementTree]
+///
+/// @author lowasser@google.com (Louis Wasserman)
 final class USkip extends USimpleStatement implements EmptyStatementTree {
+  private static final long serialVersionUID = 0;
+
   public static final USkip INSTANCE = new USkip();
 
   private USkip() {}
@@ -52,6 +52,11 @@ final class USkip extends USimpleStatement implements EmptyStatementTree {
   @Override
   public Choice<Unifier> visitEmptyStatement(EmptyStatementTree node, Unifier unifier) {
     return Choice.of(unifier);
+  }
+
+  @Override
+  Kind requiredStatementKind() {
+    return Kind.EMPTY_STATEMENT;
   }
 
   @Override

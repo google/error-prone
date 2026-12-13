@@ -17,8 +17,8 @@
 package com.google.errorprone.bugpatterns.javadoc;
 
 import static com.google.errorprone.BugPattern.SeverityLevel.WARNING;
-import static com.google.errorprone.bugpatterns.javadoc.Utils.diagnosticPosition;
-import static com.google.errorprone.bugpatterns.javadoc.Utils.getDocTreePath;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.diagnosticPosition;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.getDocTreePath;
 import static com.google.errorprone.matchers.Description.NO_MATCH;
 
 import com.google.errorprone.BugPattern;
@@ -38,11 +38,9 @@ import org.jspecify.annotations.Nullable;
 import org.safere.Matcher;
 import org.safere.Pattern;
 
-/**
- * Finds unescaped entities in Javadocs.
- *
- * @author ghm@google.com (Graeme Morgan)
- */
+/// Finds unescaped entities in Javadocs.
+///
+/// @author ghm@google.com (Graeme Morgan)
 @BugPattern(
     summary = "HTML entities in @code/@literal tags will appear literally in the rendered javadoc.",
     severity = WARNING,

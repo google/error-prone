@@ -28,6 +28,7 @@ import static com.google.errorprone.suppliers.Suppliers.typeFromString;
 import static com.google.errorprone.util.ASTHelpers.getDeclaredSymbol;
 import static com.google.errorprone.util.ASTHelpers.getEnclosedElements;
 import static com.google.errorprone.util.ASTHelpers.getSymbol;
+import static com.google.errorprone.util.ASTHelpers.hasClassName;
 import static com.google.errorprone.util.ASTHelpers.isSubtype;
 import static com.sun.source.tree.Tree.Kind.CLASS;
 import static java.lang.String.format;
@@ -36,6 +37,7 @@ import static javax.lang.model.element.Modifier.STATIC;
 
 import com.google.common.collect.ImmutableSet;
 import com.google.errorprone.BugPattern;
+import com.google.errorprone.ClassName;
 import com.google.errorprone.VisitorState;
 import com.google.errorprone.annotations.FormatMethod;
 import com.google.errorprone.bugpatterns.BugChecker.MethodInvocationTreeMatcher;
@@ -52,22 +54,20 @@ import com.sun.tools.javac.code.Symbol.MethodSymbol;
 import com.sun.tools.javac.code.Type;
 import org.jspecify.annotations.Nullable;
 
-/**
- * Identifies calls to {@code assertThat} and similar methods inside the implementation of a {@code
- * Subject} assertion method. These calls should instead use {@code check(...)}.
- *
- * <pre>{@code
- * // Before:
- * public void hasFoo() {
- *   assertThat(actual().foo()).isEqualTo(expected);
- * }
- *
- * // After:
- * public void hasFoo() {
- *   check("foo()").that(actual().foo()).isEqualTo(expected);
- * }
- * }</pre>
- */
+/// Identifies calls to `assertThat` and similar methods inside the implementation of a `Subject`
+/// assertion method. These calls should instead use `check(...)`.
+///
+/// ```
+/// // Before:
+/// public void hasFoo() {
+///   assertThat(actual().foo()).isEqualTo(expected);
+/// }
+///
+/// // After:
+/// public void hasFoo() {
+///   check("foo()").that(actual().foo()).isEqualTo(expected);
+/// }
+/// ```
 @BugPattern(
     summary =
         "Inside a Subject, use check(...) instead of assert*() to preserve user-supplied messages"
@@ -141,15 +141,13 @@ public final class ChainedAssertionLosesContext extends BugChecker
     }
   }
 
-  /**
-   * Starting from a {@code VisitorState} pointing at part of a fluent assertion statement (like
-   * {@code check()} or {@code assertWithMessage()}, walks up the tree and returns the subsequent
-   * call to {@code that(...)}.
-   *
-   * <p>Often, the call is made directly on the result of the given tree -- like when the input is
-   * {@code check()}, which is part of the expression {@code check().that(...)}. But sometimes there
-   * is an intervening call to {@code withMessage}, {@code about}, or both.
-   */
+  /// Starting from a `VisitorState` pointing at part of a fluent assertion statement (like
+  /// `check()` or `assertWithMessage()`, walks up the tree and returns the subsequent call to
+  /// `that(...)`.
+  ///
+  /// Often, the call is made directly on the result of the given tree -- like when the input is
+  /// `check()`, which is part of the expression `check().that(...)`. But sometimes there is an
+  /// intervening call to `withMessage`, `about`, or both.
   static @Nullable MethodInvocationTree findThatCall(VisitorState state) {
     TreePath path = state.getPath();
     /*
@@ -197,7 +195,7 @@ public final class ChainedAssertionLosesContext extends BugChecker
      * sometimes it misses it, I believe because it can't decide between that and
      * IterableOfProtosSubject.iterableOfMessages.
      */
-    if (assertThatSymbol.owner.getQualifiedName().contentEquals(PROTO_TRUTH_CLASS)) {
+    if (hasClassName(assertThatSymbol.owner, PROTO_TRUTH, state)) {
       return FactoryMethodName.create(PROTO_TRUTH_CLASS, "protos");
     }
     ImmutableSet<MethodSymbol> factories =
@@ -293,4 +291,6 @@ public final class ChainedAssertionLosesContext extends BugChecker
 
   private static final Supplier<Type> COM_GOOGLE_COMMON_TRUTH_SUBJECT =
       typeFromString(SUBJECT_CLASS);
+
+  private static final ClassName PROTO_TRUTH = ClassName.of(PROTO_TRUTH_CLASS);
 }

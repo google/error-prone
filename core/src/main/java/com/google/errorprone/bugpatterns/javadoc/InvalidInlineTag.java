@@ -20,12 +20,16 @@ import static com.google.common.collect.ImmutableSet.toImmutableSet;
 import static com.google.common.collect.Iterables.getFirst;
 import static com.google.errorprone.BugPattern.SeverityLevel.WARNING;
 import static com.google.errorprone.bugpatterns.javadoc.JavadocTag.inlineTag;
-import static com.google.errorprone.bugpatterns.javadoc.Utils.diagnosticPosition;
-import static com.google.errorprone.bugpatterns.javadoc.Utils.getDiagnosticPosition;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.diagnosticPosition;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.getDiagnosticPosition;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.getRawTextContent;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.isMarkdownComment;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.markdownCodeRanges;
 import static java.util.stream.Collectors.joining;
 
 import com.google.common.base.Splitter;
 import com.google.common.collect.ImmutableSet;
+import com.google.common.collect.RangeSet;
 import com.google.errorprone.BugPattern;
 import com.google.errorprone.VisitorState;
 import com.google.errorprone.bugpatterns.BugChecker;
@@ -49,21 +53,20 @@ import com.sun.tools.javac.code.Kinds.KindSelector;
 import com.sun.tools.javac.code.Symbol;
 import com.sun.tools.javac.code.Symbol.TypeSymbol;
 import com.sun.tools.javac.parser.Tokens.Comment;
+import com.sun.tools.javac.tree.DCTree;
 import com.sun.tools.javac.tree.DCTree.DCDocComment;
 import com.sun.tools.javac.tree.DCTree.DCInlineTag;
-import com.sun.tools.javac.tree.DCTree.DCText;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
 import javax.inject.Inject;
+import org.jspecify.annotations.Nullable;
 import org.safere.Matcher;
 import org.safere.Pattern;
 
-/**
- * Matches invalid Javadoc tags, and tries to suggest fixes.
- *
- * @author ghm@google.com (Graeme Morgan)
- */
+/// Matches invalid Javadoc tags, and tries to suggest fixes.
+///
+/// @author ghm@google.com (Graeme Morgan)
 @BugPattern(summary = "This tag is invalid.", severity = WARNING, documentSuppression = false)
 public final class InvalidInlineTag extends BugChecker
     implements ClassTreeMatcher, MethodTreeMatcher, VariableTreeMatcher {
@@ -84,7 +87,8 @@ public final class InvalidInlineTag extends BugChecker
 
   private void scanTags(
       VisitorState state, Context context, ImmutableSet<String> parameters, DocTreePath path) {
-    new InvalidTagChecker(state, context, parameters).scan(path, null);
+    new InvalidTagChecker(state, context, parameters, isMarkdownComment(path.getDocComment()))
+        .scan(path, null);
   }
 
   private enum Context {
@@ -110,7 +114,7 @@ public final class InvalidInlineTag extends BugChecker
 
   @Override
   public Description matchClass(ClassTree classTree, VisitorState state) {
-    DocTreePath path = Utils.getDocTreePath(state);
+    DocTreePath path = JavadocUtils.getDocTreePath(state);
     if (path != null) {
       ImmutableSet<String> parameters = ImmutableSet.of();
       scanTags(state, Context.CLASS, parameters, path);
@@ -120,7 +124,7 @@ public final class InvalidInlineTag extends BugChecker
 
   @Override
   public Description matchMethod(MethodTree methodTree, VisitorState state) {
-    DocTreePath path = Utils.getDocTreePath(state);
+    DocTreePath path = JavadocUtils.getDocTreePath(state);
     if (path != null) {
       ImmutableSet<String> parameters =
           methodTree.getParameters().stream()
@@ -133,18 +137,22 @@ public final class InvalidInlineTag extends BugChecker
 
   @Override
   public Description matchVariable(VariableTree variableTree, VisitorState state) {
-    DocTreePath path = Utils.getDocTreePath(state);
+    DocTreePath path = JavadocUtils.getDocTreePath(state);
     if (path != null) {
       scanTags(state, Context.VARIABLE, /* parameters= */ ImmutableSet.of(), path);
     }
     return Description.NO_MATCH;
   }
 
-  static String getMessageForInvalidTag(String paramName) {
+  static String getMessageForInvalidTagInTraditionalJavadoc(String paramName) {
+    return getMessageForInvalidTag(paramName, String.format("{@code %s}", paramName));
+  }
+
+  private static String getMessageForInvalidTag(String paramName, String formattedCode) {
     return String.format(
         "@%1$s is not a valid tag, but is a parameter name. "
-            + "Use {@code %1$s} to refer to parameter names inline.",
-        paramName);
+            + "Use %2$s to refer to parameter names inline.",
+        paramName, formattedCode);
   }
 
   final class InvalidTagChecker extends DocTreePathScanner<Void, Void> {
@@ -152,14 +160,17 @@ public final class InvalidInlineTag extends BugChecker
 
     private final ImmutableSet<String> parameters;
     private final Context context;
+    private final boolean isMarkdown;
 
     private final Set<DocTree> fixedTags = new HashSet<>();
+    private @Nullable RangeSet<Integer> markdownCodeRanges;
 
     private InvalidTagChecker(
-        VisitorState state, Context context, ImmutableSet<String> parameters) {
+        VisitorState state, Context context, ImmutableSet<String> parameters, boolean isMarkdown) {
       this.state = state;
       this.context = context;
       this.parameters = parameters;
+      this.isMarkdown = isMarkdown;
     }
 
     @Override
@@ -168,16 +179,15 @@ public final class InvalidInlineTag extends BugChecker
       if (matcher.find()) {
         String parameterName = matcher.group(1);
         if (parameters.contains(parameterName)) {
+          String formattedCode = formatAsCode(parameterName);
           String message =
               String.format(
-                  "@param cannot be used inline to refer to parameters; {@code %s} is recommended",
-                  parameterName);
+                  "@param cannot be used inline to refer to parameters; %s is recommended",
+                  formattedCode);
           state.reportMatch(
               buildDescription(diagnosticPosition(getCurrentPath(), state))
                   .setMessage(message)
-                  .addFix(
-                      Utils.replace(
-                          erroneousTree, String.format("{@code %s}", parameterName), state))
+                  .addFix(JavadocUtils.replaceDocTree(erroneousTree, formattedCode, state))
                   .build());
         }
       }
@@ -186,19 +196,26 @@ public final class InvalidInlineTag extends BugChecker
 
     @Override
     public Void visitText(TextTree node, Void unused) {
-      handleMalformedTags(node);
-      handleIncorrectParens(node);
-      handleDanglingParams(node);
+      handleTextNode(node, node.getBody(), /* isRawMarkdown= */ false);
       return super.visitText(node, null);
     }
 
-    private void handleMalformedTags(TextTree node) {
-      String body = node.getBody();
+    private void handleTextNode(DocTree node, String body, boolean isRawMarkdown) {
+      handleMalformedTags(node, body, isRawMarkdown);
+      handleIncorrectParens(node, body, isRawMarkdown);
+      handleDanglingParams(node, body, isRawMarkdown);
+    }
+
+    private void handleMalformedTags(DocTree node, String body, boolean isRawMarkdown) {
+      int nodePos = ((DCTree) node).pos;
       Matcher matcher = context.misplacedCurly.matcher(body);
       Comment comment = ((DCDocComment) getCurrentPath().getDocComment()).comment;
       while (matcher.find()) {
-        int beforeAt = comment.getSourcePos(((DCText) node).pos + matcher.start());
-        int startOfCurly = comment.getSourcePos(((DCText) node).pos + matcher.end(1));
+        int beforeAt = comment.getSourcePos(nodePos + matcher.start());
+        if (isRawMarkdown && isInMarkdownCode(beforeAt)) {
+          continue;
+        }
+        int startOfCurly = comment.getSourcePos(nodePos + matcher.end(1));
         SuggestedFix fix =
             SuggestedFix.builder()
                 .replace(beforeAt, beforeAt, "{")
@@ -210,17 +227,20 @@ public final class InvalidInlineTag extends BugChecker
       }
     }
 
-    private void handleIncorrectParens(TextTree node) {
-      String body = node.getBody();
+    private void handleIncorrectParens(DocTree node, String body, boolean isRawMarkdown) {
+      int nodePos = ((DCTree) node).pos;
       Matcher matcher = context.parensRatherThanCurly.matcher(body);
       Comment comment = ((DCDocComment) getCurrentPath().getDocComment()).comment;
       while (matcher.find()) {
-        int beforeAt = comment.getSourcePos(((DCText) node).pos + matcher.start());
+        int beforeAt = comment.getSourcePos(nodePos + matcher.start());
+        if (isRawMarkdown && isInMarkdownCode(beforeAt)) {
+          continue;
+        }
         SuggestedFix.Builder fix = SuggestedFix.builder().replace(beforeAt, beforeAt + 1, "{");
 
         Optional<Integer> found = findClosingBrace(body, matcher.start(1));
         found.ifPresent(pos -> {
-          int closing = comment.getSourcePos(((DCText) node).pos + pos);
+          int closing = comment.getSourcePos(nodePos + pos);
           fix.replace(closing, closing + 1, "}");
         });
 
@@ -236,7 +256,7 @@ public final class InvalidInlineTag extends BugChecker
       }
     }
 
-    /** Looks for a matching closing brace, if one is found. */
+    /// Looks for a matching closing brace, if one is found.
     private Optional<Integer> findClosingBrace(String body, int startPos) {
       int parenDepth = 0;
       for (int pos = startPos; pos < body.length(); ++pos) {
@@ -261,19 +281,32 @@ public final class InvalidInlineTag extends BugChecker
       return Optional.empty();
     }
 
-    private void handleDanglingParams(TextTree node) {
-      Matcher matcher = PARAM_MATCHER.matcher(node.getBody());
+    private void handleDanglingParams(DocTree node, String body, boolean isRawMarkdown) {
+      int nodePos = ((DCTree) node).pos;
+      Matcher matcher = PARAM_MATCHER.matcher(body);
       Comment comment = ((DCDocComment) getCurrentPath().getDocComment()).comment;
       while (matcher.find()) {
-        int startPos = comment.getSourcePos(((DCText) node).pos + matcher.start());
-        int endPos = comment.getSourcePos(((DCText) node).pos + matcher.end());
-        String paramName = matcher.group(1);
-        SuggestedFix fix =
-            SuggestedFix.replace(startPos, endPos, String.format("{@code %s}", paramName));
+        int startPos = comment.getSourcePos(nodePos + matcher.start());
+        if (isRawMarkdown && isInMarkdownCode(startPos)) {
+          continue;
+        }
+        int endPos = comment.getSourcePos(nodePos + matcher.end());
+        SuggestedFix fix = SuggestedFix.replace(startPos, endPos, formatAsCode(matcher.group(1)));
         state.reportMatch(
             describeMatch(
                 getDiagnosticPosition(startPos, getCurrentPath().getTreePath().getLeaf()), fix));
       }
+    }
+
+    private boolean isInMarkdownCode(int sourcePos) {
+      if (markdownCodeRanges == null) {
+        markdownCodeRanges = markdownCodeRanges((DCDocComment) getCurrentPath().getDocComment());
+      }
+      return markdownCodeRanges.contains(sourcePos);
+    }
+
+    private String formatAsCode(String text) {
+      return isMarkdown ? String.format("`%s`", text) : String.format("{@code %s}", text);
     }
 
     @Override
@@ -283,26 +316,23 @@ public final class InvalidInlineTag extends BugChecker
         return null;
       }
       if (name.equals("param")) {
-        int startPos = Utils.getStartPosition(unknownInlineTagTree, state);
-        int endPos = Utils.getEndPosition(unknownInlineTagTree, state);
-        CharSequence text = state.getSourceCode(startPos, endPos);
+        CharSequence text =
+            state.getSourceCode(
+                JavadocUtils.getDocTreeStartPosition(unknownInlineTagTree, state),
+                JavadocUtils.getDocTreeEndPosition(unknownInlineTagTree, state));
         Matcher matcher = PARAM_MATCHER.matcher(text);
         if (matcher.find()) {
           String parameterName = matcher.group(1);
           if (parameters.contains(parameterName)) {
+            String formattedCode = formatAsCode(parameterName);
             String message =
                 String.format(
-                    "@param cannot be used inline to refer to parameters; {@code %s} is"
-                        + " recommended",
-                    parameterName);
+                    "@param cannot be used inline to refer to parameters; %s is recommended",
+                    formattedCode);
             state.reportMatch(
                 buildDescription(diagnosticPosition(getCurrentPath(), state))
                     .setMessage(message)
-                    .addFix(
-                        Utils.replace(
-                            unknownInlineTagTree,
-                            String.format("{@code %s}", parameterName),
-                            state))
+                    .addFix(JavadocUtils.replaceDocTree(unknownInlineTagTree, formattedCode, state))
                     .build());
           }
           fixedTags.add(unknownInlineTagTree);
@@ -310,18 +340,17 @@ public final class InvalidInlineTag extends BugChecker
         }
       }
       if (parameters.contains(name)) {
-        String message = getMessageForInvalidTag(name);
+        String formattedCode = formatAsCode(name);
         state.reportMatch(
             buildDescription(diagnosticPosition(getCurrentPath(), state))
-                .setMessage(message)
-                .addFix(
-                    Utils.replace(unknownInlineTagTree, String.format("{@code %s}", name), state))
+                .setMessage(getMessageForInvalidTag(name, formattedCode))
+                .addFix(JavadocUtils.replaceDocTree(unknownInlineTagTree, formattedCode, state))
                 .build());
         fixedTags.add(unknownInlineTagTree);
         return super.visitUnknownInlineTag(unknownInlineTagTree, null);
       }
       if (isProbablyType(name)) {
-        int startPos = Utils.getStartPosition(unknownInlineTagTree, state);
+        int startPos = JavadocUtils.getDocTreeStartPosition(unknownInlineTagTree, state);
         String message =
             String.format(
                 "The tag {@%1$s} is not valid, and will not display or cross-link "
@@ -361,14 +390,16 @@ public final class InvalidInlineTag extends BugChecker
         return;
       }
       Optional<String> bestMatch =
-          Utils.getBestMatch(
+          JavadocUtils.getBestMatch(
               tag.name(),
               /* maxEditDistance= */ 2,
               context.validTags.stream()
                   .filter(t -> t.type().equals(tag.type()))
                   .map(JavadocTag::name)
                   .collect(toImmutableSet()));
-      int pos = Utils.getStartPosition(docTree, state) + docTree.toString().indexOf(tag.name());
+      int pos =
+          JavadocUtils.getDocTreeStartPosition(docTree, state)
+              + docTree.toString().indexOf(tag.name());
       String message = String.format("Tag name `%s` is unknown.", tag.name());
       state.reportMatch(
           bestMatch
@@ -389,6 +420,15 @@ public final class InvalidInlineTag extends BugChecker
 
     @Override
     public Void scan(DocTree docTree, Void unused) {
+      // Intercept JDK 23+ RawTextTree here rather than overriding visitRawText to stay compatible
+      // with --source 21.
+      if (isMarkdown && docTree != null) {
+        String rawContent = getRawTextContent(docTree);
+        if (rawContent != null) {
+          handleTextNode(docTree, rawContent, /* isRawMarkdown= */ true);
+          return null;
+        }
+      }
       super.scan(docTree, null);
       // Don't complain about this unknown tag if we already generated a better fix for it.
       if (fixedTags.contains(docTree)) {
@@ -407,7 +447,7 @@ public final class InvalidInlineTag extends BugChecker
       state.reportMatch(
           buildDescription(diagnosticPosition(getCurrentPath(), state))
               .setMessage(message)
-              .addFix(Utils.replace(docTree, "", state))
+              .addFix(JavadocUtils.replaceDocTree(docTree, "", state))
               .build());
       return null;
     }

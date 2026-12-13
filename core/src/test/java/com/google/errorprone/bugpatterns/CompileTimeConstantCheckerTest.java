@@ -22,7 +22,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
 
-/** {@link CompileTimeConstantChecker}Test */
+/// [CompileTimeConstantChecker]Test
 @RunWith(JUnit4.class)
 public class CompileTimeConstantCheckerTest {
   private final CompilationTestHelper compilationHelper =
@@ -344,7 +344,7 @@ public class CompileTimeConstantCheckerTest {
         .doTest();
   }
 
-  /** Holder for a method we wish to reference from a test. */
+  /// Holder for a method we wish to reference from a test.
   public static final class Holder {
     public static void m(String s, @CompileTimeConstant String... p) {}
 
@@ -1106,6 +1106,57 @@ public class Test {
   static void ctcListMethod(@CompileTimeConstant ImmutableList<String> list) {}
 }
 """)
+        .doTest();
+  }
+
+  @Test
+  public void enumAndMethodAllowlistGaps() {
+    compilationHelper
+        .addSourceLines(
+            "Test.java",
+            """
+            package test;
+
+            import com.google.errorprone.annotations.CompileTimeConstant;
+            import java.time.DayOfWeek;
+            import java.time.format.TextStyle;
+            import java.util.Locale;
+            import java.util.Optional;
+
+            public class Test {
+              enum MutableEnum {
+                A;
+                String dynamicValue = "";
+
+                @Override
+                public String toString() {
+                  return dynamicValue;
+                }
+              }
+
+              public static void acceptObject(@CompileTimeConstant Object obj) {}
+
+              public static void acceptString(@CompileTimeConstant String str) {}
+
+              public static void test() {
+                // Rejected: enum constants are not treated as compile-time constants, so string
+                // concatenation cannot invoke an overridden Enum.toString() reading mutable state.
+                // BUG: Diagnostic contains: Non-compile-time constant expression passed
+                acceptString("" + MutableEnum.A);
+                // Rejected: Optional.toString() delegates to value.toString(), which would invoke
+                // MutableEnum.toString() and read mutable state.
+                // BUG: Diagnostic contains: Non-compile-time constant expression passed
+                acceptString(Optional.of(MutableEnum.A).toString());
+                // Rejected: Enum.hashCode() delegates to System.identityHashCode(this), which
+                // varies across JVM runs.
+                // BUG: Diagnostic contains: Non-compile-time constant expression passed
+                acceptObject(MutableEnum.A.hashCode());
+                // Rejected: getDisplayName depends on CLDR data and -Djava.locale.providers.
+                // BUG: Diagnostic contains: Non-compile-time constant expression passed
+                acceptString(DayOfWeek.MONDAY.getDisplayName(TextStyle.FULL, Locale.US));
+              }
+            }
+            """)
         .doTest();
   }
 }

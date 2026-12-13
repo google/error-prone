@@ -19,17 +19,18 @@ package com.google.errorprone.refaster;
 import static com.google.errorprone.refaster.Unifier.unifications;
 
 import com.google.auto.value.AutoValue;
+import com.google.common.collect.ImmutableMap;
 import com.sun.source.tree.TreeVisitor;
 import com.sun.source.tree.TypeCastTree;
 import com.sun.tools.javac.tree.JCTree.JCTypeCast;
 
-/**
- * {@link UTree} version of {@link TypeCastTree}.
- *
- * @author lowasser@google.com (Louis Wasserman)
- */
+/// [UTree] version of [TypeCastTree].
+///
+/// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UTypeCast extends UExpression implements TypeCastTree {
+  private static final long serialVersionUID = 0;
+
   public static UTypeCast create(UTree<?> type, UExpression expression) {
     return new AutoValue_UTypeCast(type, expression);
   }
@@ -45,6 +46,17 @@ abstract class UTypeCast extends UExpression implements TypeCastTree {
     return getType()
         .unify(cast.getType(), unifier)
         .flatMap(unifications(getExpression(), cast.getExpression()));
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(getType(), argTypes, out);
+    collectRequirements(getExpression(), argTypes, out);
+  }
+
+  @Override
+  RootDispatch classifyRootDispatch() {
+    return RootDispatch.ofKind(Kind.TYPE_CAST);
   }
 
   @Override

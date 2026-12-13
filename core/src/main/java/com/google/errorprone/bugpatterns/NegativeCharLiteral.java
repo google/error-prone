@@ -31,17 +31,18 @@ import com.google.errorprone.bugpatterns.BugChecker.TypeCastTreeMatcher;
 import com.google.errorprone.fixes.SuggestedFix;
 import com.google.errorprone.matchers.Description;
 import com.google.errorprone.matchers.Matcher;
+import com.google.errorprone.suppliers.Suppliers;
 import com.sun.source.tree.LiteralTree;
 import com.sun.source.tree.TypeCastTree;
 
-/** A {@link BugChecker}; see the associated {@link BugPattern} annotation for details. */
+/// A [BugChecker]; see the associated [BugPattern] annotation for details.
 @BugPattern(
     summary = "Casting a negative signed literal to an (unsigned) char might be misleading.",
     severity = WARNING)
 public class NegativeCharLiteral extends BugChecker implements TypeCastTreeMatcher {
 
   private static final Matcher<TypeCastTree> isIntegralLiteralCastToChar =
-      typeCast(isSameType("char"), anyOf(kindIs(LONG_LITERAL), kindIs(INT_LITERAL)));
+      typeCast(isSameType(Suppliers.CHAR_TYPE), anyOf(kindIs(LONG_LITERAL), kindIs(INT_LITERAL)));
 
   @Override
   public Description matchTypeCast(TypeCastTree tree, VisitorState state) {

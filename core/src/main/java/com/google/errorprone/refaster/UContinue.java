@@ -22,13 +22,13 @@ import com.sun.source.tree.TreeVisitor;
 import com.sun.tools.javac.tree.JCTree.JCContinue;
 import org.jspecify.annotations.Nullable;
 
-/**
- * {@code UTree} representation of {@code ContinueTree}.
- *
- * @author lowasser@google.com (Louis Wasserman)
- */
+/// `UTree` representation of `ContinueTree`.
+///
+/// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UContinue extends USimpleStatement implements ContinueTree {
+  private static final long serialVersionUID = 0;
+
   static UContinue create(@Nullable CharSequence label) {
     return new AutoValue_UContinue((label == null) ? null : StringName.of(label));
   }
@@ -64,5 +64,10 @@ abstract class UContinue extends USimpleStatement implements ContinueTree {
       return Choice.condition(
           boundName != null && node.getLabel().contentEquals(boundName), unifier);
     }
+  }
+
+  @Override
+  Kind requiredStatementKind() {
+    return Kind.CONTINUE;
   }
 }

@@ -19,6 +19,7 @@ package com.google.errorprone.refaster;
 import static com.google.errorprone.refaster.Unifier.unifications;
 
 import com.google.auto.value.AutoValue;
+import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.TreeVisitor;
@@ -26,13 +27,13 @@ import com.sun.tools.javac.tree.JCTree.JCExpression;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
-/**
- * {@code UExpression} imposing a restriction on the kind of the matched expression.
- *
- * @author lowasser@google.com (Louis Wasserman)
- */
+/// `UExpression` imposing a restriction on the kind of the matched expression.
+///
+/// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UOfKind extends UExpression {
+  private static final long serialVersionUID = 0;
+
   public static UOfKind create(UExpression expression, Set<Kind> allowed) {
     return new AutoValue_UOfKind(expression, ImmutableSet.copyOf(allowed));
   }
@@ -60,5 +61,15 @@ abstract class UOfKind extends UExpression {
   protected @Nullable Choice<Unifier> defaultAction(Tree tree, @Nullable Unifier unifier) {
     return Choice.condition(allowed().contains(tree.getKind()), unifier)
         .flatMap(unifications(expression(), tree));
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(expression(), argTypes, out);
+  }
+
+  @Override
+  RootDispatch classifyRootDispatch() {
+    return expression().classifyRootDispatch().intersectAllowed(allowed());
   }
 }

@@ -27,7 +27,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
 
-/** Tests for {@link StatementSwitchToExpressionSwitch}. */
+/// Tests for [StatementSwitchToExpressionSwitch].
 @RunWith(JUnit4.class)
 public final class StatementSwitchToExpressionSwitchTest {
   private static final String SUIT =
@@ -3603,6 +3603,88 @@ public final class StatementSwitchToExpressionSwitchTest {
   }
 
   @Test
+  public void switchByEnum_assignmentSwitchSameReceiver_error() {
+    // "a.x" in both cases refers to the same thing
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            class Test {
+              int x;
+
+              public void foo(Suit suit, Test a) {
+                switch (suit) {
+                  case HEART:
+                    a.x = 1;
+                    break;
+                  case DIAMOND:
+                    a.x = 2;
+                    break;
+                  case SPADE:
+                    throw new RuntimeException();
+                  default:
+                    throw new NullPointerException();
+                }
+              }
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            class Test {
+              int x;
+
+              public void foo(Suit suit, Test a) {
+                a.x =
+                    switch (suit) {
+                      case HEART -> 1;
+                      case DIAMOND -> 2;
+                      case SPADE -> throw new RuntimeException();
+                      default -> throw new NullPointerException();
+                    };
+              }
+            }
+            """)
+        .setArgs(
+            "-XepOpt:StatementSwitchToExpressionSwitch:EnableAssignmentSwitchConversion",
+            "-XepOpt:StatementSwitchToExpressionSwitch:EnableDirectConversion=false")
+        .setFixChooser(StatementSwitchToExpressionSwitchTest::assertOneFixAndChoose)
+        .doTest();
+  }
+
+  @Test
+  public void switchByEnum_assignmentSwitchDifferentReceivers_noError() {
+    // "a.x" and "b.x" are the same field of different objects, so they refer to different things
+    helper
+        .addSourceLines(
+            "Test.java",
+            """
+            class Test {
+              int x;
+
+              public void foo(Suit suit, Test a, Test b) {
+                switch (suit) {
+                  case HEART:
+                    a.x = 1;
+                    break;
+                  case DIAMOND:
+                    b.x = 2;
+                    break;
+                  case SPADE:
+                    throw new RuntimeException();
+                  default:
+                    throw new NullPointerException();
+                }
+              }
+            }
+            """)
+        .setArgs(
+            "-XepOpt:StatementSwitchToExpressionSwitch:EnableAssignmentSwitchConversion",
+            "-XepOpt:StatementSwitchToExpressionSwitch:EnableDirectConversion=false")
+        .doTest();
+  }
+
+  @Test
   public void switchByEnum_assignmentSwitchTwoAssignments_noError() {
     // Can't convert multiple assignments, even if redundant
     helper
@@ -5475,11 +5557,298 @@ public final class StatementSwitchToExpressionSwitchTest {
         .doTest();
   }
 
-  /**
-   * Asserts that there is exactly one suggested fix and returns it.
-   *
-   * <p>Similar to {@code FixChoosers.FIRST}, but also asserts that there is exactly one fix.
-   */
+  @Test
+  public void switchByEnum_assignmentSwitchToThrowingStdlibInitializer() {
+    // SwitchUtils.findCombinableVariableTree must only elide preceding variable initializers that
+    // are guaranteed side-effect-free and non-throwing. Throwing or side-effecting initializers
+    // must not be elided.
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            import com.google.errorprone.annotations.CompileTimeConstant;
+            import java.util.List;
+            import java.util.Optional;
+
+            class Test {
+              static final @CompileTimeConstant String CONSTANT = null;
+
+              private static boolean sideEffect() {
+                throw new AssertionError();
+              }
+
+              private static Suit computeSuit() {
+                throw new AssertionError();
+              }
+
+              public int parseIntInitializer(Suit suit) {
+                // Throws NumberFormatException at runtime; should not be elided.
+                int x = Integer.parseInt("not-a-number");
+                switch (suit) {
+                  case HEART:
+                  case DIAMOND:
+                    x = 1;
+                    break;
+                  case SPADE:
+                    x = 2;
+                    break;
+                  default:
+                    x = 3;
+                    break;
+                }
+                return x;
+              }
+
+              public String orElseThrowInitializer(Suit suit) {
+                // Throws NoSuchElementException at runtime; should not be elided.
+                String s = Optional.<String>empty().orElseThrow();
+                switch (suit) {
+                  case HEART:
+                  case DIAMOND:
+                    s = "a";
+                    break;
+                  case SPADE:
+                    s = "b";
+                    break;
+                  default:
+                    s = "c";
+                    break;
+                }
+                return s;
+              }
+
+              public List<String> listInitializer(Suit suit) {
+                // Throws NullPointerException at runtime; should not be elided.
+                List<String> list = List.of(CONSTANT);
+                switch (suit) {
+                  case HEART:
+                  case DIAMOND:
+                    list = List.of("red");
+                    break;
+                  case SPADE:
+                    list = List.of("black", "pointy");
+                    break;
+                  default:
+                    list = List.of();
+                    break;
+                }
+                return list;
+              }
+
+              public String conditionalInitializer(Suit suit) {
+                // Condition throws at runtime; should not be elided.
+                String s = sideEffect() ? "a" : "b";
+                switch (suit) {
+                  case HEART:
+                  case DIAMOND:
+                    s = "red";
+                    break;
+                  case SPADE:
+                    s = "black";
+                    break;
+                  default:
+                    s = "other";
+                    break;
+                }
+                return s;
+              }
+
+              public Suit enumMethodInitializer(Suit suit) {
+                // Method returning an enum throws at runtime; should not be elided.
+                Suit result = computeSuit();
+                switch (suit) {
+                  case HEART:
+                  case DIAMOND:
+                    result = Suit.HEART;
+                    break;
+                  case SPADE:
+                    result = Suit.SPADE;
+                    break;
+                  default:
+                    result = Suit.CLUB;
+                    break;
+                }
+                return result;
+              }
+
+              public Suit enumConstantOnReceiverInitializer(Suit suit) {
+                // Receiver expression throws at runtime even though HEART is an enum constant.
+                Suit result = computeSuit().HEART;
+                switch (suit) {
+                  case HEART:
+                  case DIAMOND:
+                    result = Suit.HEART;
+                    break;
+                  case SPADE:
+                    result = Suit.SPADE;
+                    break;
+                  default:
+                    result = Suit.CLUB;
+                    break;
+                }
+                return result;
+              }
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            import com.google.errorprone.annotations.CompileTimeConstant;
+            import java.util.List;
+            import java.util.Optional;
+
+            class Test {
+              static final @CompileTimeConstant String CONSTANT = null;
+
+              private static boolean sideEffect() {
+                throw new AssertionError();
+              }
+
+              private static Suit computeSuit() {
+                throw new AssertionError();
+              }
+
+              public int parseIntInitializer(Suit suit) {
+                // Throws NumberFormatException at runtime; should not be elided.
+                int x = Integer.parseInt("not-a-number");
+                x =
+                    switch (suit) {
+                      case HEART, DIAMOND -> 1;
+                      case SPADE -> 2;
+                      default -> 3;
+                    };
+                return x;
+              }
+
+              public String orElseThrowInitializer(Suit suit) {
+                // Throws NoSuchElementException at runtime; should not be elided.
+                String s = Optional.<String>empty().orElseThrow();
+                s =
+                    switch (suit) {
+                      case HEART, DIAMOND -> "a";
+                      case SPADE -> "b";
+                      default -> "c";
+                    };
+                return s;
+              }
+
+              public List<String> listInitializer(Suit suit) {
+                // Throws NullPointerException at runtime; should not be elided.
+                List<String> list = List.of(CONSTANT);
+                list =
+                    switch (suit) {
+                      case HEART, DIAMOND -> List.of("red");
+                      case SPADE -> List.of("black", "pointy");
+                      default -> List.of();
+                    };
+                return list;
+              }
+
+              public String conditionalInitializer(Suit suit) {
+                // Condition throws at runtime; should not be elided.
+                String s = sideEffect() ? "a" : "b";
+                s =
+                    switch (suit) {
+                      case HEART, DIAMOND -> "red";
+                      case SPADE -> "black";
+                      default -> "other";
+                    };
+                return s;
+              }
+
+              public Suit enumMethodInitializer(Suit suit) {
+                // Method returning an enum throws at runtime; should not be elided.
+                Suit result = computeSuit();
+                result =
+                    switch (suit) {
+                      case HEART, DIAMOND -> Suit.HEART;
+                      case SPADE -> Suit.SPADE;
+                      default -> Suit.CLUB;
+                    };
+                return result;
+              }
+
+              public Suit enumConstantOnReceiverInitializer(Suit suit) {
+                // Receiver expression throws at runtime even though HEART is an enum constant.
+                Suit result = computeSuit().HEART;
+                result =
+                    switch (suit) {
+                      case HEART, DIAMOND -> Suit.HEART;
+                      case SPADE -> Suit.SPADE;
+                      default -> Suit.CLUB;
+                    };
+                return result;
+              }
+            }
+            """)
+        .setArgs(
+            "-XepOpt:StatementSwitchToExpressionSwitch:EnableAssignmentSwitchConversion",
+            "-XepOpt:StatementSwitchToExpressionSwitch:EnableDirectConversion=false")
+        .setFixChooser(StatementSwitchToExpressionSwitchTest::assertOneFixAndChoose)
+        .doTest();
+  }
+
+  @Test
+  public void switchByEnum_assignmentSwitchElidesBareEnumConstantInitializer() {
+    refactoringHelper
+        .addInputLines(
+            "LocalSuit.java",
+            """
+            enum LocalSuit {
+              HEART,
+              SPADE,
+              DIAMOND,
+              CLUB;
+
+              LocalSuit elideBareEnumConstant(LocalSuit suit) {
+                LocalSuit result = HEART;
+                switch (suit) {
+                  case HEART:
+                  case DIAMOND:
+                    result = HEART;
+                    break;
+                  case SPADE:
+                    result = SPADE;
+                    break;
+                  default:
+                    result = CLUB;
+                    break;
+                }
+                return result;
+              }
+            }
+            """)
+        .addOutputLines(
+            "LocalSuit.java",
+            """
+            enum LocalSuit {
+              HEART,
+              SPADE,
+              DIAMOND,
+              CLUB;
+
+              LocalSuit elideBareEnumConstant(LocalSuit suit) {
+
+                LocalSuit result =
+                    switch (suit) {
+                      case HEART, DIAMOND -> HEART;
+                      case SPADE -> SPADE;
+                      default -> CLUB;
+                    };
+                return result;
+              }
+            }
+            """)
+        .setArgs(
+            "-XepOpt:StatementSwitchToExpressionSwitch:EnableAssignmentSwitchConversion",
+            "-XepOpt:StatementSwitchToExpressionSwitch:EnableDirectConversion=false")
+        .setFixChooser(StatementSwitchToExpressionSwitchTest::assertOneFixAndChoose)
+        .doTest();
+  }
+
+  /// Asserts that there is exactly one suggested fix and returns it.
+  ///
+  /// Similar to `FixChoosers.FIRST`, but also asserts that there is exactly one fix.
   public static Fix assertOneFixAndChoose(List<Fix> fixes) {
     assertThat(fixes).hasSize(1);
     return fixes.get(0);

@@ -21,6 +21,7 @@ import com.google.common.base.Function;
 import com.google.common.collect.ContiguousSet;
 import com.google.common.collect.DiscreteDomain;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Range;
 import com.google.errorprone.util.ASTHelpers;
 import com.sun.source.tree.ClassTree;
@@ -34,13 +35,13 @@ import com.sun.tools.javac.tree.JCTree.JCClassDecl;
 import com.sun.tools.javac.util.List;
 import javax.lang.model.element.Name;
 
-/**
- * {@code UTree} representation of a {@code ClassTree} for anonymous inner class matching.
- *
- * @author lowasser@google.com (Louis Wasserman)
- */
+/// `UTree` representation of a `ClassTree` for anonymous inner class matching.
+///
+/// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UClassDecl extends USimpleStatement implements ClassTree {
+  private static final long serialVersionUID = 0;
+
   public static UClassDecl create(UMethodDecl... members) {
     return create(ImmutableList.copyOf(members));
   }
@@ -117,6 +118,14 @@ abstract class UClassDecl extends USimpleStatement implements ClassTree {
     return path.filter(s -> s.remainingMembers().isEmpty())
         .map(UnifierWithRemainingMembers::unifier);
   }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(getMembers(), argTypes, out);
+  }
+
+  // Inherits null requiredStatementKind(): ClassTree matches
+  // CLASS/INTERFACE/ENUM/RECORD/ANNOTATION_TYPE.
 
   @Override
   public JCClassDecl inline(Inliner inliner) throws CouldNotResolveImportException {

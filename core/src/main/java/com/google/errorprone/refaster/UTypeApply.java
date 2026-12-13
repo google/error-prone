@@ -20,6 +20,7 @@ import static com.google.errorprone.refaster.Unifier.unifications;
 
 import com.google.auto.value.AutoValue;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import com.sun.source.tree.ParameterizedTypeTree;
 import com.sun.source.tree.TreeVisitor;
 import com.sun.tools.javac.tree.JCTree.JCExpression;
@@ -27,14 +28,13 @@ import com.sun.tools.javac.tree.JCTree.JCTypeApply;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
-/**
- * {@link UTree} version of {@link ParameterizedTypeTree}. This is the AST version of {@link
- * UClassType}.
- *
- * @author lowasser@google.com (Louis Wasserman)
- */
+/// [UTree] version of [ParameterizedTypeTree]. This is the AST version of [UClassType].
+///
+/// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UTypeApply extends UExpression implements ParameterizedTypeTree {
+  private static final long serialVersionUID = 0;
+
   public static UTypeApply create(UExpression type, List<UExpression> typeArguments) {
     return new AutoValue_UTypeApply(type, ImmutableList.copyOf(typeArguments));
   }
@@ -63,6 +63,17 @@ abstract class UTypeApply extends UExpression implements ParameterizedTypeTree {
     } else {
       return choice.flatMap(unifications(getTypeArguments(), typeApply.getTypeArguments()));
     }
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(getType(), argTypes, out);
+    collectRequirements(getTypeArguments(), argTypes, out);
+  }
+
+  @Override
+  RootDispatch classifyRootDispatch() {
+    return RootDispatch.ofKind(Kind.PARAMETERIZED_TYPE);
   }
 
   @Override

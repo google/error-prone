@@ -40,7 +40,6 @@ import com.google.errorprone.fixes.SuggestedFixes;
 import com.google.errorprone.fixes.SuggestedFixes.AdditionPosition;
 import com.google.errorprone.matchers.Description;
 import com.google.errorprone.matchers.Matcher;
-import com.google.errorprone.suppliers.Supplier;
 import com.google.errorprone.util.ASTHelpers;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.CompilationUnitTree;
@@ -55,7 +54,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.Set;
 
-/** A {@link BugChecker}; see the associated {@link BugPattern} annotation for details. */
+/// A [BugChecker]; see the associated [BugPattern] annotation for details.
 @BugPattern(
     summary =
         "Anytime you need to look up a constant value from VisitorState, improve performance by"
@@ -66,13 +65,13 @@ public class MemoizeConstantVisitorStateLookups extends BugChecker
 
   private static final Matcher<ExpressionTree> CONSTANT_LOOKUP =
       instanceMethod()
-          .onExactClass(VisitorState.class.getName())
+          .onExactClass("com.google.errorprone.VisitorState")
           .namedAnyOf(
               "getName", "getTypeFromString", "getSymbolFromString", "binaryNameFromClassname")
-          .withParameters(String.class.getName());
+          .withParameters("java.lang.String");
 
   private static final Matcher<ExpressionTree> MEMOIZE_CALL =
-      staticMethod().onClass(VisitorState.class.getName()).named("memoize");
+      staticMethod().onClass("com.google.errorprone.VisitorState").named("memoize");
 
   @Override
   public Description matchCompilationUnit(CompilationUnitTree tree, VisitorState state) {
@@ -166,13 +165,11 @@ public class MemoizeConstantVisitorStateLookups extends BugChecker
     }
   }
 
-  /**
-   * @param method The method on VisitorState being called.
-   * @param lookupKey The normalized lookup key for grouping equivalent lookups.
-   * @param argumentExpression The actual expression with that value: a string literal, or a
-   *     constant with such a value.
-   * @param entireTree The entire invocation of the VisitorState method.
-   */
+  /// @param method The method on VisitorState being called.
+  /// @param lookupKey The normalized lookup key for grouping equivalent lookups.
+  /// @param argumentExpression The actual expression with that value: a string literal, or a
+  ///   constant with such a value.
+  /// @param entireTree The entire invocation of the VisitorState method.
   private record CallSite(
       Name method,
       LookupKey lookupKey,
@@ -193,7 +190,7 @@ public class MemoizeConstantVisitorStateLookups extends BugChecker
         return super.visitMethodInvocation(tree, null);
       }
 
-      /** Adds to result if the call uses a compile-time constant argument. */
+      /// Adds to result if the call uses a compile-time constant argument.
       private void handleConstantLookup(MethodInvocationTree tree) {
         ExpressionTree argumentExpr = tree.getArguments().getFirst();
         String argumentValue = ASTHelpers.constValue(argumentExpr, String.class);
@@ -218,10 +215,8 @@ public class MemoizeConstantVisitorStateLookups extends BugChecker
     return result.build();
   }
 
-  /**
-   * Adds to {@code fix} the changes necessary to memoize all the callsites in {@code instances},
-   * and returns the new constant declaration to which the fixed callsites will refer.
-   */
+  /// Adds to `fix` the changes necessary to memoize all the callsites in `instances`, and returns
+  /// the new constant declaration to which the fixed callsites will refer.
   private static String memoizeLookup(
       VisitorState state,
       SuggestedFix.Builder fix,
@@ -242,12 +237,12 @@ public class MemoizeConstantVisitorStateLookups extends BugChecker
         String rhs =
             "%s.memoize(state -> state.getName(%s))"
                 .formatted(
-                    qualifyType(state, fix, VisitorState.class.getCanonicalName()),
+                    qualifyType(state, fix, "com.google.errorprone.VisitorState"),
                     state.getSourceForNode(prototype.argumentExpression));
         yield "private static final %s<%s> %s = %s;"
             .formatted(
-                qualifyType(state, fix, Supplier.class.getCanonicalName()),
-                qualifyType(state, fix, Name.class.getCanonicalName()),
+                qualifyType(state, fix, "com.google.errorprone.suppliers.Supplier"),
+                qualifyType(state, fix, "com.sun.tools.javac.util.Name"),
                 newConstantName,
                 rhs);
       }
@@ -266,7 +261,7 @@ public class MemoizeConstantVisitorStateLookups extends BugChecker
               "%s.%s(%s)"
                   .formatted(newConstantName, accessor, state.getSourceForNode(visitorStateExpr)));
         }
-        String classNameType = qualifyType(state, fix, ClassName.class.getCanonicalName());
+        String classNameType = qualifyType(state, fix, "com.google.errorprone.ClassName");
         yield "private static final %s %s = %s.of(%s);"
             .formatted(
                 classNameType,
@@ -277,13 +272,12 @@ public class MemoizeConstantVisitorStateLookups extends BugChecker
     };
   }
 
-  /**
-   * Chooses one call site to use for understanding all related callsites. This is used to determine
-   * what type is being looked up and what source text to use as the argument to the VisitorState
-   * method. The idea is that if someone writes both getName("foo") and getName(FOO), we want to
-   * only define one constant for them. In case there are two callsites with different arguments, we
-   * prefer defined constants rather than x-raying through to a string literal, i.e., getName(FOO).
-   */
+  /// Chooses one call site to use for understanding all related callsites. This is used to
+  /// determine what type is being looked up and what source text to use as the argument to the
+  /// VisitorState method. The idea is that if someone writes both getName("foo") and getName(FOO),
+  /// we want to only define one constant for them. In case there are two callsites with different
+  /// arguments, we prefer defined constants rather than x-raying through to a string literal, i.e.,
+  /// getName(FOO).
   private static CallSite bestCallsite(ImmutableList<CallSite> instances) {
     return instances.stream()
         .max(

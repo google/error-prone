@@ -20,11 +20,9 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
 
-/**
- * Tests for {@link InvalidJavaTimeConstant}.
- *
- * @author kak@google.com (Kurt Alfred Kluever)
- */
+/// Tests for [InvalidJavaTimeConstant].
+///
+/// @author kak@google.com (Kurt Alfred Kluever)
 @RunWith(JUnit4.class)
 public class InvalidJavaTimeConstantTest {
 
@@ -188,6 +186,23 @@ public class InvalidJavaTimeConstantTest {
 
             public class TestCase {
               // BUG: Diagnostic contains: DayOfWeek (valid values 1 - 7): 8
+              private static final DayOfWeek DOW = DayOfWeek.of(8);
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void tckJavaPackageExempt() {
+    compilationHelper
+        .addSourceLines(
+            "tck/java/time/TestCase.java",
+            """
+            package tck.java.time;
+
+            import java.time.DayOfWeek;
+
+            public class TestCase {
               private static final DayOfWeek DOW = DayOfWeek.of(8);
             }
             """)

@@ -31,7 +31,7 @@ import com.google.errorprone.matchers.Matchers;
 import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.MethodInvocationTree;
 
-/** Error prone checking for {@code Duration.getSeconds()} without {@code Duration.getNano()}. */
+/// Error prone checking for `Duration.getSeconds()` without `Duration.getNano()`.
 @BugPattern(
     summary = "Prefer duration.toSeconds() over duration.getSeconds()",
     explanation =
@@ -43,11 +43,11 @@ public final class JavaDurationGetSecondsToToSeconds extends BugChecker
     implements MethodInvocationTreeMatcher {
 
   private static final Matcher<ExpressionTree> GET_SECONDS =
-      instanceMethod().onExactClass("java.time.Duration").named("getSeconds");
-  private static final Matcher<ExpressionTree> GET_NANO =
       allOf(
-          instanceMethod().onExactClass("java.time.Duration").named("getNano"),
-          Matchers.not(Matchers.packageStartsWith("java.")));
+          instanceMethod().onExactClass("java.time.Duration").named("getSeconds"),
+          Matchers.not(Matchers.packageStartsWith("java")));
+  private static final Matcher<ExpressionTree> GET_NANO =
+      instanceMethod().onExactClass("java.time.Duration").named("getNano");
 
   @Override
   public Description matchMethodInvocation(MethodInvocationTree tree, VisitorState state) {

@@ -27,28 +27,26 @@ import com.google.errorprone.fixes.SuggestedFix;
 import com.google.errorprone.matchers.Description;
 import com.google.errorprone.matchers.Matcher;
 import com.google.errorprone.matchers.Matchers;
-import com.google.errorprone.matchers.method.MethodMatchers.MethodMatcher;
 import com.google.errorprone.util.ASTHelpers;
 import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.MethodInvocationTree;
 import com.sun.tools.javac.code.Type;
 import java.util.List;
 
-/**
- * {@link Matchers#methodInvocation(Matcher)} is not exactly deprecated, but it is legacy, and in
- * particular is not needed when the argument is a MethodMatcher, since MethodMatcher already does
- * the unwrapping that methodInvocation does.
- *
- * @author amalloy@google.com (Alan Malloy)
- */
+/// [Matchers#methodInvocation(Matcher)] is not exactly deprecated, but it is legacy, and in
+/// particular is not needed when the argument is a MethodMatcher, since MethodMatcher already does
+/// the unwrapping that methodInvocation does.
+///
+/// @author amalloy@google.com (Alan Malloy)
 @BugPattern(
     summary = "It is not necessary to wrap a MethodMatcher with methodInvocation().",
     severity = WARNING)
 public class UnnecessaryMethodInvocationMatcher extends BugChecker
     implements MethodInvocationTreeMatcher {
 
-  private static final ClassName MATCHERS = ClassName.of(Matchers.class.getName());
-  private static final ClassName METHOD_MATCHER = ClassName.of(MethodMatcher.class.getName());
+  private static final ClassName MATCHERS = ClassName.of("com.google.errorprone.matchers.Matchers");
+  private static final ClassName METHOD_MATCHER =
+      ClassName.of("com.google.errorprone.matchers.method.MethodMatchers.MethodMatcher");
   private static final Matcher<ExpressionTree> METHOD_INVOCATION =
       staticMethod().onClass(MATCHERS).named("methodInvocation");
   private static final Matcher<ExpressionTree> COMBINATOR =

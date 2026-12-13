@@ -21,6 +21,7 @@ import static com.google.errorprone.refaster.Unifier.unifications;
 
 import com.google.auto.value.AutoValue;
 import com.google.common.collect.ImmutableBiMap;
+import com.google.common.collect.ImmutableMap;
 import com.google.errorprone.util.ASTHelpers;
 import com.sun.source.tree.BinaryTree;
 import com.sun.source.tree.ConditionalExpressionTree;
@@ -34,13 +35,13 @@ import com.sun.tools.javac.tree.TreeCopier;
 import com.sun.tools.javac.tree.TreeMaker;
 import org.jspecify.annotations.Nullable;
 
-/**
- * {@link UTree} version of {@link UnaryTree}.
- *
- * @author lowasser@google.com (Louis Wasserman)
- */
+/// [UTree] version of [UnaryTree].
+///
+/// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UUnary extends UExpression implements UnaryTree {
+  private static final long serialVersionUID = 0;
+
   private static final ImmutableBiMap<Kind, JCTree.Tag> UNARY_OP_CODES =
       new ImmutableBiMap.Builder<Kind, JCTree.Tag>()
           .put(Kind.PREFIX_INCREMENT, JCTree.Tag.PREINC)
@@ -69,6 +70,16 @@ abstract class UUnary extends UExpression implements UnaryTree {
   public @Nullable Choice<Unifier> visitUnary(UnaryTree unary, @Nullable Unifier unifier) {
     return Choice.condition(getKind().equals(unary.getKind()), unifier)
         .flatMap(unifications(getExpression(), ASTHelpers.stripParentheses(unary.getExpression())));
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(getExpression(), argTypes, out);
+  }
+
+  @Override
+  RootDispatch classifyRootDispatch() {
+    return RootDispatch.ofKind(getKind());
   }
 
   @Override

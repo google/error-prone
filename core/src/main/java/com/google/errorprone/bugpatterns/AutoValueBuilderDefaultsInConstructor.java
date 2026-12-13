@@ -23,6 +23,7 @@ import static com.google.errorprone.util.ASTHelpers.getSymbol;
 import static com.google.errorprone.util.ASTHelpers.getType;
 import static com.google.errorprone.util.ASTHelpers.hasAnnotation;
 import static com.google.errorprone.util.ASTHelpers.isSubtype;
+import static com.google.errorprone.util.AnnotationNames.AUTO_VALUE_BUILDER_ANNOTATION;
 import static java.lang.String.join;
 
 import com.google.common.collect.ImmutableList;
@@ -42,7 +43,7 @@ import com.sun.tools.javac.code.Symbol.MethodSymbol;
 import java.util.List;
 import javax.lang.model.element.Modifier;
 
-/** See summary for details. */
+/// See summary for details.
 @BugPattern(
     summary =
         "Defaults for AutoValue Builders should be set in the factory method returning Builder"
@@ -57,7 +58,7 @@ public final class AutoValueBuilderDefaultsInConstructor extends BugChecker
     if (!symbol.isConstructor()) {
       return NO_MATCH;
     }
-    if (!hasAnnotation(symbol.owner, "com.google.auto.value.AutoValue.Builder", state)) {
+    if (!hasAnnotation(symbol.owner, AUTO_VALUE_BUILDER_ANNOTATION, state)) {
       return NO_MATCH;
     }
     ImmutableList<String> invocations =

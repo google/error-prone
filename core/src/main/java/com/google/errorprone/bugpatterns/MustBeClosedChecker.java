@@ -52,7 +52,7 @@ import com.sun.source.tree.Tree;
 import com.sun.tools.javac.code.Symbol.MethodSymbol;
 import javax.inject.Inject;
 
-/** A {@link BugChecker}; see the associated {@link BugPattern} annotation for details. */
+/// A [BugChecker]; see the associated [BugPattern] annotation for details.
 @BugPattern(
     altNames = "MustBeClosed",
     summary =
@@ -63,13 +63,13 @@ import javax.inject.Inject;
     severity = ERROR)
 public class MustBeClosedChecker extends AbstractMustBeClosedChecker
     implements MethodTreeMatcher, ClassTreeMatcher {
-  private static final Matcher<Tree> IS_AUTOCLOSEABLE = isSubtypeOf(AutoCloseable.class);
+  private static final Matcher<Tree> IS_AUTOCLOSEABLE = isSubtypeOf("java.lang.AutoCloseable");
 
   private static final Matcher<MethodTree> METHOD_RETURNS_AUTO_CLOSEABLE_MATCHER =
       allOf(not(methodIsConstructor()), methodReturns(IS_AUTOCLOSEABLE));
 
   private static final Matcher<MethodTree> AUTO_CLOSEABLE_CONSTRUCTOR_MATCHER =
-      allOf(methodIsConstructor(), enclosingClass(isSubtypeOf(AutoCloseable.class)));
+      allOf(methodIsConstructor(), enclosingClass(isSubtypeOf("java.lang.AutoCloseable")));
 
   private static final Matcher<ExpressionTree> HARDCODED_MUST_BE_CLOSED_METHODS =
       staticMethod().onClass("java.lang.foreign.Arena").namedAnyOf("ofConfined", "ofShared");
@@ -85,10 +85,8 @@ public class MustBeClosedChecker extends AbstractMustBeClosedChecker
         flags.getBoolean("MustBeClosedChecker:MatchMethodReferences").orElse(true);
   }
 
-  /**
-   * Check that the {@code MustBeClosed} annotation is only used for constructors of AutoCloseables
-   * and methods that return an AutoCloseable.
-   */
+  /// Check that the `MustBeClosed` annotation is only used for constructors of AutoCloseables and
+  /// methods that return an AutoCloseable.
   @Override
   public Description matchMethod(MethodTree tree, VisitorState state) {
     // Scan the whole method at once, to avoid name clashes for resource variables.

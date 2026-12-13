@@ -52,9 +52,8 @@ import com.sun.tools.javac.code.Symbol;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.Optional;
-import java.util.concurrent.Executor;
 
-/** See summary for details. */
+/// See summary for details.
 @BugPattern(
     summary = "Use transform instead of transformAsync when all returns are an immediate future.",
     severity = WARNING)
@@ -101,11 +100,14 @@ public final class FutureTransformAsync extends BugChecker implements MethodInvo
 
   private static final Matcher<ExpressionTree> CALL_ASYNC_MATCHER =
       instanceMethod()
-          .onExactClassAny(ImmutableSet.of(Futures.FutureCombiner.class.getName()))
+          .onExactClassAny(
+              ImmutableSet.of("com.google.common.util.concurrent.Futures.FutureCombiner"))
           .named("callAsync");
 
   private static final Matcher<ExpressionTree> SUBMIT_ASYNC_MATCHER =
-      staticMethod().onClassAny(ImmutableSet.of(Futures.class.getName())).named("submitAsync");
+      staticMethod()
+          .onClassAny(ImmutableSet.of("com.google.common.util.concurrent.Futures"))
+          .named("submitAsync");
 
   private static final Matcher<ExpressionTree> IMMEDIATE_FUTURE =
       staticMethod()
@@ -124,7 +126,7 @@ public final class FutureTransformAsync extends BugChecker implements MethodInvo
           .named("immediateVoidFuture");
 
   private static final Matcher<LambdaExpressionTree> EXECUTOR =
-      Matchers.isSubtypeOf(Executor.class.getName());
+      Matchers.isSubtypeOf("java.util.concurrent.Executor");
 
   @Override
   public Description matchMethodInvocation(MethodInvocationTree tree, VisitorState state) {
@@ -210,18 +212,16 @@ public final class FutureTransformAsync extends BugChecker implements MethodInvo
     return NO_MATCH;
   }
 
-  /** Returns true if the lambda throws a checked exception. */
+  /// Returns true if the lambda throws a checked exception.
   private static boolean throwsCheckedException(LambdaExpressionTree lambda, VisitorState state) {
     return getThrownExceptions(lambda.getBody(), state).stream()
         .anyMatch(type -> isCheckedExceptionType(type, state));
   }
 
-  /**
-   * Suggests fix to replace transformAsync/callAsync with transform/call.
-   *
-   * <p>If the transformAsync is imported as a static method, it takes care of adding the equivalent
-   * import static for transform.
-   */
+  /// Suggests fix to replace transformAsync/callAsync with transform/call.
+  ///
+  /// If the transformAsync is imported as a static method, it takes care of adding the equivalent
+  /// import static for transform.
   private static void suggestFixTransformAsyncToTransform(
       Method method, MethodInvocationTree tree, VisitorState state, SuggestedFix.Builder fix) {
     ExpressionTree methodSelect = tree.getMethodSelect();
@@ -233,7 +233,7 @@ public final class FutureTransformAsync extends BugChecker implements MethodInvo
     fix.merge(SuggestedFixes.renameMethodInvocation(tree, method.fixedName, state));
   }
 
-  /** Suggests fix to remove the immediateFuture or immediateVoidFuture call. */
+  /// Suggests fix to remove the immediateFuture or immediateVoidFuture call.
   private static void suggestFixRemoveImmediateFuture(
       MethodInvocationTree tree, VisitorState state, SuggestedFix.Builder fix) {
     String typeArgument = "";

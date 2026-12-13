@@ -20,18 +20,19 @@ import static com.google.errorprone.refaster.Unifier.unifications;
 
 import com.google.auto.value.AutoValue;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import com.sun.source.tree.MemberReferenceTree;
 import com.sun.source.tree.TreeVisitor;
 import com.sun.tools.javac.tree.JCTree.JCMemberReference;
 import org.jspecify.annotations.Nullable;
 
-/**
- * {@code UTree} representation of a {@code MemberReferenceTree}
- *
- * @author lowasser@google.com (Louis Wasserman)
- */
+/// `UTree` representation of a `MemberReferenceTree`
+///
+/// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UMemberReference extends UExpression implements MemberReferenceTree {
+  private static final long serialVersionUID = 0;
+
   public static UMemberReference create(
       ReferenceMode mode,
       UExpression qualifierExpression,
@@ -60,6 +61,17 @@ abstract class UMemberReference extends UExpression implements MemberReferenceTr
         .flatMap(unifications(getQualifierExpression(), node.getQualifierExpression()))
         .flatMap(unifications(getName(), node.getName()))
         .flatMap(unifications(getTypeArguments(), node.getTypeArguments()));
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(getQualifierExpression(), argTypes, out);
+    collectRequirements(getTypeArguments(), argTypes, out);
+  }
+
+  @Override
+  RootDispatch classifyRootDispatch() {
+    return RootDispatch.ofKind(Kind.MEMBER_REFERENCE);
   }
 
   @Override

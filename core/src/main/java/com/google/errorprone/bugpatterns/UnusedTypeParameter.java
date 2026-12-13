@@ -21,6 +21,7 @@ import static com.google.errorprone.fixes.SuggestedFixes.removeElement;
 import static com.google.errorprone.util.ASTHelpers.findSuperMethods;
 import static com.google.errorprone.util.ASTHelpers.getStartPosition;
 import static com.google.errorprone.util.ASTHelpers.getSymbol;
+import static com.google.errorprone.util.ASTHelpers.hasExplicitSource;
 import static com.google.errorprone.util.ASTHelpers.methodCanBeOverridden;
 
 import com.google.common.collect.ImmutableMultiset;
@@ -42,7 +43,7 @@ import com.sun.tools.javac.code.Symbol.TypeVariableSymbol;
 import com.sun.tools.javac.parser.Tokens.TokenKind;
 import java.util.List;
 
-/** A BugPattern; see the summary. */
+/// A BugPattern; see the summary.
 @BugPattern(
     severity = SeverityLevel.WARNING,
     summary = "This type parameter is unused and can be removed.")
@@ -71,7 +72,13 @@ public final class UnusedTypeParameter extends BugChecker implements Compilation
       }
 
       private void handle(Tree tree, List<? extends TypeParameterTree> typeParameters) {
+        if (!hasExplicitSource(tree, state)) {
+          return;
+        }
         for (TypeParameterTree typeParameter : typeParameters) {
+          if (!hasExplicitSource(typeParameter, state)) {
+            continue;
+          }
           if (usedIdentifiers.count(getSymbol(typeParameter)) == 1) {
             state.reportMatch(
                 describeMatch(

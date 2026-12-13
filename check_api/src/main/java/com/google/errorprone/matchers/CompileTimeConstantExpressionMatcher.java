@@ -25,10 +25,10 @@ import static com.google.errorprone.matchers.Matchers.typeCast;
 import static com.google.errorprone.util.ASTHelpers.constValue;
 import static com.google.errorprone.util.ASTHelpers.getSymbol;
 import static com.google.errorprone.util.ASTHelpers.isConsideredFinal;
+import static com.google.errorprone.util.AnnotationNames.COMPILE_TIME_CONSTANT_ANNOTATION;
 import static javax.lang.model.element.ElementKind.FIELD;
 import static javax.lang.model.element.ElementKind.PARAMETER;
 
-import com.google.errorprone.ClassName;
 import com.google.errorprone.VisitorState;
 import com.google.errorprone.annotations.CompileTimeConstant;
 import com.sun.source.tree.BinaryTree;
@@ -46,44 +46,32 @@ import com.sun.source.util.SimpleTreeVisitor;
 import com.sun.tools.javac.code.Symbol;
 import com.sun.tools.javac.code.Symbol.VarSymbol;
 
-/**
- * A matcher for compile-time-constant expressions.
- *
- * <p>For the purposes of this matcher, a compile-time constant expression is one of the following:
- *
- * <ol>
- *   <li>Any expression for which the Java compiler can determine a constant value at compile time.
- *   <li>The expression consisting of the literal {@code null}.
- *   <li>An expression consisting of a single identifier, where the identifier has the {@link
- *       CompileTimeConstant} annotation and is either:
- *       <ul>
- *         <li>A class field that is declared {@code final}.
- *         <li>A formal parameter of a method or constructor, which is declared {@code final} or is
- *             effectively final.
- *       </ul>
- *   <li>A {@link String} which is formed from the concatenation of other compile-time-constant
- *       {@link String}s.
- *   <li>A switch expression where all case bodies are compile-time constants.
- *   <li>A conditional expression (a ? b : c) where both branches are compile-time constants.
- *   <li>The result of an invocation of one of the following immutable collection factory methods,
- *       where all arguments are compile-time constants:
- *       <ul>
- *         <li>{@code ImmutableList.of(...)}
- *         <li>{@code ImmutableSet.of(...)}
- *         <li>{@code ImmutableMap.of(...)}
- *         <li>{@code ImmutableMultiset.of(...)}
- *         <li>{@code ImmutableSortedSet.of(...)}
- *         <li>{@code ImmutableSortedMap.of(...)}
- *         <li>{@code List.of(...)}
- *         <li>{@code Set.of(...)}
- *         <li>{@code Map.of(...)}
- *       </ul>
- * </ol>
- */
+/// A matcher for compile-time-constant expressions.
+///
+/// For the purposes of this matcher, a compile-time constant expression is one of the following:
+///
+/// 1. Any expression for which the Java compiler can determine a constant value at compile time.
+/// 1. The expression consisting of the literal `null`.
+/// 1. An expression consisting of a single identifier, where the identifier has the
+///    [CompileTimeConstant] annotation and is either:
+///    - A class field that is declared `final`.
+///    - A formal parameter of a method or constructor, which is declared `final` or is effectively
+///      final.
+/// 1. A [String] which is formed from the concatenation of other compile-time-constant [String]s.
+/// 1. A switch expression where all case bodies are compile-time constants.
+/// 1. A conditional expression (a ? b : c) where both branches are compile-time constants.
+/// 1. The result of an invocation of one of the following immutable collection factory methods,
+///    where all arguments are compile-time constants:
+///    - `ImmutableList.of(...)`
+///    - `ImmutableSet.of(...)`
+///    - `ImmutableMap.of(...)`
+///    - `ImmutableMultiset.of(...)`
+///    - `ImmutableSortedSet.of(...)`
+///    - `ImmutableSortedMap.of(...)`
+///    - `List.of(...)`
+///    - `Set.of(...)`
+///    - `Map.of(...)`
 public class CompileTimeConstantExpressionMatcher implements Matcher<ExpressionTree> {
-
-  private static final ClassName COMPILE_TIME_CONSTANT_ANNOTATION =
-      ClassName.of(CompileTimeConstant.class.getName());
 
   private static final Matcher<ExpressionTree> INSTANCE =
       anyOf(
@@ -121,74 +109,78 @@ public class CompileTimeConstantExpressionMatcher implements Matcher<ExpressionT
                   "java.util.Map")
               .named("of"));
 
-  /**
-   * A matcher for {@link ExpressionTree}s for which the java compiler can compute a constant value
-   * (except a literal {@code null}).
-   */
+  /// A matcher for [ExpressionTree]s for which the java compiler can compute a constant value
+  /// (except a literal `null`).
   private static final class ExpressionWithConstValueMatcher implements Matcher<ExpressionTree> {
 
     @Override
     public boolean matches(ExpressionTree tree, VisitorState state) {
-      return tree.accept(
-          new SimpleTreeVisitor<Boolean, Void>() {
-            @Override
-            public Boolean visitConditionalExpression(ConditionalExpressionTree tree, Void unused) {
-              return tree.getTrueExpression().accept(this, null)
-                  && tree.getFalseExpression().accept(this, null);
-            }
+      return tree.accept(new TreeVisitor(state), null);
+    }
 
-            @Override
-            public Boolean visitSwitchExpression(SwitchExpressionTree tree, Void unused) {
-              // This is intentionally quite restrictive: only accept bare values and throws.
-              return tree.getCases().stream()
-                  .allMatch(c ->
-                      c.getCaseKind().equals(CaseKind.RULE)
-                          && (c.getBody().accept(this, null) || c.getBody() instanceof ThrowTree));
-            }
+    private static final class TreeVisitor extends SimpleTreeVisitor<Boolean, Void> {
+      final VisitorState state;
 
-            @Override
-            public Boolean visitMethodInvocation(MethodInvocationTree tree, Void unused) {
-              return IMMUTABLE_FACTORY.matches(tree, state)
-                  && tree.getArguments().stream().allMatch(a -> a.accept(this, null));
-            }
+      private TreeVisitor(VisitorState state) {
+        this.state = state;
+      }
 
-            @Override
-            public Boolean visitBinary(BinaryTree tree, Void unused) {
-              return defaultAction(tree, null)
-                  || (tree.getKind().equals(Kind.PLUS)
-                      && tree.getLeftOperand().accept(this, null)
-                      && tree.getRightOperand().accept(this, null));
-            }
+      @Override
+      public Boolean visitConditionalExpression(ConditionalExpressionTree tree, Void unused) {
+        return tree.getTrueExpression().accept(this, null)
+            && tree.getFalseExpression().accept(this, null);
+      }
 
-            @Override
-            public Boolean visitParenthesized(ParenthesizedTree tree, Void unused) {
-              return tree.getExpression().accept(this, null);
-            }
+      @Override
+      public Boolean visitSwitchExpression(SwitchExpressionTree tree, Void unused) {
+        // This is intentionally quite restrictive: only accept bare values and throws.
+        return tree.getCases().stream()
+            .allMatch(c ->
+                c.getCaseKind().equals(CaseKind.RULE)
+                    && (c.getBody().accept(this, null) || c.getBody() instanceof ThrowTree));
+      }
 
-            @Override
-            protected Boolean defaultAction(Tree node, Void unused) {
-              if (constValue(node) != null) {
-                return true;
-              }
-              if (!(getSymbol(node) instanceof VarSymbol varSymbol)) {
-                return false;
-              }
-              // Check that the symbol is a formal method/constructor parameter or a field.
-              if (varSymbol.getKind() != PARAMETER && varSymbol.getKind() != FIELD) {
-                return false;
-              }
-              // Check that the symbol is final
-              if (!isConsideredFinal(varSymbol)) {
-                return false;
-              }
-              // Check if the symbol has the @CompileTimeConstant annotation.
-              if (hasCompileTimeConstantAnnotation(state, varSymbol)) {
-                return true;
-              }
-              return false;
-            }
-          },
-          null);
+      @Override
+      public Boolean visitMethodInvocation(MethodInvocationTree tree, Void unused) {
+        return IMMUTABLE_FACTORY.matches(tree, state)
+            && tree.getArguments().stream().allMatch(a -> a.accept(this, null));
+      }
+
+      @Override
+      public Boolean visitBinary(BinaryTree tree, Void unused) {
+        return defaultAction(tree, null)
+            || (tree.getKind().equals(Kind.PLUS)
+                && tree.getLeftOperand().accept(this, null)
+                && tree.getRightOperand().accept(this, null));
+      }
+
+      @Override
+      public Boolean visitParenthesized(ParenthesizedTree tree, Void unused) {
+        return tree.getExpression().accept(this, null);
+      }
+
+      @Override
+      protected Boolean defaultAction(Tree node, Void unused) {
+        if (constValue(node) != null) {
+          return true;
+        }
+        if (!(getSymbol(node) instanceof VarSymbol varSymbol)) {
+          return false;
+        }
+        // Check that the symbol is a formal method/constructor parameter or a field.
+        if (varSymbol.getKind() != PARAMETER && varSymbol.getKind() != FIELD) {
+          return false;
+        }
+        // Check that the symbol is final
+        if (!isConsideredFinal(varSymbol)) {
+          return false;
+        }
+        // Check if the symbol has the @CompileTimeConstant annotation.
+        if (hasCompileTimeConstantAnnotation(state, varSymbol)) {
+          return true;
+        }
+        return false;
+      }
     }
   }
 

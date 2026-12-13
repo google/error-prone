@@ -19,18 +19,19 @@ package com.google.errorprone.refaster;
 import static com.google.errorprone.refaster.Unifier.unifications;
 
 import com.google.auto.value.AutoValue;
+import com.google.common.collect.ImmutableMap;
 import com.sun.source.tree.CatchTree;
 import com.sun.source.tree.TreeVisitor;
 import com.sun.tools.javac.tree.JCTree.JCCatch;
 import org.jspecify.annotations.Nullable;
 
-/**
- * {@code UTree} representation of a {@code CatchTree}.
- *
- * @author lowasser@google.com (Louis Wasserman)
- */
+/// `UTree` representation of a `CatchTree`.
+///
+/// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UCatch extends UTree<JCCatch> implements CatchTree {
+  private static final long serialVersionUID = 0;
+
   static UCatch create(UVariableDecl parameter, UBlock block) {
     return new AutoValue_UCatch(parameter, block);
   }
@@ -61,5 +62,11 @@ abstract class UCatch extends UTree<JCCatch> implements CatchTree {
     return getParameter()
         .unify(node.getParameter(), unifier)
         .flatMap(unifications(getBlock(), node.getBlock()));
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(getParameter(), argTypes, out);
+    collectRequirements(getBlock(), argTypes, out);
   }
 }

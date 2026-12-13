@@ -19,17 +19,18 @@ package com.google.errorprone.refaster;
 import static com.google.errorprone.refaster.Unifier.unifications;
 
 import com.google.auto.value.AutoValue;
+import com.google.common.collect.ImmutableMap;
 import com.sun.source.tree.AssignmentTree;
 import com.sun.source.tree.TreeVisitor;
 import com.sun.tools.javac.tree.JCTree.JCAssign;
 
-/**
- * {@link UTree} representation of a {@link AssignmentTree}.
- *
- * @author lowasser@google.com (Louis Wasserman)
- */
+/// [UTree] representation of a [AssignmentTree].
+///
+/// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UAssign extends UExpression implements AssignmentTree {
+  private static final long serialVersionUID = 0;
+
   public static UAssign create(UExpression variable, UExpression expression) {
     return new AutoValue_UAssign(variable, expression);
   }
@@ -60,5 +61,16 @@ abstract class UAssign extends UExpression implements AssignmentTree {
     return getVariable()
         .unify(assign.getVariable(), unifier)
         .flatMap(unifications(getExpression(), assign.getExpression()));
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(getVariable(), argTypes, out);
+    collectRequirements(getExpression(), argTypes, out);
+  }
+
+  @Override
+  RootDispatch classifyRootDispatch() {
+    return RootDispatch.ofKind(Kind.ASSIGNMENT);
   }
 }

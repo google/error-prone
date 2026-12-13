@@ -19,6 +19,7 @@ package com.google.errorprone.bugpatterns;
 import static com.google.errorprone.BugPattern.SeverityLevel.WARNING;
 import static com.google.errorprone.matchers.Description.NO_MATCH;
 import static com.google.errorprone.util.ASTHelpers.getType;
+import static com.google.errorprone.util.ASTHelpers.hasExplicitSource;
 import static com.google.errorprone.util.ASTHelpers.isSubtype;
 
 import com.google.errorprone.BugPattern;
@@ -31,11 +32,9 @@ import com.google.errorprone.util.ASTHelpers;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.MethodTree;
 
-/**
- * Warns against overriding toString() in a Throwable class and suggests getMessage()
- *
- * @author mariasam@google.com (Maria Sam)
- */
+/// Warns against overriding toString() in a Throwable class and suggests getMessage()
+///
+/// @author mariasam@google.com (Maria Sam)
 @BugPattern(
     summary =
         "To return a custom message with a Throwable class, one should "
@@ -45,6 +44,9 @@ public final class OverrideThrowableToString extends BugChecker implements Metho
 
   @Override
   public Description matchMethod(MethodTree methodTree, VisitorState state) {
+    if (!hasExplicitSource(methodTree, state)) {
+      return NO_MATCH;
+    }
     if (!Matchers.toStringMethodDeclaration().matches(methodTree, state)) {
       return NO_MATCH;
     }

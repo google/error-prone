@@ -21,11 +21,9 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
 
-/**
- * Unit tests for {@link TruthAssertExpected} bug pattern.
- *
- * @author ghm@google.com (Graeme Morgan)
- */
+/// Unit tests for [TruthAssertExpected] bug pattern.
+///
+/// @author ghm@google.com (Graeme Morgan)
 @RunWith(JUnit4.class)
 public final class TruthAssertExpectedTest {
   private final CompilationTestHelper compilationHelper =
@@ -65,6 +63,11 @@ final class TruthAssertExpectedPositiveCases {
     assertThat(expected).isEqualTo(foo);
     // BUG: Diagnostic contains: assertThat(foo).isNotEqualTo(expected)
     assertThat(expected).isNotEqualTo(foo);
+
+    // BUG: Diagnostic contains:
+    assertThat(expected).isSameInstanceAs(foo);
+    // BUG: Diagnostic contains:
+    assertThat(expected).isNotSameInstanceAs(foo);
 
     // BUG: Diagnostic contains: assertWithMessage("reversed!").that(actual).isEqualTo(expected)
     assertWithMessage("reversed!").that(expected).isEqualTo(actual);

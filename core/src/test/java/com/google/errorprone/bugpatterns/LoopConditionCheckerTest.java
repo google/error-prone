@@ -21,7 +21,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
 
-/** {@link LoopConditionChecker}Test */
+/// [LoopConditionChecker]Test
 @RunWith(JUnit4.class)
 public class LoopConditionCheckerTest {
 
@@ -192,6 +192,72 @@ public class LoopConditionCheckerTest {
 
               void g() {
                 i++;
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void parenthesized() {
+    compilationTestHelper
+        .addSourceLines(
+            "Test.java",
+            """
+            class Test {
+              void f() {
+                for (int i = 0; i < 10; (i)++) {
+                  System.err.println(i);
+                }
+                // BUG: Diagnostic contains: condition variable(s) never modified in loop body: i
+                for (int i = 0; (i < 10); ) {}
+                int j = 0;
+                // BUG: Diagnostic contains: condition variable(s) never modified in loop body: j
+                while (j < 10) {}
+                // BUG: Diagnostic contains: condition variable(s) never modified in loop body: j
+                while ((j < 10)) {}
+                while ((j < 10)) {
+                  (j)++;
+                }
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void doWhileIgnored() {
+    compilationTestHelper
+        .addSourceLines(
+            "Test.java",
+            """
+            class Test {
+              void f(boolean all) {
+                do {} while (all);
+                do {} while ((all));
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void parenthesizedConditionsDisabled() {
+    compilationTestHelper
+        .setArgs("-XepOpt:LoopConditionChecker:ParenthesizedConditions=false")
+        .addSourceLines(
+            "Test.java",
+            """
+            class Test {
+              void f() {
+                for (int i = 0; i < 10; (i)++) {
+                  System.err.println(i);
+                }
+                // BUG: Diagnostic contains: condition variable(s) never modified in loop body: i
+                for (int i = 0; i < 10; ) {}
+                for (int i = 0; (i < 10); ) {}
+                int j = 0;
+                while (j < 10) {}
               }
             }
             """)

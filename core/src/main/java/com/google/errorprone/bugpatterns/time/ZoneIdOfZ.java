@@ -34,11 +34,9 @@ import com.google.errorprone.matchers.Matcher;
 import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.MethodInvocationTree;
 
-/**
- * This checker bans calls to {@code ZoneId.of("Z")} in favor of {@link java.time.ZoneOffset#UTC}.
- *
- * @author kak@google.com (Kurt Alfred Kluever)
- */
+/// This checker bans calls to `ZoneId.of("Z")` in favor of [java.time.ZoneOffset#UTC].
+///
+/// @author kak@google.com (Kurt Alfred Kluever)
 @BugPattern(
     summary = "Use ZoneOffset.UTC instead of ZoneId.of(\"Z\").",
     explanation =
@@ -51,7 +49,7 @@ public final class ZoneIdOfZ extends BugChecker implements MethodInvocationTreeM
   private static final Matcher<ExpressionTree> ZONE_ID_OF =
       allOf(
           staticMethod().onClass("java.time.ZoneId").named("of"),
-          not(anyOf(packageStartsWith("java."), packageStartsWith("tck.java."))));
+          not(anyOf(packageStartsWith("java"), packageStartsWith("tck.java"))));
 
   @Override
   public Description matchMethodInvocation(MethodInvocationTree tree, VisitorState state) {

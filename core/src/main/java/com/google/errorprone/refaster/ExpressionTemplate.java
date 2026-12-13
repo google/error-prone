@@ -31,6 +31,7 @@ import com.google.errorprone.refaster.annotation.AlsoNegation;
 import com.google.errorprone.refaster.annotation.UseImportPolicy;
 import com.sun.source.tree.ConditionalExpressionTree;
 import com.sun.source.tree.Tree;
+import com.sun.source.util.TreePath;
 import com.sun.source.util.TreeScanner;
 import com.sun.tools.javac.api.JavacTrees;
 import com.sun.tools.javac.code.Type;
@@ -60,14 +61,14 @@ import java.util.Optional;
 import java.util.logging.Logger;
 import org.jspecify.annotations.Nullable;
 
-/**
- * Implementation of a template to match and replace an expression anywhere in an AST.
- *
- * @author lowasser@google.com (Louis Wasserman)
- */
+/// Implementation of a template to match and replace an expression anywhere in an AST.
+///
+/// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 public abstract class ExpressionTemplate extends Template<ExpressionTemplateMatch>
     implements Unifiable<JCExpression> {
+  private static final long serialVersionUID = 0;
+
   private static final Logger logger = Logger.getLogger(ExpressionTemplate.class.toString());
 
   public static ExpressionTemplate create(UExpression expression, UType returnType) {
@@ -134,13 +135,32 @@ public abstract class ExpressionTemplate extends Template<ExpressionTemplateMatc
         returnType());
   }
 
-  /** Returns the matches of this template against the specified target AST. */
+  /// Returns the matches of this template against the specified target AST.
   @Override
   public Iterable<ExpressionTemplateMatch> match(
       JCTree target, Context context, JCCompilationUnit compilationUnit) {
     if (target instanceof JCExpression targetExpr) {
       Optional<Unifier> unifier =
-          unify(targetExpr, new Unifier(context, compilationUnit)).findFirst();
+          unify(
+                  targetExpr,
+                  new Unifier(context, compilationUnit, expressionArgumentTypes(), autoboxing()))
+              .findFirst();
+      if (unifier.isPresent()) {
+        return ImmutableList.of(new ExpressionTemplateMatch(targetExpr, unifier.get()));
+      }
+    }
+    return ImmutableList.of();
+  }
+
+  @Override
+  Iterable<ExpressionTemplateMatch> match(
+      JCTree target, Unifier.MatchContext matchContext, @Nullable TreePath currentPath) {
+    if (target instanceof JCExpression targetExpr) {
+      Optional<Unifier> unifier =
+          unify(
+                  targetExpr,
+                  new Unifier(matchContext, currentPath, expressionArgumentTypes(), autoboxing()))
+              .findFirst();
       if (unifier.isPresent()) {
         return ImmutableList.of(new ExpressionTemplateMatch(targetExpr, unifier.get()));
       }
@@ -152,11 +172,9 @@ public abstract class ExpressionTemplate extends Template<ExpressionTemplateMatc
     return b == null || b;
   }
 
-  /**
-   * Placeholders' verification step only checks that they use variables that haven't *yet* been
-   * matched to another local variable. This scanner reruns the verification step for the whole
-   * tree, returning false if a violation was found, and true or null otherwise.
-   */
+  /// Placeholders' verification step only checks that they use variables that haven't *yet* been
+  /// matched to another local variable. This scanner reruns the verification step for the whole
+  /// tree, returning false if a violation was found, and true or null otherwise.
   static final TreeScanner<Boolean, Unifier> PLACEHOLDER_VERIFIER =
       new TreeScanner<Boolean, Unifier>() {
         @Override
@@ -230,10 +248,8 @@ public abstract class ExpressionTemplate extends Template<ExpressionTemplateMatc
             });
   }
 
-  /**
-   * Generates a {@link SuggestedFix} replacing the specified match (usually of another template)
-   * with this template.
-   */
+  /// Generates a [SuggestedFix] replacing the specified match (usually of another template) with
+  /// this template.
   @Override
   public Fix replace(ExpressionTemplateMatch match) {
     Inliner inliner = match.createInliner();
@@ -254,10 +270,8 @@ public abstract class ExpressionTemplate extends Template<ExpressionTemplateMatc
     return addImports(inliner, fix);
   }
 
-  /**
-   * Returns the precedence level appropriate for unambiguously printing leaf as a subexpression of
-   * its parent.
-   */
+  /// Returns the precedence level appropriate for unambiguously printing leaf as a subexpression of
+  /// its parent.
   private static int getPrecedence(JCTree leaf, Inliner inliner) {
     JCCompilationUnit comp = inliner.compilationUnit();
     JCTree parent =

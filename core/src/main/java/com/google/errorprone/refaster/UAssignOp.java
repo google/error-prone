@@ -21,18 +21,19 @@ import static com.google.errorprone.refaster.Unifier.unifications;
 
 import com.google.auto.value.AutoValue;
 import com.google.common.collect.ImmutableBiMap;
+import com.google.common.collect.ImmutableMap;
 import com.sun.source.tree.CompoundAssignmentTree;
 import com.sun.source.tree.TreeVisitor;
 import com.sun.tools.javac.tree.JCTree;
 import com.sun.tools.javac.tree.JCTree.JCAssignOp;
 
-/**
- * {@link UTree} representation of a {@link CompoundAssignmentTree}.
- *
- * @author lowasser@google.com (Louis Wasserman)
- */
+/// [UTree] representation of a [CompoundAssignmentTree].
+///
+/// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UAssignOp extends UExpression implements CompoundAssignmentTree {
+  private static final long serialVersionUID = 0;
+
   private static final ImmutableBiMap<Kind, JCTree.Tag> TAG =
       ImmutableBiMap.<Kind, JCTree.Tag>builder()
           .put(Kind.PLUS_ASSIGNMENT, JCTree.Tag.PLUS_ASG)
@@ -85,5 +86,16 @@ abstract class UAssignOp extends UExpression implements CompoundAssignmentTree {
     return Choice.condition(getKind() == assignOp.getKind(), unifier)
         .flatMap(unifications(getVariable(), assignOp.getVariable()))
         .flatMap(unifications(getExpression(), assignOp.getExpression()));
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(getVariable(), argTypes, out);
+    collectRequirements(getExpression(), argTypes, out);
+  }
+
+  @Override
+  RootDispatch classifyRootDispatch() {
+    return RootDispatch.ofKind(getKind());
   }
 }

@@ -29,9 +29,7 @@ import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
 import org.mockito.ArgumentMatchers;
 
-/**
- * @author alexeagle@google.com (Alex Eagle)
- */
+/// @author alexeagle@google.com (Alex Eagle)
 @RunWith(JUnit4.class)
 public class AppliedFixTest {
 
@@ -91,6 +89,24 @@ public class AppliedFixTest {
             .build();
     assertThat(fix.getImportsToAdd()).containsExactly("import foo.bar.Outer.Inner");
     assertThat(fix.getImportsToRemove()).containsExactly("import foo.bar.Old.Nested");
+  }
+
+  @Test
+  public void addAndRemoveStaticImportWithClassName() {
+    SuggestedFix fix =
+        SuggestedFix.builder()
+            .addStaticImport(ClassName.of("foo.bar.Outer$Inner"), "myMethod")
+            .removeStaticImport(ClassName.of("foo.bar.Old$Nested"), "OLD_FIELD")
+            .build();
+    assertThat(fix.getImportsToAdd()).containsExactly("import static foo.bar.Outer.Inner.myMethod");
+    assertThat(fix.getImportsToRemove())
+        .containsExactly("import static foo.bar.Old.Nested.OLD_FIELD");
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> SuggestedFix.builder().addStaticImport(ClassName.of("foo.bar.Baz"), ""));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> SuggestedFix.builder().removeStaticImport(ClassName.of("foo.bar.Baz"), ""));
   }
 
   @Test

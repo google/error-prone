@@ -17,13 +17,22 @@ package com.google.errorprone.refaster;
 import com.sun.source.tree.ExpressionTree;
 import com.sun.tools.javac.tree.JCTree.JCExpression;
 
-/**
- * {@link UTree} version of {@link ExpressionTree}.
- *
- * @author lowasser@google.com (Louis Wasserman)
- */
+/// [UTree] version of [ExpressionTree].
+///
+/// @author lowasser@google.com (Louis Wasserman)
 public abstract class UExpression extends UTree<JCExpression> implements ExpressionTree {
+  private static final long serialVersionUID = 0;
+
   public UExpression negate() {
     return UUnary.create(Kind.LOGICAL_COMPLEMENT, this);
+  }
+
+  /**
+   * Classifies which AST node kinds (and method names) this expression can match at template root.
+   *
+   * <p>Defaults to wildcard so unimplemented or newly added expression types fail safe.
+   */
+  RootDispatch classifyRootDispatch() {
+    return RootDispatch.wildcardDispatch();
   }
 }

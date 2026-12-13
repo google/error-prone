@@ -19,6 +19,7 @@ import static com.google.errorprone.refaster.Unifier.unifyList;
 
 import com.google.auto.value.AutoValue;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import com.sun.source.tree.TreeVisitor;
 import com.sun.source.tree.TryTree;
 import com.sun.tools.javac.tree.JCTree;
@@ -26,13 +27,13 @@ import com.sun.tools.javac.tree.JCTree.JCBlock;
 import com.sun.tools.javac.tree.JCTree.JCTry;
 import org.jspecify.annotations.Nullable;
 
-/**
- * {@code UTree} representation of a {@code TryTree}.
- *
- * @author lowasser@google.com (Louis Wasserman)
- */
+/// `UTree` representation of a `TryTree`.
+///
+/// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UTry extends USimpleStatement implements TryTree {
+  private static final long serialVersionUID = 0;
+
   static UTry create(
       Iterable<? extends UTree<?>> resources,
       UBlock block,
@@ -75,7 +76,7 @@ abstract class UTry extends USimpleStatement implements TryTree {
             inlineFinallyBlock(inliner));
   }
 
-  /** Skips the finally block if the result would be empty. */
+  /// Skips the finally block if the result would be empty.
   private @Nullable JCBlock inlineFinallyBlock(Inliner inliner)
       throws CouldNotResolveImportException {
     if (getFinallyBlock() != null) {
@@ -93,5 +94,18 @@ abstract class UTry extends USimpleStatement implements TryTree {
         .flatMap(unifications(getBlock(), node.getBlock()))
         .flatMap(unifications(getCatches(), node.getCatches()))
         .flatMap(unifications(getFinallyBlock(), node.getFinallyBlock()));
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(getResources(), argTypes, out);
+    collectRequirements(getBlock(), argTypes, out);
+    collectRequirements(getCatches(), argTypes, out);
+    collectRequirements(getFinallyBlock(), argTypes, out);
+  }
+
+  @Override
+  Kind requiredStatementKind() {
+    return Kind.TRY;
   }
 }

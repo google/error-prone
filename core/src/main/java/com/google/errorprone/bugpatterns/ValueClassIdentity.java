@@ -20,12 +20,11 @@ import static com.google.errorprone.BugPattern.SeverityLevel.ERROR;
 import static com.google.errorprone.matchers.Matchers.anyOf;
 import static com.google.errorprone.matchers.method.MethodMatchers.instanceMethod;
 import static com.google.errorprone.matchers.method.MethodMatchers.staticMethod;
-import static com.google.errorprone.suppliers.Suppliers.JAVA_LANG_BOOLEAN_TYPE;
-import static com.google.errorprone.util.ASTHelpers.isSameType;
 
 import com.google.common.base.Enums;
 import com.google.common.collect.ImmutableSet;
 import com.google.errorprone.BugPattern;
+import com.google.errorprone.ClassName;
 import com.google.errorprone.VisitorState;
 import com.google.errorprone.bugpatterns.BugChecker.MethodInvocationTreeMatcher;
 import com.google.errorprone.bugpatterns.BugChecker.NewClassTreeMatcher;
@@ -45,7 +44,7 @@ import java.util.List;
 import javax.lang.model.element.Modifier;
 import org.jspecify.annotations.Nullable;
 
-/** Checks for reliance on identity semantics of value-based classes. */
+/// Checks for reliance on identity semantics of value-based classes.
 @BugPattern(
     summary =
         "Value-based classes do not have identity; relying on identity semantics (such as"
@@ -62,12 +61,10 @@ public class ValueClassIdentity extends BugChecker
   private static final Supplier<Type> IDENTITY_HASH_MAP_TYPE =
       Suppliers.typeFromString("java.util.IdentityHashMap");
 
-  /**
-   * Value-based classes defined in standard libraries (e.g. {@code java.util}, {@code java.time},
-   * {@code java.lang}) that are migrating to value objects in Valhalla / JEP 401. This explicit set
-   * is checked in addition to the {@code @jdk.internal.ValueBased} annotation for environments or
-   * older JDK versions where the annotation is not present or visible on the classpath.
-   */
+  /// Value-based classes defined in standard libraries (e.g. `java.util`, `java.time`, `java.lang`)
+  /// that are migrating to value objects in Valhalla / JEP 401. This explicit set is checked in
+  /// addition to the `@jdk.internal.ValueBased` annotation for environments or older JDK versions
+  /// where the annotation is not present or visible on the classpath.
   private static final ImmutableSet<String> VALUE_CLASSES_BESIDES_PRIMITIVE_WRAPPERS =
       ImmutableSet.of(
           // keep-sorted start
@@ -138,37 +135,26 @@ public class ValueClassIdentity extends BugChecker
   @Override
   public Description matchNewClass(NewClassTree tree, VisitorState state) {
     Type type = ASTHelpers.getType(tree);
-    if (checkSupertypeIdentity(
-        type, REFERENCE_TYPE.get(state), /* alsoCheckSecondTypeArgExceptBoolean= */ false, state)) {
+    if (checkSupertypeIdentity(type, REFERENCE_TYPE.get(state), state)) {
       return buildDescription(tree)
           .setMessage(
               message("using a value-based class as a referent type in Reference is unsafe."))
           .build();
     }
-    if (checkSupertypeIdentity(
-        type,
-        WEAK_HASH_MAP_TYPE.get(state),
-        /* alsoCheckSecondTypeArgExceptBoolean= */ false,
-        state)) {
+    if (checkSupertypeIdentity(type, WEAK_HASH_MAP_TYPE.get(state), state)) {
       return buildDescription(tree)
           .setMessage(message("using a value-based class key in WeakHashMap is unsafe."))
           .build();
     }
-    if (checkSupertypeIdentity(
-        type,
-        IDENTITY_HASH_MAP_TYPE.get(state),
-        /* alsoCheckSecondTypeArgExceptBoolean= */ true,
-        state)) {
+    if (checkSupertypeIdentity(type, IDENTITY_HASH_MAP_TYPE.get(state), state)) {
       return buildDescription(tree)
-          .setMessage(
-              message("using a value-based class as a key or value in IdentityHashMap is unsafe."))
+          .setMessage(message("using a value-based class key in IdentityHashMap is unsafe."))
           .build();
     }
     return Description.NO_MATCH;
   }
 
-  private static boolean checkSupertypeIdentity(
-      Type type, Type superType, boolean alsoCheckSecondTypeArgExceptBoolean, VisitorState state) {
+  private static boolean checkSupertypeIdentity(Type type, Type superType, VisitorState state) {
     if (superType == null || !ASTHelpers.isSubtype(type, superType, state)) {
       return false;
     }
@@ -176,11 +162,7 @@ public class ValueClassIdentity extends BugChecker
     if (typeArgs.isEmpty()) {
       return false;
     }
-    return isValueClass(typeArgs.get(0), state)
-        || (alsoCheckSecondTypeArgExceptBoolean
-            && typeArgs.size() >= 2
-            && isValueClass(typeArgs.get(1), state)
-            && !isSameType(typeArgs.get(1), JAVA_LANG_BOOLEAN_TYPE.get(state), state));
+    return isValueClass(typeArgs.get(0), state);
   }
 
   @Override
@@ -271,7 +253,9 @@ public class ValueClassIdentity extends BugChecker
     return (VALUE_MODIFIER != null
             && sym.getModifiers().contains(VALUE_MODIFIER)
             && !sym.getModifiers().contains(Modifier.ABSTRACT))
-        || ASTHelpers.hasAnnotation(sym, "jdk.internal.ValueBased", state)
+        || ASTHelpers.hasAnnotation(sym, VALUE_BASED, state)
         || VALUE_CLASSES_BESIDES_PRIMITIVE_WRAPPERS.contains(sym.getQualifiedName().toString());
   }
+
+  private static final ClassName VALUE_BASED = ClassName.of("jdk.internal.ValueBased");
 }

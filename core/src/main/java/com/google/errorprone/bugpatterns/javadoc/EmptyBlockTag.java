@@ -18,7 +18,7 @@ package com.google.errorprone.bugpatterns.javadoc;
 
 import static com.google.errorprone.BugPattern.LinkType.CUSTOM;
 import static com.google.errorprone.BugPattern.SeverityLevel.WARNING;
-import static com.google.errorprone.bugpatterns.javadoc.Utils.diagnosticPosition;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.diagnosticPosition;
 
 import com.google.errorprone.BugPattern;
 import com.google.errorprone.VisitorState;
@@ -41,12 +41,9 @@ import com.sun.source.util.DocTreePath;
 import com.sun.source.util.DocTreePathScanner;
 import java.util.List;
 
-/**
- * Matches block tags ({@literal @}param, {@literal @}return, {@literal @}throws,
- * {@literal @}deprecated) with an empty description.
- *
- * @author andrewash@google.com (Andrew Ash)
- */
+/// Matches block tags (`@param`, `@return`, `@throws`, `@deprecated`) with an empty description.
+///
+/// @author andrewash@google.com (Andrew Ash)
 @BugPattern(
     summary =
         "A block tag (@param, @return, @throws, @deprecated) has an empty description. Block tags"
@@ -78,7 +75,7 @@ public final class EmptyBlockTag extends BugChecker
   }
 
   private void checkForEmptyBlockTags(VisitorState state) {
-    DocTreePath path = Utils.getDocTreePath(state);
+    DocTreePath path = JavadocUtils.getDocTreePath(state);
     if (path != null) {
       new EmptyBlockTagChecker(state).scan(path, null);
     }
@@ -125,7 +122,7 @@ public final class EmptyBlockTag extends BugChecker
                 // the check which requires a @deprecated tag for @Deprecated elements.
                 blockTagTree.getTagName().equals("deprecated")
                     ? SuggestedFix.emptyFix()
-                    : Utils.replace(blockTagTree, "", state)));
+                    : JavadocUtils.replaceDocTree(blockTagTree, "", state)));
       }
     }
   }

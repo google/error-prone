@@ -33,11 +33,11 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
 
-/** Tests for {@link UnusedReturnValueMatcher}. */
+/// Tests for [UnusedReturnValueMatcher].
 @RunWith(JUnit4.class)
 public final class UnusedReturnValueMatcherTest {
 
-  /** Checker using {@link UnusedReturnValueMatcher}. */
+  /// Checker using [UnusedReturnValueMatcher].
   @BugPattern(severity = WARNING, summary = "bad")
   public static class Checker extends BugChecker
       implements MethodInvocationTreeMatcher, NewClassTreeMatcher, MemberReferenceTreeMatcher {
@@ -123,6 +123,12 @@ public final class UnusedReturnValueMatcherTest {
                 run(() -> instanceMethod());
                 // BUG: Diagnostic contains: bad
                 run(() -> this.instanceMethod());
+                // BUG: Diagnostic contains: bad
+                new Test();
+                // BUG: Diagnostic contains: bad
+                run(Test::new);
+                // BUG: Diagnostic contains: bad
+                run(() -> new Test());
               }
             }
             """)
@@ -140,6 +146,14 @@ public final class UnusedReturnValueMatcherTest {
             import java.util.function.Supplier;
 
             public class Test {
+              Test() {
+                super();
+              }
+
+              Test(int x) {
+                this();
+              }
+
               interface Foo {
                 String bar();
 
@@ -287,7 +301,7 @@ public final class UnusedReturnValueMatcherTest {
         .doTest();
   }
 
-  /** {@link Checker} with {@code allowInExceptionTesting = false}. */
+  /// [Checker] with `allowInExceptionTesting = false`.
   @BugPattern(severity = WARNING, summary = "bad")
   public static class NotAllowedInExceptionTesting extends Checker {
     @Override

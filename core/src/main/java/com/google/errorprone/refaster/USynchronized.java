@@ -19,17 +19,18 @@ package com.google.errorprone.refaster;
 import static com.google.errorprone.refaster.Unifier.unifications;
 
 import com.google.auto.value.AutoValue;
+import com.google.common.collect.ImmutableMap;
 import com.sun.source.tree.SynchronizedTree;
 import com.sun.source.tree.TreeVisitor;
 import com.sun.tools.javac.tree.JCTree.JCSynchronized;
 
-/**
- * {@link UTree} representation of a {@link SynchronizedTree}.
- *
- * @author lowasser@google.com (Louis Wasserman)
- */
+/// [UTree] representation of a [SynchronizedTree].
+///
+/// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class USynchronized extends USimpleStatement implements SynchronizedTree {
+  private static final long serialVersionUID = 0;
+
   public static USynchronized create(UExpression expression, UBlock block) {
     return new AutoValue_USynchronized(expression, block);
   }
@@ -62,5 +63,16 @@ abstract class USynchronized extends USimpleStatement implements SynchronizedTre
     return getExpression()
         .unify(synced.getExpression(), unifier)
         .flatMap(unifications(getBlock(), synced.getBlock()));
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(getExpression(), argTypes, out);
+    collectRequirements(getBlock(), argTypes, out);
+  }
+
+  @Override
+  Kind requiredStatementKind() {
+    return Kind.SYNCHRONIZED;
   }
 }

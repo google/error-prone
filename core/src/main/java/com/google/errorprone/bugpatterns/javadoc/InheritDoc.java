@@ -17,7 +17,7 @@
 package com.google.errorprone.bugpatterns.javadoc;
 
 import static com.google.errorprone.BugPattern.SeverityLevel.WARNING;
-import static com.google.errorprone.bugpatterns.javadoc.Utils.diagnosticPosition;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.diagnosticPosition;
 import static com.google.errorprone.util.ASTHelpers.findSuperMethods;
 import static com.google.errorprone.util.ASTHelpers.getSymbol;
 
@@ -38,11 +38,9 @@ import com.sun.source.util.DocTreePathScanner;
 import com.sun.source.util.SimpleTreeVisitor;
 import com.sun.tools.javac.code.Symbol.MethodSymbol;
 
-/**
- * Matches invalid usage of {@literal @inheritDoc}.
- *
- * @author ghm@google.com (Graeme Morgan)
- */
+/// Matches invalid usage of `{@inheritDoc}`.
+///
+/// @author ghm@google.com (Graeme Morgan)
 @BugPattern(
     summary = "Invalid use of @inheritDoc.",
     severity = WARNING,
@@ -67,7 +65,7 @@ public final class InheritDoc extends BugChecker
   }
 
   private Description handle(VisitorState state) {
-    DocTreePath path = Utils.getDocTreePath(state);
+    DocTreePath path = JavadocUtils.getDocTreePath(state);
     if (path != null) {
       new InheritDocChecker(state).scan(path, null);
     }

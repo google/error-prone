@@ -37,10 +37,8 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.time.Instant;
 import java.time.ZoneId;
-import java.time.temporal.TemporalAccessor;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Calendar;
 import java.util.Collection;
 import java.util.Date;
 import java.util.Deque;
@@ -65,14 +63,12 @@ import java.util.stream.Stream;
 import javax.lang.model.type.TypeKind;
 import org.jspecify.annotations.Nullable;
 
-/** Utilities for validating format strings. */
+/// Utilities for validating format strings.
 public final class FormatStringValidation {
 
-  /**
-   * Description of an incorrect format method call.
-   *
-   * @param message A human-readable diagnostic message.
-   */
+  /// Description of an incorrect format method call.
+  ///
+  /// @param message A human-readable diagnostic message.
   public record ValidationResult(String message) {
     public static ValidationResult create(String message) {
       return new ValidationResult(message);
@@ -143,11 +139,8 @@ public final class FormatStringValidation {
         .orElse(null);
   }
 
-  /**
-   * Return an instance of the given type if it receives special handling by {@code String.format}.
-   * For example, an instance of {@link Integer} will be returned for an input of type {@code int}
-   * or {@link Integer}.
-   */
+  /// Return an instance of the given type if it receives special handling by `String.format`. For
+  /// example, an instance of [Integer] will be returned for an input of type `int` or [Integer].
   private static @Nullable Object getInstance(Tree tree, VisitorState state) {
     Object value = ASTHelpers.constValue(tree);
     if (value != null) {
@@ -300,13 +293,14 @@ public final class FormatStringValidation {
 
   private FormatStringValidation() {}
 
-  private static final ClassName BIG_DECIMAL = ClassName.of(BigDecimal.class.getName());
-  private static final ClassName BIG_INTEGER = ClassName.of(BigInteger.class.getName());
-  private static final ClassName NUMBER = ClassName.of(Number.class.getName());
-  private static final ClassName DATE = ClassName.of(Date.class.getName());
-  private static final ClassName CALENDAR = ClassName.of(Calendar.class.getName());
-  private static final ClassName INSTANT = ClassName.of(Instant.class.getName());
-  private static final ClassName TEMPORAL_ACCESSOR = ClassName.of(TemporalAccessor.class.getName());
+  private static final ClassName BIG_DECIMAL = ClassName.of("java.math.BigDecimal");
+  private static final ClassName BIG_INTEGER = ClassName.of("java.math.BigInteger");
+  private static final ClassName NUMBER = ClassName.of("java.lang.Number");
+  private static final ClassName DATE = ClassName.of("java.util.Date");
+  private static final ClassName CALENDAR = ClassName.of("java.util.Calendar");
+  private static final ClassName INSTANT = ClassName.of("java.time.Instant");
+  private static final ClassName TEMPORAL_ACCESSOR =
+      ClassName.of("java.time.temporal.TemporalAccessor");
   private static final ClassName COM_GOOGLE_COMMON_FLOGGER_LAZYARG =
       ClassName.of("com.google.common.flogger.LazyArg");
 }

@@ -41,7 +41,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
 
-/** Tests for {@link MoreAnnotations}. */
+/// Tests for [MoreAnnotations].
 @RunWith(JUnit4.class)
 public class MoreAnnotationsTest extends CompilerBasedAbstractTest {
 
@@ -157,6 +157,46 @@ public class MoreAnnotationsTest extends CompilerBasedAbstractTest {
                       MoreAnnotations.asElement(anno.get()).getSimpleName().contentEquals("MyAnno"))
                   .isTrue();
               assertThat(MoreAnnotations.getStringValue(anno.get(), "strVal")).hasValue("method");
+            }
+            return super.visitMethod(tree, state);
+          }
+        });
+    assertThat(verified.get()).isTrue();
+  }
+
+  @Test
+  public void getAnnotation_nestedBinaryAndCanonicalNames() {
+    writeFile(
+        "Outer.java",
+        """
+        package pkg;
+
+        public class Outer {
+          public @interface NestedAnno {
+            String value();
+          }
+
+          @NestedAnno("hi")
+          public void testMethod() {}
+        }
+        """);
+
+    AtomicBoolean verified = new AtomicBoolean(false);
+    assertCompiles(
+        new Scanner() {
+          @Override
+          public Void visitMethod(MethodTree tree, VisitorState state) {
+            MethodSymbol sym = ASTHelpers.getSymbol(tree);
+            if (sym.getSimpleName().contentEquals("testMethod")) {
+              assertThat(MoreAnnotations.getAnnotation(sym, "pkg.Outer$NestedAnno")).isPresent();
+              assertThat(MoreAnnotations.getAnnotation(sym, "pkg.Outer.NestedAnno")).isPresent();
+              assertThat(MoreAnnotations.getAnnotation(sym, ClassName.of("pkg.Outer$NestedAnno")))
+                  .isPresent();
+              assertThat(MoreAnnotations.getStringValue(sym, "pkg.Outer$NestedAnno"))
+                  .hasValue("hi");
+              assertThat(MoreAnnotations.getStringValue(sym, "pkg.Outer.NestedAnno"))
+                  .hasValue("hi");
+              verified.set(true);
             }
             return super.visitMethod(tree, state);
           }

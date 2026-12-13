@@ -26,6 +26,7 @@ import static com.google.errorprone.fixes.SuggestedFixes.renameClassWithUses;
 import static com.google.errorprone.fixes.SuggestedFixes.renameMethodWithInvocations;
 import static com.google.errorprone.fixes.SuggestedFixes.renameVariable;
 import static com.google.errorprone.matchers.Description.NO_MATCH;
+import static com.google.errorprone.matchers.JUnitMatchers.JUNIT4_IGNORE_ANNOTATION;
 import static com.google.errorprone.matchers.JUnitMatchers.TEST_CASE;
 import static com.google.errorprone.util.ASTHelpers.annotationsAmong;
 import static com.google.errorprone.util.ASTHelpers.canBeRemoved;
@@ -66,7 +67,7 @@ import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.Modifier;
 import org.safere.Pattern;
 
-/** Flags a few ways in which member names may violate the style guide. */
+/// Flags a few ways in which member names may violate the style guide.
 @BugPattern(
     severity = WARNING,
     summary = "Methods and non-static variables should be named in lowerCamelCase",
@@ -143,7 +144,7 @@ public final class IdentifierName extends BugChecker
       return NO_MATCH;
     }
     // It is a surprisingly common error to replace @Test with @Ignore to ignore a test.
-    if (hasAnnotation(symbol, "org.junit.Ignore", state)) {
+    if (hasAnnotation(symbol, JUNIT4_IGNORE_ANNOTATION, state)) {
       return NO_MATCH;
     }
     if (!findSuperMethods(symbol, state.getTypes()).isEmpty()) {

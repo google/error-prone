@@ -21,17 +21,18 @@ import static com.google.errorprone.refaster.Unifier.unifyList;
 import com.google.auto.value.AutoValue;
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import com.sun.source.tree.TreeVisitor;
 import com.sun.source.tree.UnionTypeTree;
 import com.sun.tools.javac.tree.JCTree.JCTypeUnion;
 
-/**
- * {@code UTree} representation of {@code UnionTypeTree}.
- *
- * @author lowasser@google.com (Louis Wasserman)
- */
+/// `UTree` representation of `UnionTypeTree`.
+///
+/// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UUnionType extends UExpression implements UnionTypeTree {
+  private static final long serialVersionUID = 0;
+
   @VisibleForTesting
   static UUnionType create(UExpression... typeAlternatives) {
     return create(ImmutableList.copyOf(typeAlternatives));
@@ -62,5 +63,15 @@ abstract class UUnionType extends UExpression implements UnionTypeTree {
   @Override
   public Choice<Unifier> visitUnionType(UnionTypeTree node, Unifier unifier) {
     return unifyList(unifier, getTypeAlternatives(), node.getTypeAlternatives());
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(getTypeAlternatives(), argTypes, out);
+  }
+
+  @Override
+  RootDispatch classifyRootDispatch() {
+    return RootDispatch.ofKind(Kind.UNION_TYPE);
   }
 }

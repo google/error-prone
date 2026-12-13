@@ -18,6 +18,7 @@ package com.google.errorprone.bugpatterns.inject.dagger;
 
 import static com.google.errorprone.BugPattern.SeverityLevel.ERROR;
 import static com.google.errorprone.bugpatterns.nullness.NullnessUtils.hasDefinitelyNullBranch;
+import static com.google.errorprone.matchers.InjectMatchers.DAGGER_PROVIDES_ANNOTATION;
 import static com.google.errorprone.util.ASTHelpers.findEnclosingMethod;
 
 import com.google.common.collect.ImmutableSet;
@@ -38,10 +39,7 @@ import com.sun.source.tree.Tree.Kind;
 import com.sun.tools.javac.code.Symbol.MethodSymbol;
 import javax.inject.Inject;
 
-/**
- * Bug checker for null-returning methods annotated with {@code @Provides} but not
- * {@code @Nullable}.
- */
+/// Bug checker for null-returning methods annotated with `@Provides` but not `@Nullable`.
 @BugPattern(
     name = "DaggerProvidesNull",
     summary = "Dagger @Provides methods may not return null unless annotated with @Nullable",
@@ -57,11 +55,9 @@ public class ProvidesNull extends BugChecker implements ReturnTreeMatcher {
         flags.getBoolean("ProvidesNull:CheckDefinitelyNullBranch").orElse(true);
   }
 
-  /**
-   * Matches explicit "return null" statements in methods annotated with {@code @Provides} but not
-   * {@code @Nullable}. Suggests either annotating the method with {@code @Nullable} or throwing a
-   * {@link RuntimeException} instead.
-   */
+  /// Matches explicit "return null" statements in methods annotated with `@Provides` but not
+  /// `@Nullable`. Suggests either annotating the method with `@Nullable` or throwing a
+  /// [RuntimeException] instead.
   // TODO(eaftan): Use nullness dataflow analysis when it's ready
   @Override
   public Description matchReturn(ReturnTree returnTree, VisitorState state) {
@@ -88,7 +84,7 @@ public class ProvidesNull extends BugChecker implements ReturnTreeMatcher {
     MethodSymbol enclosingMethodSym = ASTHelpers.getSymbol(enclosingMethod);
 
     // Method is not annotated as Provides -> No match
-    if (!ASTHelpers.hasAnnotation(enclosingMethodSym, "dagger.Provides", state)) {
+    if (!ASTHelpers.hasAnnotation(enclosingMethodSym, DAGGER_PROVIDES_ANNOTATION, state)) {
       return Description.NO_MATCH;
     }
     // Method is annotated as Nullable -> No match

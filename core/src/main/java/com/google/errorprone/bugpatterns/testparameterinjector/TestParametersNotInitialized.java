@@ -21,6 +21,7 @@ import static com.google.errorprone.bugpatterns.testparameterinjector.TestParame
 import static com.google.errorprone.bugpatterns.testparameterinjector.TestParameterInjectorUtils.TEST_PARAMETER_INJECTOR;
 import static com.google.errorprone.matchers.ChildMultiMatcher.MatchType.AT_LEAST_ONE;
 import static com.google.errorprone.matchers.Description.NO_MATCH;
+import static com.google.errorprone.matchers.JUnitMatchers.isJUnit4TestRunnerOfClasses;
 import static com.google.errorprone.matchers.JUnitMatchers.isJUnit4TestRunnerOfType;
 import static com.google.errorprone.matchers.Matchers.annotations;
 import static com.google.errorprone.matchers.Matchers.hasArgumentWithValue;
@@ -40,7 +41,7 @@ import com.sun.source.tree.AnnotationTree;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.Tree;
 
-/** Flags uses of parameters in non-parameterized tests. */
+/// Flags uses of parameters in non-parameterized tests.
 @BugPattern(
     summary =
         "This test has @TestParameter fields but is using the default JUnit4 runner. The"
@@ -55,7 +56,7 @@ public final class TestParametersNotInitialized extends BugChecker implements Cl
       annotations(
           AT_LEAST_ONE,
           hasArgumentWithValue(
-              "value", isJUnit4TestRunnerOfType(ImmutableSet.of(TEST_PARAMETER_INJECTOR))));
+              "value", isJUnit4TestRunnerOfClasses(ImmutableSet.of(TEST_PARAMETER_INJECTOR))));
 
   private static final MultiMatcher<ClassTree, AnnotationTree> NON_PARAMETERIZED_RUNNER =
       annotations(

@@ -43,6 +43,7 @@ import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Iterables;
 import com.google.errorprone.BugPattern;
 import com.google.errorprone.BugPattern.SeverityLevel;
+import com.google.errorprone.ClassName;
 import com.google.errorprone.CompilationTestHelper;
 import com.google.errorprone.VisitorState;
 import com.google.errorprone.bugpatterns.BugChecker;
@@ -107,7 +108,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
 
-/** Tests for {@link ASTHelpers}. */
+/// Tests for [ASTHelpers].
 @RunWith(JUnit4.class)
 public class ASTHelpersTest extends CompilerBasedAbstractTest {
 
@@ -852,6 +853,84 @@ public class ASTHelpersTest extends CompilerBasedAbstractTest {
   }
 
   @Test
+  public void hasDirectAnnotation_classNameAndString() {
+    writeFile(
+        "Outer.java",
+        """
+        package pkg;
+
+        import java.lang.annotation.ElementType;
+        import java.lang.annotation.Inherited;
+        import java.lang.annotation.Target;
+
+        public class Outer {
+          public @interface NestedAnno {}
+
+          @Target(ElementType.TYPE_USE)
+          public @interface TypeUseAnno {}
+
+          @Inherited
+          public @interface InheritedAnno {}
+
+          @InheritedAnno
+          public static class Base {}
+
+          public static class Sub extends Base {
+            @NestedAnno
+            public @TypeUseAnno String doIt(@TypeUseAnno String param) {
+              return param;
+            }
+          }
+        }
+        """);
+    ClassName nestedAnno = ClassName.of("pkg.Outer$NestedAnno");
+    ClassName typeUseAnno = ClassName.of("pkg.Outer.TypeUseAnno");
+    ClassName inheritedAnno = ClassName.of("pkg.Outer$InheritedAnno");
+    TestScanner scanner =
+        new TestScanner() {
+          @Override
+          public Void visitClass(ClassTree tree, VisitorState state) {
+            ClassSymbol sym = ASTHelpers.getSymbol(tree);
+            if (sym.getSimpleName().contentEquals("Base")) {
+              assertThat(ASTHelpers.hasDirectAnnotation(sym, inheritedAnno)).isTrue();
+            } else if (sym.getSimpleName().contentEquals("Sub")) {
+              // Does not consider @Inherited annotations from superclasses.
+              assertThat(ASTHelpers.hasDirectAnnotation(sym, inheritedAnno)).isFalse();
+            }
+            return super.visitClass(tree, state);
+          }
+
+          @Override
+          public Void visitMethod(MethodTree tree, VisitorState state) {
+            if (tree.getName().contentEquals("doIt")) {
+              setAssertionsComplete();
+              MethodSymbol sym = ASTHelpers.getSymbol(tree);
+              assertThat(ASTHelpers.hasDirectAnnotation(sym, nestedAnno)).isTrue();
+              assertThat(ASTHelpers.hasDirectAnnotation(sym, typeUseAnno)).isTrue();
+              assertThat(ASTHelpers.hasDirectAnnotation(sym, inheritedAnno)).isFalse();
+              assertThat(ASTHelpers.hasDirectAnnotation(sym, "pkg.Outer$NestedAnno")).isTrue();
+              assertThat(ASTHelpers.hasDirectAnnotation(sym, "pkg.Outer.TypeUseAnno")).isTrue();
+              assertThat(ASTHelpers.hasDirectAnnotation((Symbol) null, nestedAnno)).isFalse();
+            }
+            return super.visitMethod(tree, state);
+          }
+
+          @Override
+          public Void visitVariable(VariableTree tree, VisitorState state) {
+            if (tree.getName().contentEquals("param")) {
+              assertThat(ASTHelpers.hasDirectAnnotation(ASTHelpers.getSymbol(tree), typeUseAnno))
+                  .isTrue();
+              assertThat(ASTHelpers.hasDirectAnnotation(ASTHelpers.getSymbol(tree), nestedAnno))
+                  .isFalse();
+            }
+            return super.visitVariable(tree, state);
+          }
+        };
+    tests.add(scanner);
+    assertCompiles(scanner);
+  }
+
+  @Test
   public void getAnnotationsWithSimpleName() {
     writeFile(
         "com/google/errorprone/util/RepeatableAnnotations.java",
@@ -920,10 +999,8 @@ public class ASTHelpersTest extends CompilerBasedAbstractTest {
     assertCompiles(scanner);
   }
 
-  /**
-   * Test checker to ensure that ASTHelpers.hasDirectAnnotationWithSimpleName() does require the
-   * annotation symbol to be on the classpath.
-   */
+  /// Test checker to ensure that ASTHelpers.hasDirectAnnotationWithSimpleName() does require the
+  /// annotation symbol to be on the classpath.
   @BugPattern(
       severity = SeverityLevel.ERROR,
       summary =
@@ -941,9 +1018,9 @@ public class ASTHelpersTest extends CompilerBasedAbstractTest {
     }
   }
 
-  /** Test class containing a method annotated with a custom @CheckReturnValue. */
+  /// Test class containing a method annotated with a custom @CheckReturnValue.
   public static final class CustomCRVTest {
-    /** A custom @CRV annotation. */
+    /// A custom @CRV annotation.
     @Retention(RetentionPolicy.RUNTIME)
     public @interface CheckReturnValue {}
 
@@ -1090,10 +1167,8 @@ public class ASTHelpersTest extends CompilerBasedAbstractTest {
   private abstract static class TestScanner extends Scanner {
     private boolean assertionsComplete = false;
 
-    /**
-     * Subclasses of {@link TestScanner} are expected to call this method within their overridden
-     * visitXYZ() method in order to verify that the method has run at least once.
-     */
+    /// Subclasses of [TestScanner] are expected to call this method within their overridden
+    /// visitXYZ() method in order to verify that the method has run at least once.
     void setAssertionsComplete() {
       this.assertionsComplete = true;
     }
@@ -1110,7 +1185,7 @@ public class ASTHelpersTest extends CompilerBasedAbstractTest {
     }
   }
 
-  /** A checker that reports the constant value of fields. */
+  /// A checker that reports the constant value of fields.
   @BugPattern(summary = "", severity = ERROR)
   public static class ConstChecker extends BugChecker implements VariableTreeMatcher {
     @Override
@@ -1138,7 +1213,7 @@ public class ASTHelpersTest extends CompilerBasedAbstractTest {
         .doTest();
   }
 
-  /** A {@link BugChecker} that prints the result type of the first argument in method calls. */
+  /// A [BugChecker] that prints the result type of the first argument in method calls.
   @BugPattern(
       severity = SeverityLevel.ERROR,
       summary = "Prints the type of the first argument in method calls")
@@ -1250,7 +1325,7 @@ public class ASTHelpersTest extends CompilerBasedAbstractTest {
         .doTest();
   }
 
-  /** A {@link BugChecker} that prints the target type of a parameterized type. */
+  /// A [BugChecker] that prints the target type of a parameterized type.
   @BugPattern(
       severity = SeverityLevel.ERROR,
       summary =
@@ -1317,7 +1392,7 @@ public class ASTHelpersTest extends CompilerBasedAbstractTest {
     Target target();
   }
 
-  /** A {@link Lib}rary for testing. */
+  /// A [Lib]rary for testing.
   public static class Lib {
     @B("one")
     volatile Map.@A(1) Entry<@A(2) ?, ? extends @A(3) Object> field;
@@ -1330,7 +1405,7 @@ public class ASTHelpersTest extends CompilerBasedAbstractTest {
     }
   }
 
-  /** A {@link BugChecker} that prints if the method can be overridden. */
+  /// A [BugChecker] that prints if the method can be overridden.
   @BugPattern(
       severity = SeverityLevel.ERROR,
       summary = "Prints whether the method can be overridden.")
@@ -1516,7 +1591,7 @@ public class ASTHelpersTest extends CompilerBasedAbstractTest {
     assertCompiles(scanner);
   }
 
-  /** Replaces all throws clauses with more specific exceptions. */
+  /// Replaces all throws clauses with more specific exceptions.
   @BugPattern(
       summary = "Replaces all throws clauses with more specific exceptions.",
       severity = WARNING)
@@ -1760,7 +1835,7 @@ class Test {
     assertCompiles(scanner);
   }
 
-  /** Comments on method invocations with their receiver chain. */
+  /// Comments on method invocations with their receiver chain.
   @BugPattern(
       summary = "Comments on method invocations with their receiver chain.",
       severity = WARNING)
@@ -1797,7 +1872,7 @@ class Test {
         .doTest();
   }
 
-  /** Helper for testing {@link ASTHelpers#canBeRemoved}. */
+  /// Helper for testing [ASTHelpers#canBeRemoved].
   @BugPattern(summary = "", severity = WARNING)
   public static final class VisibleMembers extends BugChecker
       implements ClassTreeMatcher, MethodTreeMatcher, VariableTreeMatcher {
@@ -1947,7 +2022,7 @@ class Test {
     assertThrows(NoSuchMethodException.class, () -> clazz.getMethod(method, params));
   }
 
-  /** Helper for testing {@link ASTHelpers#enclosingPackage}. */
+  /// Helper for testing [ASTHelpers#enclosingPackage].
   @BugPattern(summary = "", severity = WARNING)
   public static final class EnclosingPackage extends BugChecker
       implements VariableTreeMatcher, MemberReferenceTreeMatcher {
@@ -1998,10 +2073,8 @@ class Test {
         .doTest();
   }
 
-  /**
-   * Test checker to ensure that ASTHelpers.hasDirectAnnotationWithSimpleName handles type
-   * annotations.
-   */
+  /// Test checker to ensure that ASTHelpers.hasDirectAnnotationWithSimpleName handles type
+  /// annotations.
   @BugPattern(
       severity = SeverityLevel.ERROR,
       summary =
@@ -2078,7 +2151,7 @@ class Test {
         .doTest();
   }
 
-  /** Helper for testing {@link ASTHelpers#getTypeSubstitution}. */
+  /// Helper for testing [ASTHelpers#getTypeSubstitution].
   @BugPattern(summary = "", severity = WARNING)
   public static final class GetTypeSubstitution extends BugChecker
       implements MethodInvocationTreeMatcher {
@@ -2437,5 +2510,53 @@ class Test {
             class Foo {}
             """)
         .doTest();
+  }
+
+  @Test
+  public void hasClassName_topLevelNestedNullAndNonClass() {
+    writeFile(
+        "Outer.java",
+        """
+        package pkg;
+
+        class Outer {
+          static class Inner {}
+
+          void method() {}
+        }
+        """);
+
+    TestScanner scanner =
+        new TestScanner() {
+          @Override
+          public Void visitClass(ClassTree tree, VisitorState state) {
+            ClassSymbol sym = getSymbol(tree);
+            if (sym.getSimpleName().contentEquals("Outer")) {
+              assertThat(ASTHelpers.hasClassName(sym, ClassName.of("pkg.Outer"), state)).isTrue();
+              assertThat(ASTHelpers.hasClassName(sym, ClassName.of("pkg.Other"), state)).isFalse();
+              assertThat(ASTHelpers.hasClassName(sym.owner, ClassName.of("pkg"), state)).isFalse();
+              assertThat(ASTHelpers.hasClassName(null, ClassName.of("pkg.Outer"), state)).isFalse();
+            } else if (sym.getSimpleName().contentEquals("Inner")) {
+              assertThat(ASTHelpers.hasClassName(sym, ClassName.of("pkg.Outer.Inner"), state))
+                  .isTrue();
+              assertThat(ASTHelpers.hasClassName(sym, ClassName.of("pkg.Outer$Inner"), state))
+                  .isTrue();
+              assertThat(ASTHelpers.hasClassName(sym, ClassName.of("pkg.Outer"), state)).isFalse();
+              setAssertionsComplete();
+            }
+            return super.visitClass(tree, state);
+          }
+
+          @Override
+          public Void visitMethod(MethodTree tree, VisitorState state) {
+            MethodSymbol sym = getSymbol(tree);
+            if (sym.getSimpleName().contentEquals("method")) {
+              assertThat(ASTHelpers.hasClassName(sym, ClassName.of("pkg.Outer"), state)).isFalse();
+            }
+            return super.visitMethod(tree, state);
+          }
+        };
+    tests.add(scanner);
+    assertCompiles(scanner);
   }
 }

@@ -23,13 +23,13 @@ import com.sun.tools.javac.code.TypeTag;
 import com.sun.tools.javac.tree.JCTree.JCExpression;
 import javax.lang.model.type.TypeKind;
 
-/**
- * {@link UTree} version of {@link UPrimitiveTypeTree}.
- *
- * @author lowasser@google.com (Louis Wasserman)
- */
+/// [UTree] version of [UPrimitiveTypeTree].
+///
+/// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UPrimitiveTypeTree extends UExpression implements PrimitiveTypeTree {
+
+  private static final long serialVersionUID = 0;
 
   public static UPrimitiveTypeTree create(TypeTag tag) {
     return new AutoValue_UPrimitiveTypeTree(tag);
@@ -51,6 +51,11 @@ abstract class UPrimitiveTypeTree extends UExpression implements PrimitiveTypeTr
   @Override
   public Choice<Unifier> visitPrimitiveType(PrimitiveTypeTree tree, Unifier unifier) {
     return Choice.condition(getPrimitiveTypeKind().equals(tree.getPrimitiveTypeKind()), unifier);
+  }
+
+  @Override
+  RootDispatch classifyRootDispatch() {
+    return RootDispatch.ofKind(Kind.PRIMITIVE_TYPE);
   }
 
   @Override

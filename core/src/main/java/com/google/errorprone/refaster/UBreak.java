@@ -23,12 +23,12 @@ import com.sun.tools.javac.tree.JCTree.JCBreak;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
-/**
- * {@code UTree} representation of {@code BreakTree}.
- *
- * @author lowasser@google.com (Louis Wasserman)
- */
+/// `UTree` representation of `BreakTree`.
+///
+/// @author lowasser@google.com (Louis Wasserman)
 final class UBreak extends USimpleStatement implements BreakTree {
+
+  private static final long serialVersionUID = 0;
 
   private final StringName label;
 
@@ -78,6 +78,11 @@ final class UBreak extends USimpleStatement implements BreakTree {
       return Choice.condition(
           boundName != null && node.getLabel().contentEquals(boundName), unifier);
     }
+  }
+
+  @Override
+  Kind requiredStatementKind() {
+    return Kind.BREAK;
   }
 
   @Override

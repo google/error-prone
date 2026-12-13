@@ -23,7 +23,7 @@ import com.google.errorprone.ErrorProneFlags;
 import java.util.List;
 import javax.inject.Inject;
 
-/** A collection of types with known thread safety. */
+/// A collection of types with known thread safety.
 public final class WellKnownThreadSafety implements ThreadSafetyKnownTypes {
   @Inject
   WellKnownThreadSafety(ErrorProneFlags flags, WellKnownMutability wellKnownMutability) {
@@ -50,7 +50,7 @@ public final class WellKnownThreadSafety implements ThreadSafetyKnownTypes {
     return knownUnsafeClasses;
   }
 
-  /** Types that are known to be threadsafe. */
+  /// Types that are known to be threadsafe.
   private final ImmutableMap<String, AnnotationInfo> knownThreadSafeClasses;
 
   @SuppressWarnings("UnnecessarilyFullyQualified") // intentional
@@ -166,7 +166,7 @@ public final class WellKnownThreadSafety implements ThreadSafetyKnownTypes {
         // Channels are communication primitives where elements are transferred point-to-point and
         // received at most once, rather than persistent containers.
         .add("kotlinx.coroutines.channels.Channel")
-        .add("kotlinx.coroutines.channels.ProducerScope", "E")
+        .add("kotlinx.coroutines.channels.ProducerScope")
         .add("kotlinx.coroutines.channels.ReceiveChannel")
         .add("kotlinx.coroutines.channels.SendChannel")
         .add("kotlinx.coroutines.flow.Flow", "T")
@@ -181,6 +181,6 @@ public final class WellKnownThreadSafety implements ThreadSafetyKnownTypes {
         .build();
   }
 
-  /** Types that are known to be mutable. */
+  /// Types that are known to be mutable.
   private final ImmutableSet<String> knownUnsafeClasses;
 }

@@ -30,12 +30,10 @@ import com.google.errorprone.matchers.Matchers;
 import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.MethodInvocationTree;
 
-/**
- * This checker warns about calls to {@code instant.getNano()} without a corresponding "nearby" call
- * to {@code instant.getEpochSecond()}.
- *
- * @author kak@google.com (Kurt Alfred Kluever)
- */
+/// This checker warns about calls to `instant.getNano()` without a corresponding "nearby" call to
+/// `instant.getEpochSecond()`.
+///
+/// @author kak@google.com (Kurt Alfred Kluever)
 @BugPattern(
     summary =
         "instant.getNano() only accesses the underlying nanosecond adjustment from the whole "
@@ -53,7 +51,7 @@ public final class JavaInstantGetSecondsGetNano extends BugChecker
   private static final Matcher<ExpressionTree> GET_NANO =
       allOf(
           instanceMethod().onExactClass("java.time.Instant").named("getNano"),
-          Matchers.not(Matchers.packageStartsWith("java.")));
+          Matchers.not(Matchers.packageStartsWith("java")));
 
   @Override
   public Description matchMethodInvocation(MethodInvocationTree tree, VisitorState state) {

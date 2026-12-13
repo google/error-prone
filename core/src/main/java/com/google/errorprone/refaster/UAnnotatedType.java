@@ -21,19 +21,20 @@ import static com.google.errorprone.refaster.Unifier.unifyList;
 
 import com.google.auto.value.AutoValue;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import com.sun.source.tree.AnnotatedTypeTree;
 import com.sun.source.tree.TreeVisitor;
 import com.sun.tools.javac.tree.JCTree.JCAnnotatedType;
 import com.sun.tools.javac.tree.JCTree.JCAnnotation;
 import com.sun.tools.javac.util.List;
 
-/**
- * {@code UTree} representation of an {@code AnnotatedTypeTree}.
- *
- * @author lowasser@google.com (Louis Wasserman)
- */
+/// `UTree` representation of an `AnnotatedTypeTree`.
+///
+/// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UAnnotatedType extends UExpression implements AnnotatedTypeTree {
+  private static final long serialVersionUID = 0;
+
   public static UAnnotatedType create(Iterable<UAnnotation> annotations, UExpression type) {
     return new AutoValue_UAnnotatedType(ImmutableList.copyOf(annotations), type);
   }
@@ -52,6 +53,16 @@ abstract class UAnnotatedType extends UExpression implements AnnotatedTypeTree {
   public Choice<Unifier> visitAnnotatedType(AnnotatedTypeTree node, Unifier unifier) {
     return unifyList(unifier, getAnnotations(), node.getAnnotations())
         .flatMap(unifications(getUnderlyingType(), node.getUnderlyingType()));
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(getUnderlyingType(), argTypes, out);
+  }
+
+  @Override
+  RootDispatch classifyRootDispatch() {
+    return RootDispatch.ofKind(Kind.ANNOTATED_TYPE);
   }
 
   @Override

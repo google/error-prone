@@ -17,7 +17,7 @@
 package com.google.errorprone.bugpatterns.javadoc;
 
 import static com.google.errorprone.BugPattern.SeverityLevel.WARNING;
-import static com.google.errorprone.bugpatterns.javadoc.Utils.getDiagnosticPosition;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.getDiagnosticPosition;
 
 import com.google.errorprone.BugPattern;
 import com.google.errorprone.BugPattern.StandardTags;
@@ -36,7 +36,7 @@ import com.sun.tools.javac.tree.DCTree.DCErroneous;
 import org.safere.Matcher;
 import org.safere.Pattern;
 
-/** Matches misuse of link tags within throws tags. */
+/// Matches misuse of link tags within throws tags.
 @BugPattern(
     summary =
         "Don't use {@link} or {@code} in @throws tags; mention the exception name directly (e.g.,"
@@ -48,7 +48,7 @@ public final class InvalidThrowsLink extends BugChecker implements MethodTreeMat
 
   @Override
   public Description matchMethod(MethodTree methodTree, VisitorState state) {
-    DocTreePath path = Utils.getDocTreePath(state);
+    DocTreePath path = JavadocUtils.getDocTreePath(state);
     if (path != null) {
       new ThrowsChecker(state).scan(path, null);
     }

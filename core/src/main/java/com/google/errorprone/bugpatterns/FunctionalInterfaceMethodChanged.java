@@ -46,9 +46,7 @@ import com.sun.tools.javac.code.Types;
 import java.util.Collections;
 import javax.lang.model.element.Modifier;
 
-/**
- * @author Louis Wasserman
- */
+/// @author Louis Wasserman
 @BugPattern(
     summary =
         "Casting a lambda to this @FunctionalInterface can cause a behavior change from casting to"
@@ -58,7 +56,7 @@ import javax.lang.model.element.Modifier;
 public class FunctionalInterfaceMethodChanged extends BugChecker implements MethodTreeMatcher {
 
   private static final Matcher<Tree> IS_FUNCTIONAL_INTERFACE =
-      Matchers.symbolHasAnnotation(FunctionalInterface.class);
+      Matchers.symbolHasAnnotation("java.lang.FunctionalInterface");
 
   @Override
   public Description matchMethod(MethodTree tree, VisitorState state) {

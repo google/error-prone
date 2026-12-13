@@ -18,6 +18,7 @@ package com.google.errorprone.bugpatterns;
 
 import static com.google.errorprone.BugPattern.SeverityLevel.WARNING;
 import static com.google.errorprone.matchers.Description.NO_MATCH;
+import static com.google.errorprone.matchers.JUnitMatchers.JUNIT4_RULE_ANNOTATION;
 import static com.google.errorprone.matchers.JUnitMatchers.isJUnit3TestClass;
 import static com.google.errorprone.matchers.Matchers.allOf;
 import static com.google.errorprone.matchers.Matchers.enclosingClass;
@@ -35,9 +36,7 @@ import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.Tree;
 
-/**
- * @author jdesprez@google.com (Julien Desprez)
- */
+/// @author jdesprez@google.com (Julien Desprez)
 @BugPattern(
     summary =
         "Some JUnit4 construct cannot be used in a JUnit3 context. Convert your class to JUnit4 "
@@ -50,6 +49,8 @@ public class JUnit4ClassUsedInJUnit3 extends BugChecker
       allOf(
           staticMethod().onClass("org.junit.Assume").withAnyName(),
           enclosingClass(isJUnit3TestClass));
+
+  private static final Matcher<AnnotationTree> IS_RULE = isType(JUNIT4_RULE_ANNOTATION);
 
   @Override
   public Description matchMethodInvocation(MethodInvocationTree tree, VisitorState state) {
@@ -67,17 +68,15 @@ public class JUnit4ClassUsedInJUnit3 extends BugChecker
       return NO_MATCH;
     }
     // If we are inside a JUnit3 test class some annotations should not appear.
-    if (isType("org.junit.Rule").matches(tree, state)) {
+    if (IS_RULE.matches(tree, state)) {
       return makeDescription("@Rule", tree);
     }
 
     return NO_MATCH;
   }
 
-  /**
-   * Returns a {@link Description} of the error based on the rejected JUnit4 construct in the JUnit3
-   * class.
-   */
+  /// Returns a [Description] of the error based on the rejected JUnit4 construct in the JUnit3
+  /// class.
   private Description makeDescription(String rejectedJUnit4, Tree tree) {
     Description.Builder builder =
         buildDescription(tree)

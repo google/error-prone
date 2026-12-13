@@ -16,13 +16,15 @@
 
 package com.google.errorprone.bugpatterns.javadoc;
 
+import static com.google.common.truth.TruthJUnit.assume;
+
 import com.google.errorprone.BugCheckerRefactoringTestHelper;
 import com.google.errorprone.CompilationTestHelper;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
 
-/** Unit tests for {@link InvalidParam} bug pattern. */
+/// Unit tests for [InvalidParam] bug pattern.
 @RunWith(JUnit4.class)
 public final class InvalidParamTest {
   private final BugCheckerRefactoringTestHelper refactoring =
@@ -328,6 +330,173 @@ interface Test {
               public Test(String name) {
                 this.name = name;
               }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void markdown_badColon() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    refactoring
+        .addInputLines(
+            "Test.java",
+            """
+            interface Test {
+              /// @param c: foo
+              <T> void foo(int c);
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            interface Test {
+              /// @param c foo
+              <T> void foo(int c);
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void markdown_verySimilarCodeParam() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    refactoring
+        .addInputLines(
+            "Test.java",
+            """
+            interface Test {
+              /// Uses — `foabar`, ``foabar``, ` foabar `, [the `foabar`][Test], and `barfoo`.
+              ///
+              /// @param foobar also mentions `foabar`
+              void foo(int foobar);
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            interface Test {
+              /// Uses — `foobar`, ``foobar``, ` foobar `, [the `foobar`][Test], and `barfoo`.
+              ///
+              /// @param foobar also mentions `foobar`
+              void foo(int foobar);
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void markdown_verySimilarCodeParam_record() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    refactoring
+        .addInputLines(
+            "Test.java",
+            """
+            /// Holds `foabar`.
+            public record Test(int foobar) {}
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            /// Holds `foobar`.
+            public record Test(int foobar) {}
+            """)
+        .doTest();
+  }
+
+  // Intentional line break inside a multi-line code span.
+  @SuppressWarnings("MisformattedTestData")
+  @Test
+  public void markdown_verySimilarCodeParam_ignoresBlocksAndExclusions() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    helper
+        .addSourceLines(
+            "Test.java",
+            """
+            interface Test {
+              /// Returns `true`, literal \\`foabar\\`, and wrapped `
+              /// foabar `.
+              ///
+              /// ```java
+              /// `foabar`
+              /// ```
+              ///
+              ///     `foabar`
+              boolean foo(int tree, int foobar);
+            }
+            """)
+        .doTest();
+  }
+
+  // BUG marker comment inside Javadoc intentionally prevents line reflowing.
+  @SuppressWarnings("MisformattedTestData")
+  @Test
+  public void markdown_verySimilarCodeParam_diagnosticMessage() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    helper
+        .addSourceLines(
+            "Test.java",
+            """
+            interface Test {
+              /// // BUG: Diagnostic contains: is very close to the parameter
+              /// `foabar`,
+              /// `barfoo`
+              void foo(int foobar);
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void markdown_trailingLink() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    refactoring
+        .addInputLines(
+            "Test.java",
+            """
+            interface Test {
+              /// Summary.
+              ///
+              /// @param unknown see [String]
+              /// @param a valid
+              void shortcutLink(int a);
+
+              /// Summary.
+              ///
+              /// @param unknown see [the string][String]
+              /// @param a valid
+              void labeledLink(int a);
+
+              /// Summary.
+              ///
+              /// @param a valid
+              /// @param unknown see [Test#helper(
+              ///   int, int)]
+              void wrappedLink(int a);
+
+              void helper(int a, int b);
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            interface Test {
+              /// Summary.
+              ///
+              /// @param a valid
+              void shortcutLink(int a);
+
+              /// Summary.
+              ///
+              /// @param a valid
+              void labeledLink(int a);
+
+              /// Summary.
+              ///
+              /// @param a valid
+              void wrappedLink(int a);
+
+              void helper(int a, int b);
             }
             """)
         .doTest();

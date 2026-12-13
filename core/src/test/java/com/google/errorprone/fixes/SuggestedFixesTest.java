@@ -18,6 +18,7 @@ package com.google.errorprone.fixes;
 
 import static com.google.common.collect.Streams.stream;
 import static com.google.common.truth.Truth.assertThat;
+import static com.google.common.truth.TruthJUnit.assume;
 import static com.google.errorprone.BugPattern.SeverityLevel.ERROR;
 import static com.google.errorprone.fixes.SuggestedFix.emptyFix;
 import static com.google.errorprone.matchers.Description.NO_MATCH;
@@ -51,6 +52,7 @@ import com.google.errorprone.matchers.Matcher;
 import com.google.errorprone.scanner.ScannerSupplier;
 import com.google.errorprone.suppliers.Supplier;
 import com.google.errorprone.util.ASTHelpers;
+import com.sun.source.doctree.DocCommentTree;
 import com.sun.source.doctree.LinkTree;
 import com.sun.source.tree.AnnotationTree;
 import com.sun.source.tree.AssignmentTree;
@@ -67,6 +69,7 @@ import com.sun.source.tree.Tree;
 import com.sun.source.tree.VariableTree;
 import com.sun.source.util.DocTreePath;
 import com.sun.source.util.DocTreePathScanner;
+import com.sun.tools.javac.api.JavacTrees;
 import com.sun.tools.javac.code.Type;
 import com.sun.tools.javac.file.JavacFileManager;
 import com.sun.tools.javac.tree.DCTree;
@@ -91,27 +94,25 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
 
-/**
- * @author cushon@google.com (Liam Miller-Cushon)
- */
+/// @author cushon@google.com (Liam Miller-Cushon)
 @RunWith(JUnit4.class)
 public class SuggestedFixesTest {
 
-  /** Edit modifiers type. */
+  /// Edit modifiers type.
   @Retention(RUNTIME)
   public @interface EditModifiers {
     String[] value() default {};
 
     EditKind kind() default EditKind.ADD;
 
-    /** Kind of edit. */
+    /// Kind of edit.
     enum EditKind {
       ADD,
       REMOVE
     }
   }
 
-  /** Test checker that adds or removes modifiers. */
+  /// Test checker that adds or removes modifiers.
   @BugPattern(summary = "Edits modifiers", severity = ERROR)
   public static final class EditModifiersChecker extends BugChecker
       implements ClassTreeMatcher, VariableTreeMatcher, MethodTreeMatcher {
@@ -363,7 +364,7 @@ public class SuggestedFixesTest {
         .doTest();
   }
 
-  /** Test checker that casts returned expression. */
+  /// Test checker that casts returned expression.
   @BugPattern(severity = ERROR, summary = "Adds casts to returned expressions")
   public static class CastReturn extends BugChecker implements ReturnTreeMatcher {
 
@@ -382,7 +383,7 @@ public class SuggestedFixesTest {
     }
   }
 
-  /** Test checker that casts returned expression. */
+  /// Test checker that casts returned expression.
   @BugPattern(severity = ERROR, summary = "Adds casts to returned expressions")
   public static class CastReturnFullType extends BugChecker implements ReturnTreeMatcher {
 
@@ -535,7 +536,7 @@ public class SuggestedFixesTest {
 
   private static final Supplier<Type> SOMEANNOTATION = typeFromString("some.pkg.SomeAnnotation");
 
-  /** A test check that adds an annotation to all return types. */
+  /// A test check that adds an annotation to all return types.
   @BugPattern(summary = "Add an annotation", severity = ERROR)
   public static class AddAnnotation extends BugChecker implements BugChecker.MethodTreeMatcher {
     @Override
@@ -789,7 +790,7 @@ public class SuggestedFixesTest {
         .doTest();
   }
 
-  /** A test check that replaces all methods' return types with a given type. */
+  /// A test check that replaces all methods' return types with a given type.
   @BugPattern(summary = "Change the method return type", severity = ERROR)
   public static class ReplaceReturnType extends BugChecker implements BugChecker.MethodTreeMatcher {
     private final String newReturnType;
@@ -843,7 +844,7 @@ public class SuggestedFixesTest {
         .doTest();
   }
 
-  /** A test check that replaces all methods' return types with a given type. */
+  /// A test check that replaces all methods' return types with a given type.
   @BugPattern(summary = "Change the method return type", severity = ERROR)
   public static class ReplaceReturnTypeString extends BugChecker
       implements BugChecker.MethodTreeMatcher {
@@ -872,7 +873,7 @@ public class SuggestedFixesTest {
     qualifyDeeplyNestedType(new ReplaceReturnTypeString("pkg.Outer.Inner.Innermost"));
   }
 
-  /** A test check that replaces all methods' return types with a given {@link ClassName}. */
+  /// A test check that replaces all methods' return types with a given [ClassName].
   @BugPattern(summary = "Change the method return type", severity = ERROR)
   public static class ReplaceReturnTypeClassName extends BugChecker
       implements BugChecker.MethodTreeMatcher {
@@ -891,7 +892,7 @@ public class SuggestedFixesTest {
     }
   }
 
-  /** Test checker for {@link #qualifyTypeClassName_dollarPrefixedLoadedType}. */
+  /// Test checker for [#qualifyTypeClassName_dollarPrefixedLoadedType].
   @BugPattern(summary = "Change the method return type", severity = ERROR)
   public static final class ReplaceReturnTypeDollarPrefixed extends ReplaceReturnTypeClassName {
     public ReplaceReturnTypeDollarPrefixed() {
@@ -899,7 +900,7 @@ public class SuggestedFixesTest {
     }
   }
 
-  /** Test checker for {@link #qualifyTypeClassName_unloadedNestedType}. */
+  /// Test checker for [#qualifyTypeClassName_unloadedNestedType].
   @BugPattern(summary = "Change the method return type", severity = ERROR)
   public static final class ReplaceReturnTypeUnloadedNested extends ReplaceReturnTypeClassName {
     public ReplaceReturnTypeUnloadedNested() {
@@ -1171,7 +1172,7 @@ public class SuggestedFixesTest {
         .doTest();
   }
 
-  /** A test check that replaces all checkNotNulls with verifyNotNull. */
+  /// A test check that replaces all checkNotNulls with verifyNotNull.
   @BugPattern(summary = "Replaces checkNotNull with verifyNotNull.", severity = ERROR)
   public static class ReplaceMethodInvocations extends BugChecker
       implements BugChecker.MethodInvocationTreeMatcher {
@@ -1447,7 +1448,246 @@ public class SuggestedFixesTest {
         .doTest();
   }
 
-  /** A test check that qualifies javadoc link. */
+  /// A test check that replaces checkNotNull using `qualifyStaticImport(ClassName, ...)`.
+  @BugPattern(
+      summary = "Replaces checkNotNull with pkg.Outer$Inner.verifyNotNull",
+      severity = ERROR)
+  public static class ReplaceMethodInvocationsWithNestedClassName extends BugChecker
+      implements BugChecker.MethodInvocationTreeMatcher {
+    private static final Matcher<ExpressionTree> CHECK_NOT_NULL =
+        staticMethod().onClass("com.google.common.base.Preconditions").named("checkNotNull");
+    private static final ClassName NESTED_OWNER = ClassName.of("pkg.Outer$Inner");
+
+    @Override
+    public Description matchMethodInvocation(MethodInvocationTree tree, VisitorState state) {
+      if (!CHECK_NOT_NULL.matches(tree, state)) {
+        return NO_MATCH;
+      }
+      SuggestedFix.Builder builder = SuggestedFix.builder();
+      String qualifiedName =
+          SuggestedFixes.qualifyStaticImport(NESTED_OWNER, "verifyNotNull", builder, state);
+      return describeMatch(
+          tree,
+          builder
+              .replace(
+                  tree,
+                  String.format(
+                      "%s(%s)", qualifiedName, state.getSourceForNode(tree.getArguments().get(0))))
+              .build());
+    }
+  }
+
+  @Test
+  public void qualifyStaticImport_className_nestedClass() {
+    BugCheckerRefactoringTestHelper.newInstance(
+            ReplaceMethodInvocationsWithNestedClassName.class, getClass())
+        .addInputLines(
+            "pkg/Outer.java",
+            """
+            package pkg;
+
+            public class Outer {
+              public static class Inner {
+                public static void verifyNotNull(Object o) {}
+              }
+            }
+            """)
+        .expectUnchanged()
+        .addInputLines(
+            "Test.java",
+            """
+            import static com.google.common.base.Preconditions.checkNotNull;
+
+            class Test {
+              void test() {
+                checkNotNull(1);
+              }
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            import static com.google.common.base.Preconditions.checkNotNull;
+            import static pkg.Outer.Inner.verifyNotNull;
+
+            class Test {
+              void test() {
+                verifyNotNull(1);
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void qualifyStaticImport_className_nestedClassConflict() {
+    BugCheckerRefactoringTestHelper.newInstance(
+            ReplaceMethodInvocationsWithNestedClassName.class, getClass())
+        .addInputLines(
+            "pkg/Outer.java",
+            """
+            package pkg;
+
+            public class Outer {
+              public static class Inner {
+                public static void verifyNotNull(Object o) {}
+              }
+            }
+            """)
+        .expectUnchanged()
+        .addInputLines(
+            "Test.java",
+            """
+            import static com.google.common.base.Preconditions.checkNotNull;
+
+            class Test {
+              void test() {
+                checkNotNull(1);
+              }
+
+              void verifyNotNull(int a) {}
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            import static com.google.common.base.Preconditions.checkNotNull;
+
+            import pkg.Outer;
+
+            class Test {
+              void test() {
+                Outer.Inner.verifyNotNull(1);
+              }
+
+              void verifyNotNull(int a) {}
+            }
+            """)
+        .doTest();
+  }
+
+  /// A test check that suggests an exempting annotation using [ClassName].
+  @BugPattern(summary = "Suggests an exempting annotation", severity = ERROR)
+  public static class SuggestExemptingAnnotationClassNameChecker extends BugChecker
+      implements BugChecker.MethodInvocationTreeMatcher {
+    private final ClassName exemptingAnnotation;
+
+    public SuggestExemptingAnnotationClassNameChecker(ClassName exemptingAnnotation) {
+      this.exemptingAnnotation = exemptingAnnotation;
+    }
+
+    @Override
+    public Description matchMethodInvocation(MethodInvocationTree tree, VisitorState state) {
+      Optional<SuggestedFix> fix =
+          SuggestedFixes.suggestExemptingAnnotation(exemptingAnnotation, state.getPath(), state);
+      return fix.map(f -> describeMatch(tree, f)).orElse(NO_MATCH);
+    }
+  }
+
+  @Test
+  public void suggestExemptingAnnotation_className_loadedNested() {
+    BugCheckerRefactoringTestHelper.newInstance(
+            new SuggestExemptingAnnotationClassNameChecker(ClassName.of("pkg.Outer$Exempt")),
+            getClass())
+        .addInputLines(
+            "pkg/Outer.java",
+            """
+            package pkg;
+
+            import java.lang.annotation.ElementType;
+            import java.lang.annotation.Target;
+
+            public class Outer {
+              @Target(ElementType.METHOD)
+              public @interface Exempt {}
+            }
+            """)
+        .expectUnchanged()
+        .addInputLines(
+            "Test.java",
+            """
+            class Test {
+              void helper() {}
+
+              void test() {
+                helper();
+              }
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            import pkg.Outer;
+
+            class Test {
+              void helper() {}
+
+              @Outer.Exempt
+              void test() {
+                helper();
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void suggestExemptingAnnotation_className_unloadedNested() {
+    BugCheckerRefactoringTestHelper.newInstance(
+            new SuggestExemptingAnnotationClassNameChecker(
+                ClassName.of("com.example.Unloaded$Exempt")),
+            getClass())
+        .addInputLines(
+            "Test.java",
+            """
+            class Test {
+              void helper() {}
+
+              void test() {
+                helper();
+              }
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            import com.example.Unloaded;
+
+            class Test {
+              void helper() {}
+
+              @Unloaded.Exempt
+              void test() {
+                helper();
+              }
+            }
+            """)
+        .allowBreakingChanges()
+        .doTest();
+  }
+
+  @Test
+  public void suggestExemptingAnnotation_className_dontSuggestFixes() {
+    BugCheckerRefactoringTestHelper.newInstance(
+            new SuggestExemptingAnnotationClassNameChecker(
+                ClassName.of("com.google.errorprone.annotations.DontSuggestFixes")),
+            getClass())
+        .addInputLines(
+            "Test.java",
+            """
+            class Test {
+              void helper() {}
+
+              void test() {
+                helper();
+              }
+            }
+            """)
+        .expectUnchanged()
+        .doTest();
+  }
+
+  /// A test check that qualifies javadoc link.
   @BugPattern(summary = "all javadoc links should be qualified", severity = ERROR)
   public static class JavadocQualifier extends BugChecker implements BugChecker.ClassTreeMatcher {
     @Override
@@ -1514,7 +1754,107 @@ class Test {
         .doTest();
   }
 
-  /** A {@link BugChecker} for testing. */
+  /// A test check that replaces javadoc links directly via [SuggestedFixes#replaceDocTree].
+  @BugPattern(summary = "replaces javadoc links", severity = ERROR)
+  public static class DocLinkReplacer extends BugChecker implements BugChecker.ClassTreeMatcher {
+    @Override
+    public Description matchClass(ClassTree tree, VisitorState state) {
+      DocCommentTree comment =
+          JavacTrees.instance(state.context).getDocCommentTree(state.getPath());
+      if (comment == null) {
+        return Description.NO_MATCH;
+      }
+      SuggestedFix.Builder fix = SuggestedFix.builder();
+      new DocTreePathScanner<Void, Void>() {
+        @Override
+        public Void visitLink(LinkTree node, Void unused) {
+          SuggestedFixes.replaceDocTree(fix, getCurrentPath(), "REPLACED");
+          return null;
+        }
+      }.scan(new DocTreePath(state.getPath(), comment), null);
+      if (fix.isEmpty()) {
+        return Description.NO_MATCH;
+      }
+      return describeMatch(tree, fix.build());
+    }
+  }
+
+  @Test
+  public void qualifyJavadocTest_markdown() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    BugCheckerRefactoringTestHelper.newInstance(JavadocQualifier.class, getClass())
+        .addInputLines(
+            "Test.java",
+            """
+            import java.util.List;
+            import java.util.Map;
+
+            /// foo [List] bar [Map#containsKey(Object)] baz [#foo]
+            ///
+            /// qux [the list][List] arr [String#valueOf(char\\[\\])]
+            class Test {
+              void foo(List<String> l, Map<String, String> m) {}
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            import java.util.List;
+            import java.util.Map;
+
+            /// foo [java.util.List] bar [java.util.Map#containsKey(Object)] baz [Test#foo]
+            ///
+            /// qux [the list][java.util.List] arr [java.lang.String#valueOf(char\\[\\])]
+            class Test {
+              void foo(List<String> l, Map<String, String> m) {}
+            }
+            """)
+        .doTest();
+  }
+
+  // Intentional line break inside reference link to trigger MarkdownTransformer NOPOS.
+  @SuppressWarnings("MisformattedTestData")
+  @Test
+  public void qualifyJavadocTest_markdownWrappedReferenceNoPos() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    BugCheckerRefactoringTestHelper.newInstance(JavadocQualifier.class, getClass())
+        .addInputLines(
+            "Test.java",
+            """
+            import java.util.Map;
+
+            /// Wrapped: [Map
+            /// #containsKey(Object)]
+            class Test {}
+            """)
+        .expectUnchanged()
+        .doTest();
+  }
+
+  @Test
+  public void replaceDocTree_markdownSyntheticLinkNoPos() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    BugCheckerRefactoringTestHelper.newInstance(DocLinkReplacer.class, getClass())
+        .addInputLines(
+            "Test.java",
+            """
+            import java.util.List;
+
+            /// Synthetic [List] and traditional {@link List}.
+            class Test {}
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            import java.util.List;
+
+            /// Synthetic [List] and traditional REPLACED.
+            class Test {}
+            """)
+        .doTest();
+  }
+
+  /// A [BugChecker] for testing.
   @BugPattern(summary = "", severity = ERROR)
   public static final class SuppressMe extends BugChecker
       implements LiteralTreeMatcher, VariableTreeMatcher {
@@ -1652,7 +1992,7 @@ class Test {
         .doTest();
   }
 
-  /** A {@link BugChecker} for testing. */
+  /// A [BugChecker] for testing.
   @BugPattern(summary = "", severity = ERROR)
   public static final class SuppressMeWithComment extends BugChecker implements LiteralTreeMatcher {
     private final String lineComment;
@@ -1765,7 +2105,7 @@ public class Test {
         .doTest();
   }
 
-  /** A {@link BugChecker} for testing. */
+  /// A [BugChecker] for testing.
   @BugPattern(summary = "", severity = ERROR)
   public static final class RemoveSuppressFromMe extends BugChecker implements LiteralTreeMatcher {
 
@@ -1897,7 +2237,7 @@ public class Test {
         .doTest();
   }
 
-  /** A {@link BugChecker} for testing. */
+  /// A [BugChecker] for testing.
   @BugPattern(summary = "", severity = ERROR)
   public static final class UpdateDoNotCallArgument extends BugChecker
       implements AnnotationTreeMatcher {
@@ -1938,7 +2278,7 @@ public class Test {
         .doTest();
   }
 
-  /** A test bugchecker that deletes any field whose removal doesn't break the compilation. */
+  /// A test bugchecker that deletes any field whose removal doesn't break the compilation.
   @BugPattern(summary = "", severity = ERROR)
   public static class CompilesWithFixChecker extends BugChecker implements VariableTreeMatcher {
     @Override
@@ -2007,7 +2347,7 @@ public class Test {
         .doTest();
   }
 
-  /** A test bugchecker that deletes an exception from throws. */
+  /// A test bugchecker that deletes an exception from throws.
   @BugPattern(summary = "", severity = ERROR)
   public static class RemovesExceptionsChecker extends BugChecker implements MethodTreeMatcher {
 
@@ -2115,7 +2455,7 @@ public class Test {
         .doTest();
   }
 
-  /** Test checker that renames variables. */
+  /// Test checker that renames variables.
   @BugPattern(summary = "", severity = ERROR)
   public static class RenamesVariableChecker extends BugChecker implements VariableTreeMatcher {
 
@@ -2347,7 +2687,39 @@ public class Test {
         .doTest();
   }
 
-  /** Test checker that removes and adds modifiers in the same fix. */
+  @Test
+  public void renameVariable_toUnderscore_onlyRenamesDeclaration() {
+    assume().that(Runtime.version().feature()).isAtLeast(22);
+    BugCheckerRefactoringTestHelper.newInstance(
+            new RenamesVariableChecker("replace", "_", Integer.class), getClass())
+        .addInputLines(
+            "Test.java",
+            """
+            class Test {
+              Object replace = null;
+
+              void m() {
+                Integer replace = 0;
+                Object b = replace;
+              }
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            class Test {
+              Object replace = null;
+
+              void m() {
+                Integer _ = 0;
+                Object b = replace;
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  /// Test checker that removes and adds modifiers in the same fix.
   @BugPattern(summary = "", severity = ERROR)
   public static class RemoveAddModifier extends BugChecker implements ClassTreeMatcher {
 
@@ -2377,7 +2749,7 @@ public class Test {
         .doTest();
   }
 
-  /** A bugchecker for testing suggested fixes. */
+  /// A bugchecker for testing suggested fixes.
   @BugPattern(summary = "A bugchecker for testing suggested fixes.", severity = ERROR)
   public static class PrefixAddImportCheck extends BugChecker implements ClassTreeMatcher {
     @Override
@@ -2422,7 +2794,7 @@ public class Test {
         .isEqualTo(URI.create("file:/com/google/Foo.java"));
   }
 
-  /** A {@link BugChecker} for testing. */
+  /// A [BugChecker] for testing.
   @BugPattern(summary = "RenameMethodChecker", severity = ERROR)
   public static class RenameMethodChecker extends BugChecker
       implements MethodInvocationTreeMatcher {
@@ -2470,7 +2842,7 @@ public class Test {
         .doTest();
   }
 
-  /** A {@link BugChecker} for testing. */
+  /// A [BugChecker] for testing.
   @BugPattern(summary = "RenameClassChecker", severity = ERROR)
   public static class RenameClassChecker extends BugChecker implements ClassTreeMatcher {
     @Override
@@ -2519,10 +2891,8 @@ public class Test {
         .doTest();
   }
 
-  /**
-   * Test checker that raises a diagnostic with the result of {@link SuggestedFixes#qualifyType} on
-   * new instances.
-   */
+  /// Test checker that raises a diagnostic with the result of [SuggestedFixes#qualifyType] on new
+  /// instances.
   @BugPattern(summary = "QualifyTypeLocalClassChecker", severity = ERROR)
   public static class QualifyTypeLocalClassChecker extends BugChecker
       implements NewClassTreeMatcher {
@@ -2641,7 +3011,7 @@ public class Test {
         .doTest();
   }
 
-  /** Test checker that adds @SuppressWarnings when compilation succeeds in the current unit. */
+  /// Test checker that adds @SuppressWarnings when compilation succeeds in the current unit.
   @BugPattern(summary = "", severity = ERROR)
   public static final class AddSuppressWarningsIfCompilationSucceedsOnlyInSameCompilationUnit
       extends BugChecker implements ClassTreeMatcher {
@@ -2689,7 +3059,7 @@ public class Test {
         .doTest();
   }
 
-  /** Test checker that adds @SuppressWarnings when compilation succeeds in all units. */
+  /// Test checker that adds @SuppressWarnings when compilation succeeds in all units.
   @BugPattern(summary = "", severity = ERROR)
   public static final class AddSuppressWarningsIfCompilationSucceedsInAllCompilationUnits
       extends BugChecker implements ClassTreeMatcher {
@@ -2777,7 +3147,7 @@ public class Test {
         .orElse(NO_MATCH);
   }
 
-  /** Test checker that casts return expressions to int. */
+  /// Test checker that casts return expressions to int.
   @BugPattern(
       name = "AddSuppressWarningsIfCompilationSucceedsInAllCompilationUnits",
       summary = "",
@@ -2934,7 +3304,7 @@ public class Test {
         .doTest();
   }
 
-  /** Bugpattern for testing. */
+  /// Bugpattern for testing.
   @BugPattern(name = "RemoveAnnotationElement", summary = "", severity = ERROR)
   public static final class RemoveAnnotationElement extends BugChecker
       implements AnnotationTreeMatcher {
@@ -2949,7 +3319,7 @@ public class Test {
     }
   }
 
-  /** A test check that replaces var with explicit types. */
+  /// A test check that replaces var with explicit types.
   @BugPattern(summary = "Replace var with a type", severity = ERROR)
   public static class ReplaceVarWithType extends BugChecker
       implements BugChecker.VariableTreeMatcher {
@@ -3003,7 +3373,7 @@ public class Test {
         .doTest();
   }
 
-  /** A test check that tests variableNamer with extraScope. */
+  /// A test check that tests variableNamer with extraScope.
   @BugPattern(summary = "Test variable namer with extra scope", severity = ERROR)
   public static class VariableNamerChecker extends BugChecker implements MethodTreeMatcher {
     @Override

@@ -28,13 +28,13 @@ import com.sun.tools.javac.tree.JCTree.JCLiteral;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
-/**
- * {@link UTree} version of {@link LiteralTree}.
- *
- * @author lowasser@google.com (Louis Wasserman)
- */
+/// [UTree] version of [LiteralTree].
+///
+/// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 public abstract class ULiteral extends UExpression implements LiteralTree {
+
+  private static final long serialVersionUID = 0;
 
   public static ULiteral nullLit() {
     return create(Kind.NULL_LITERAL, null);
@@ -108,6 +108,13 @@ public abstract class ULiteral extends UExpression implements LiteralTree {
   @Override
   public Choice<Unifier> visitLiteral(LiteralTree literal, Unifier unifier) {
     return Choice.condition(match(getValue(), literal.getValue()), unifier);
+  }
+
+  @Override
+  RootDispatch classifyRootDispatch() {
+    return getValue() instanceof Number
+        ? RootDispatch.numericLiteralDispatch()
+        : RootDispatch.ofKind(getKind());
   }
 
   @Override

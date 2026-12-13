@@ -27,6 +27,8 @@ import com.google.errorprone.fixes.SuggestedFix;
 import com.google.errorprone.refaster.UStatement.UnifierWithUnconsumedStatements;
 import com.google.errorprone.refaster.annotation.UseImportPolicy;
 import com.sun.source.tree.StatementTree;
+import com.sun.source.tree.Tree;
+import com.sun.source.util.TreePath;
 import com.sun.tools.javac.tree.JCTree;
 import com.sun.tools.javac.tree.JCTree.JCBlock;
 import com.sun.tools.javac.tree.JCTree.JCCompilationUnit;
@@ -40,14 +42,15 @@ import java.lang.annotation.Annotation;
 import java.util.Map;
 import java.util.Optional;
 import java.util.logging.Logger;
+import org.jspecify.annotations.Nullable;
 
-/**
- * Template representing a sequence of consecutive statements.
- *
- * @author lowasser@google.com (Louis Wasserman)
- */
+/// Template representing a sequence of consecutive statements.
+///
+/// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 public abstract class BlockTemplate extends Template<BlockTemplateMatch> {
+  private static final long serialVersionUID = 0;
+
   private static final Logger logger = Logger.getLogger(BlockTemplate.class.toString());
 
   public static BlockTemplate create(UStatement... templateStatements) {
@@ -104,17 +107,35 @@ public abstract class BlockTemplate extends Template<BlockTemplateMatch> {
 
   abstract ImmutableList<UStatement> templateStatements();
 
-  /**
-   * If the tree is a {@link JCBlock}, returns a list of disjoint matches corresponding to the exact
-   * list of template statements found consecutively; otherwise, returns an empty list.
-   */
+  /// If the tree is a [JCBlock], returns a list of disjoint matches corresponding to the exact list
+  /// of template statements found consecutively; otherwise, returns an empty list.
   @Override
   public Iterable<BlockTemplateMatch> match(
       JCTree tree, Context context, JCCompilationUnit compilationUnit) {
     // TODO(lowasser): consider nonconsecutive matches?
     if (tree instanceof JCBlock block) {
       ImmutableList<JCStatement> targetStatements = ImmutableList.copyOf(block.getStatements());
-      return matchesStartingAnywhere(block, 0, targetStatements, context, compilationUnit)
+      return matchesStartingAnywhere(
+              block, 0, targetStatements, context, compilationUnit, null, null)
+          .findFirst()
+          .orElse(List.nil());
+    }
+    return ImmutableList.of();
+  }
+
+  @Override
+  Iterable<BlockTemplateMatch> match(
+      JCTree tree, Unifier.MatchContext matchContext, @Nullable TreePath currentPath) {
+    if (tree instanceof JCBlock block) {
+      ImmutableList<JCStatement> targetStatements = ImmutableList.copyOf(block.getStatements());
+      return matchesStartingAnywhere(
+              block,
+              0,
+              targetStatements,
+              matchContext.context(),
+              matchContext.compilationUnit(),
+              matchContext,
+              currentPath)
           .findFirst()
           .orElse(List.nil());
     }
@@ -126,16 +147,28 @@ public abstract class BlockTemplate extends Template<BlockTemplateMatch> {
       int offset,
       ImmutableList<? extends StatementTree> statements,
       Context context,
-      JCCompilationUnit compilationUnit) {
+      JCCompilationUnit compilationUnit,
+      Unifier.@Nullable MatchContext matchContext,
+      @Nullable TreePath currentPath) {
     if (statements.isEmpty()) {
       return Choice.none();
     }
     JCStatement firstStatement = (JCStatement) statements.getFirst();
+    ImmutableList<UStatement> tmplStatements = templateStatements();
+    // NOMUTANTS -- Performance fast-path; avoids Unifier allocation when first statement differs.
+    if (!tmplStatements.isEmpty()) {
+      Tree.Kind requiredFirstKind = UTree.requiredStatementKind(tmplStatements.getFirst());
+      if (requiredFirstKind != null && requiredFirstKind != firstStatement.getKind()) {
+        return Choice.none();
+      }
+    }
+    Unifier initialUnifier =
+        matchContext != null
+            ? new Unifier(matchContext, currentPath, expressionArgumentTypes(), autoboxing())
+            : new Unifier(context, compilationUnit, expressionArgumentTypes(), autoboxing());
     Choice<UnifierWithUnconsumedStatements> choice =
-        Choice.of(
-            UnifierWithUnconsumedStatements.create(
-                new Unifier(context, compilationUnit), statements));
-    for (UStatement templateStatement : templateStatements()) {
+        Choice.of(UnifierWithUnconsumedStatements.create(initialUnifier, statements));
+    for (UStatement templateStatement : tmplStatements) {
       choice = choice.flatMap(templateStatement);
     }
     return choice.flatMap((UnifierWithUnconsumedStatements state) -> {
@@ -157,7 +190,7 @@ public abstract class BlockTemplate extends Template<BlockTemplateMatch> {
           boolean verified =
               ExpressionTemplate.trueOrNull(
                   ExpressionTemplate.PLACEHOLDER_VERIFIER.scan(
-                      templateStatements(), checkedUnifier.get()));
+                      tmplStatements, checkedUnifier.get()));
           if (!verified) {
             return Choice.none();
           }
@@ -166,7 +199,9 @@ public abstract class BlockTemplate extends Template<BlockTemplateMatch> {
                   offset + consumedStatements,
                   statements.subList(consumedStatements, statements.size()),
                   context,
-                  compilationUnit)
+                  compilationUnit,
+                  matchContext,
+                  currentPath)
               .map(list -> list.prepend(match));
         }
       } catch (CouldNotResolveImportException e) {
@@ -181,7 +216,9 @@ public abstract class BlockTemplate extends Template<BlockTemplateMatch> {
       int offset,
       ImmutableList<? extends StatementTree> statements,
       Context context,
-      JCCompilationUnit compilationUnit) {
+      JCCompilationUnit compilationUnit,
+      Unifier.@Nullable MatchContext matchContext,
+      @Nullable TreePath currentPath) {
     Choice<List<BlockTemplateMatch>> choice = Choice.none();
     for (int i = 0; i < statements.size(); i++) {
       choice =
@@ -191,12 +228,14 @@ public abstract class BlockTemplate extends Template<BlockTemplateMatch> {
                   offset + i,
                   statements.subList(i, statements.size()),
                   context,
-                  compilationUnit));
+                  compilationUnit,
+                  matchContext,
+                  currentPath));
     }
     return choice.concat(Choice.of(List.<BlockTemplateMatch>nil()));
   }
 
-  /** Returns a {@code String} representation of a statement, including semicolon. */
+  /// Returns a `String` representation of a statement, including semicolon.
   private static String printStatement(Inliner inliner, JCStatement statement) {
     StringWriter writer = new StringWriter();
     try {
@@ -207,10 +246,7 @@ public abstract class BlockTemplate extends Template<BlockTemplateMatch> {
     return writer.toString();
   }
 
-  /**
-   * Returns a {@code String} representation of a sequence of statements, with semicolons and
-   * newlines.
-   */
+  /// Returns a `String` representation of a sequence of statements, with semicolons and newlines.
   private static String printStatements(Inliner inliner, Iterable<JCStatement> statements) {
     StringWriter writer = new StringWriter();
     try {

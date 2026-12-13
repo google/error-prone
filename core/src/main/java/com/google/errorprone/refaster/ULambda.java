@@ -21,6 +21,7 @@ import static com.google.errorprone.refaster.Unifier.unifyList;
 
 import com.google.auto.value.AutoValue;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import com.sun.source.tree.BlockTree;
 import com.sun.source.tree.LambdaExpressionTree;
 import com.sun.source.tree.TreeVisitor;
@@ -35,13 +36,13 @@ import com.sun.tools.javac.util.List;
 import com.sun.tools.javac.util.ListBuffer;
 import java.util.Optional;
 
-/**
- * {@code UTree} representation of a {@code LambdaExpressionTree}.
- *
- * @author lowasser@google.com (Louis Wasserman)
- */
+/// `UTree` representation of a `LambdaExpressionTree`.
+///
+/// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class ULambda extends UExpression implements LambdaExpressionTree {
+  private static final long serialVersionUID = 0;
+
   public static ULambda create(
       ParameterKind parameterKind, Iterable<UVariableDecl> parameters, UTree<?> body) {
     return new AutoValue_ULambda(parameterKind, ImmutableList.copyOf(parameters), body);
@@ -61,6 +62,17 @@ abstract class ULambda extends UExpression implements LambdaExpressionTree {
   public Choice<Unifier> visitLambdaExpression(LambdaExpressionTree node, Unifier unifier) {
     return unifyList(unifier, getParameters(), node.getParameters())
         .flatMap(unifications(getBody(), node.getBody()));
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(getParameters(), argTypes, out);
+    collectRequirements(getBody(), argTypes, out);
+  }
+
+  @Override
+  RootDispatch classifyRootDispatch() {
+    return RootDispatch.ofKind(Kind.LAMBDA_EXPRESSION);
   }
 
   @Override

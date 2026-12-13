@@ -16,6 +16,7 @@
 
 package com.google.errorprone.bugpatterns;
 
+import com.google.common.collect.Iterables;
 import com.google.errorprone.BugCheckerRefactoringTestHelper;
 import com.google.errorprone.BugCheckerRefactoringTestHelper.FixChoosers;
 import com.google.errorprone.CompilationTestHelper;
@@ -104,9 +105,26 @@ public final class YodaConditionTest {
         .addInputLines(
             "Test.java",
             """
+            import static java.lang.Boolean.FALSE;
+            import static java.lang.Boolean.TRUE;
+
+            import java.util.Objects;
+
             class Test {
-              boolean yoda(Boolean a) {
+              boolean yodaTrue(Boolean a) {
                 return Boolean.TRUE.equals(a);
+              }
+
+              boolean yodaFalse(Boolean a) {
+                return Boolean.FALSE.equals(a);
+              }
+
+              boolean staticImport(Boolean a) {
+                return TRUE.equals(a) || FALSE.equals(a);
+              }
+
+              boolean staticEquals(Boolean a) {
+                return Objects.equals(Boolean.TRUE, a) || Objects.equals(Boolean.FALSE, a);
               }
             }
             """)
@@ -116,8 +134,117 @@ public final class YodaConditionTest {
             import java.util.Objects;
 
             class Test {
-              boolean yoda(Boolean a) {
-                return Objects.equals(a, Boolean.TRUE);
+              boolean yodaTrue(Boolean a) {
+                return Objects.equals(a, true);
+              }
+
+              boolean yodaFalse(Boolean a) {
+                return Objects.equals(a, false);
+              }
+
+              boolean staticImport(Boolean a) {
+                return Objects.equals(a, true) || Objects.equals(a, false);
+              }
+
+              boolean staticEquals(Boolean a) {
+                return Objects.equals(a, true) || Objects.equals(a, false);
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void boxedBoolean_nullIntolerantFix() {
+    refactoring
+        .addInputLines(
+            "Test.java",
+            """
+            class Test {
+              boolean yodaTrue(Boolean a) {
+                return Boolean.TRUE.equals(a);
+              }
+
+              boolean yodaFalse(Boolean a) {
+                return Boolean.FALSE.equals(a);
+              }
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            class Test {
+              boolean yodaTrue(Boolean a) {
+                return a.equals(true);
+              }
+
+              boolean yodaFalse(Boolean a) {
+                return a.equals(false);
+              }
+            }
+            """)
+        .setFixChooser(FixChoosers.SECOND)
+        .doTest();
+  }
+
+  @Test
+  public void boxedBoolean_doubleEquals() {
+    refactoring
+        .addInputLines(
+            "Test.java",
+            """
+            class Test {
+              boolean primitive(boolean a) {
+                return Boolean.TRUE == a || Boolean.FALSE != a;
+              }
+
+              boolean primitiveNegated(boolean a) {
+                return Boolean.FALSE == a || Boolean.TRUE != a;
+              }
+
+              boolean primitiveDoubleNegated(boolean a, boolean b) {
+                return Boolean.FALSE == !a || Boolean.TRUE != !(a || b);
+              }
+
+              boolean primitiveCompound(boolean a, boolean b, boolean c) {
+                return (c && Boolean.TRUE == (a || b)) || Boolean.FALSE == (a || b);
+              }
+
+              boolean boxed(Boolean a) {
+                return Boolean.TRUE == a || Boolean.FALSE != a;
+              }
+
+              boolean object(Object a) {
+                return Boolean.TRUE == a || Boolean.FALSE != a;
+              }
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            class Test {
+              boolean primitive(boolean a) {
+                return a || a;
+              }
+
+              boolean primitiveNegated(boolean a) {
+                return !a || !a;
+              }
+
+              boolean primitiveDoubleNegated(boolean a, boolean b) {
+                return a || (a || b);
+              }
+
+              boolean primitiveCompound(boolean a, boolean b, boolean c) {
+                return (c && (a || b)) || !(a || b);
+              }
+
+              boolean boxed(Boolean a) {
+                return a == Boolean.TRUE || a != Boolean.FALSE;
+              }
+
+              boolean object(Object a) {
+                return a == Boolean.TRUE || a != Boolean.FALSE;
               }
             }
             """)
@@ -130,22 +257,215 @@ public final class YodaConditionTest {
         .addInputLines(
             "Test.java",
             """
+            import java.util.Objects;
+            import java.util.function.BooleanSupplier;
+
             class Test {
-              boolean yoda(boolean a) {
+              boolean yodaTrue(boolean a) {
+                return Boolean.TRUE.equals(a);
+              }
+
+              boolean yodaFalse(boolean a) {
+                return Boolean.FALSE.equals(a);
+              }
+
+              boolean negatedTrue(boolean a) {
+                return !Boolean.TRUE.equals(a);
+              }
+
+              boolean doubleNegated(boolean a) {
+                return Boolean.FALSE.equals(!a);
+              }
+
+              boolean doubleNegatedCompound(boolean a, boolean b) {
+                return Boolean.FALSE.equals(!(a || b));
+              }
+
+              boolean doubleNegatedCompoundInBinary(boolean a, boolean b, boolean c) {
+                return c && Boolean.FALSE.equals(!(a || b));
+              }
+
+              boolean compoundInReturn(boolean a, boolean b) {
+                return Boolean.TRUE.equals(a || b);
+              }
+
+              boolean compoundInIf(boolean a, boolean b) {
+                if (Boolean.TRUE.equals(a || b)) {
+                  return true;
+                }
+                return false;
+              }
+
+              boolean compoundNegated(boolean a, boolean b) {
+                return Boolean.FALSE.equals(a || b);
+              }
+
+              boolean negatedTrueCompound(boolean a, boolean b) {
+                return !Boolean.TRUE.equals(a || b);
+              }
+
+              boolean compoundInBinary(boolean a, boolean b, boolean c) {
+                return c && Boolean.TRUE.equals(a || b);
+              }
+
+              int compoundInConditional(boolean a, boolean b) {
+                return Boolean.TRUE.equals(a || b) ? 1 : 2;
+              }
+
+              Object compoundInCast(boolean a, boolean b) {
+                return (Object) Boolean.TRUE.equals(a || b);
+              }
+
+              boolean staticEquals(boolean a) {
+                return Objects.equals(Boolean.TRUE, a) || Objects.equals(Boolean.FALSE, a);
+              }
+
+              void unusedReturnValue(boolean a) {
+                Boolean.TRUE.equals(a);
+                Runnable r = () -> Boolean.TRUE.equals(a);
+              }
+
+              BooleanSupplier valueLambda(boolean a, boolean b) {
+                return () -> Boolean.TRUE.equals(a || b);
+              }
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            import java.util.Objects;
+            import java.util.function.BooleanSupplier;
+
+            class Test {
+              boolean yodaTrue(boolean a) {
+                return a;
+              }
+
+              boolean yodaFalse(boolean a) {
+                return !a;
+              }
+
+              boolean negatedTrue(boolean a) {
+                return !a;
+              }
+
+              boolean doubleNegated(boolean a) {
+                return a;
+              }
+
+              boolean doubleNegatedCompound(boolean a, boolean b) {
+                return a || b;
+              }
+
+              boolean doubleNegatedCompoundInBinary(boolean a, boolean b, boolean c) {
+                return c && (a || b);
+              }
+
+              boolean compoundInReturn(boolean a, boolean b) {
+                return a || b;
+              }
+
+              boolean compoundInIf(boolean a, boolean b) {
+                if (a || b) {
+                  return true;
+                }
+                return false;
+              }
+
+              boolean compoundNegated(boolean a, boolean b) {
+                return !(a || b);
+              }
+
+              boolean negatedTrueCompound(boolean a, boolean b) {
+                return !(a || b);
+              }
+
+              boolean compoundInBinary(boolean a, boolean b, boolean c) {
+                return c && (a || b);
+              }
+
+              int compoundInConditional(boolean a, boolean b) {
+                return (a || b) ? 1 : 2;
+              }
+
+              Object compoundInCast(boolean a, boolean b) {
+                return (Object) (a || b);
+              }
+
+              boolean staticEquals(boolean a) {
+                return a || !a;
+              }
+
+              void unusedReturnValue(boolean a) {
+                Objects.equals(a, true);
+                Runnable r = () -> Objects.equals(a, true);
+              }
+
+              BooleanSupplier valueLambda(boolean a, boolean b) {
+                return () -> a || b;
+              }
+            }
+            """)
+        .setFixChooser(Iterables::getOnlyElement)
+        .doTest();
+  }
+
+  @Test
+  public void boxedVsUnboxedPrimitive() {
+    refactoring
+        .addInputLines(
+            "Test.java",
+            """
+            class Test {
+              private static final Integer INT_CONST = 42;
+              private static final Boolean BOOL_CONST = true;
+              private static final Object OBJECT_CONST = new Object();
+
+              boolean intConst(int a) {
+                return INT_CONST.equals(a);
+              }
+
+              boolean boolConst(boolean a) {
+                return BOOL_CONST.equals(a);
+              }
+
+              boolean objectConst(long a) {
+                return OBJECT_CONST.equals(a);
+              }
+
+              boolean booleanTrueWithInt(int a) {
                 return Boolean.TRUE.equals(a);
               }
             }
             """)
         .addOutputLines(
             "Test.java",
-            "class Test {",
-            "  boolean yoda(boolean a) {",
-            // NOTE: this is a broken fix! We could detect this if it turns out to be an issue in
-            // practice.
-            "    return a.equals(Boolean.TRUE);",
-            "  }",
-            "}")
-        .allowBreakingChanges()
+            """
+            import java.util.Objects;
+
+            class Test {
+              private static final Integer INT_CONST = 42;
+              private static final Boolean BOOL_CONST = true;
+              private static final Object OBJECT_CONST = new Object();
+
+              boolean intConst(int a) {
+                return Objects.equals(a, INT_CONST);
+              }
+
+              boolean boolConst(boolean a) {
+                return Objects.equals(a, BOOL_CONST);
+              }
+
+              boolean objectConst(long a) {
+                return Objects.equals(a, OBJECT_CONST);
+              }
+
+              boolean booleanTrueWithInt(int a) {
+                return Objects.equals(a, true);
+              }
+            }
+            """)
+        .setFixChooser(Iterables::getOnlyElement)
         .doTest();
   }
 

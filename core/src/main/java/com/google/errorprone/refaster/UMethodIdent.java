@@ -19,15 +19,18 @@ package com.google.errorprone.refaster;
 import static com.google.errorprone.refaster.Unifier.unifications;
 
 import com.google.auto.value.AutoValue;
+import com.google.common.collect.ImmutableMap;
 import com.google.errorprone.util.ASTHelpers;
 import com.sun.source.tree.Tree;
 import com.sun.tools.javac.code.Symbol;
 import com.sun.tools.javac.code.Symbol.ClassSymbol;
 import com.sun.tools.javac.tree.JCTree.JCExpression;
 
-/** Identifier representing an unqualified instant method. */
+/// Identifier representing an unqualified instant method.
 @AutoValue
 public abstract class UMethodIdent extends UIdent {
+  private static final long serialVersionUID = 0;
+
   public static UMethodIdent create(UClassIdent classIdent, CharSequence member, UType memberType) {
     return new AutoValue_UMethodIdent(classIdent, StringName.of(member), memberType);
   }
@@ -58,5 +61,16 @@ public abstract class UMethodIdent extends UIdent {
           .flatMap(unifications(memberType(), symbol.asType()));
     }
     return Choice.none();
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    out.addRequiredClassIdent(classIdent().getName().contents());
+    out.addRequiredMethodName(getName().contents());
+  }
+
+  @Override
+  RootDispatch classifyRootDispatch() {
+    return RootDispatch.symbolExprDispatch();
   }
 }

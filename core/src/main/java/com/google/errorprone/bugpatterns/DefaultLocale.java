@@ -24,12 +24,14 @@ import static com.google.errorprone.matchers.Matchers.constructor;
 import static com.google.errorprone.matchers.Matchers.instanceMethod;
 import static com.google.errorprone.matchers.Matchers.receiverOfInvocation;
 import static com.google.errorprone.matchers.Matchers.staticMethod;
+import static com.google.errorprone.matchers.Matchers.stringFormattedInvocation;
 import static com.google.errorprone.matchers.field.FieldMatchers.staticField;
 
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Iterables;
 import com.google.errorprone.BugPattern;
+import com.google.errorprone.ClassName;
 import com.google.errorprone.VisitorState;
 import com.google.errorprone.bugpatterns.BugChecker.MethodInvocationTreeMatcher;
 import com.google.errorprone.bugpatterns.BugChecker.NewClassTreeMatcher;
@@ -47,15 +49,12 @@ import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.NewClassTree;
 import com.sun.source.tree.Tree;
 import com.sun.tools.javac.code.Type;
-import java.io.PrintStream;
-import java.io.PrintWriter;
-import java.util.Formattable;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.safere.Pattern;
 
-/** A {@link BugChecker}; see the associated {@link BugPattern} annotation for details. */
+/// A [BugChecker]; see the associated [BugPattern] annotation for details.
 @BugPattern(
     summary =
         "Implicit use of the JVM default locale, which can result in differing behaviour between"
@@ -114,11 +113,14 @@ public class DefaultLocale extends BugChecker
   private static final Pattern SPECIFIER_ALLOW_LIST_REGEX =
       Pattern.compile("%([%n]|(\\d+\\$|<)?-?\\d*(\\.\\d+)?[bhsc])");
 
-  private static final Supplier<Type> FORMATTABLE = Suppliers.typeFromClass(Formattable.class);
+  private static final Supplier<Type> FORMATTABLE =
+      ClassName.of("java.util.Formattable").asTypeSupplier();
 
-  private static final Supplier<Type> APPENDABLE = Suppliers.typeFromClass(Appendable.class);
+  private static final Supplier<Type> APPENDABLE =
+      ClassName.of("java.lang.Appendable").asTypeSupplier();
 
-  private static final Supplier<Type> PRINTSTREAM = Suppliers.typeFromClass(PrintStream.class);
+  private static final Supplier<Type> PRINTSTREAM =
+      ClassName.of("java.io.PrintStream").asTypeSupplier();
 
   private static final ImmutableList<Supplier<Type>> PATTERN_AND_ARGS =
       ImmutableList.of(Suppliers.STRING_TYPE, Suppliers.arrayOf(Suppliers.OBJECT_TYPE));
@@ -126,7 +128,7 @@ public class DefaultLocale extends BugChecker
   private static final Matcher<ExpressionTree> FORMAT_METHODS =
       anyOf(
           instanceMethod()
-              .onDescendantOfAny(PrintStream.class.getName(), PrintWriter.class.getName())
+              .onDescendantOfAny("java.io.PrintStream", "java.io.PrintWriter")
               .namedAnyOf("format", "printf")
               .withParametersOfType(PATTERN_AND_ARGS),
           staticMethod()
@@ -135,10 +137,7 @@ public class DefaultLocale extends BugChecker
               .withParametersOfType(PATTERN_AND_ARGS));
 
   private static final Matcher<MethodInvocationTree> SYSTEM_OUT_RECEIVER =
-      receiverOfInvocation(staticField().onClass(System.class.getName()).namedAnyOf("out", "err"));
-
-  private static final Matcher<ExpressionTree> STRING_FORMATTED =
-      instanceMethod().onExactClass(Suppliers.STRING_TYPE).named("formatted");
+      receiverOfInvocation(staticField().onClass("java.lang.System").namedAnyOf("out", "err"));
 
   private static final Matcher<ExpressionTree> DISPLAY_METHODS =
       instanceMethod().onExactClass("java.util.Currency").named("getSymbol").withNoParameters();
@@ -286,7 +285,7 @@ public class DefaultLocale extends BugChecker
           LocaleFix.DEFAULT_LOCALE_FIX,
           LocaleFix.DEFAULT_FORMAT_LOCALE_FIX);
     }
-    if (STRING_FORMATTED.matches(tree, state)) {
+    if (stringFormattedInvocation().matches(tree, state)) {
       return handleStringFormatted(tree, state);
     }
     if (DISPLAY_METHODS.matches(tree, state)) {
@@ -451,11 +450,9 @@ public class DefaultLocale extends BugChecker
     return description.build();
   }
 
-  /**
-   * Should only refactor String.format() and similar methods' invocations where specifiers aren't
-   * locale-dependent. For %s this includes checking for non-Formattable arguments. Format strings
-   * (first argument) as variables or constants are excluded from refactoring.
-   */
+  /// Should only refactor String.format() and similar methods' invocations where specifiers aren't
+  /// locale-dependent. For %s this includes checking for non-Formattable arguments. Format strings
+  /// (first argument) as variables or constants are excluded from refactoring.
   private boolean shouldRefactorStringFormat(
       ExpressionTree pattern, List<? extends ExpressionTree> arguments, VisitorState state) {
     String patternValue = ASTHelpers.constValue(pattern, String.class);

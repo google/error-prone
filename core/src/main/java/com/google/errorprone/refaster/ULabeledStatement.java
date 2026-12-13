@@ -17,19 +17,20 @@
 package com.google.errorprone.refaster;
 
 import com.google.auto.value.AutoValue;
+import com.google.common.collect.ImmutableMap;
 import com.sun.source.tree.LabeledStatementTree;
 import com.sun.source.tree.TreeVisitor;
 import com.sun.tools.javac.tree.JCTree.JCLabeledStatement;
 import com.sun.tools.javac.util.Name;
 import org.jspecify.annotations.Nullable;
 
-/**
- * {@code UTree} representation of a {@code LabeledStatementTree}.
- *
- * @author lowasser@google.com (Louis Wasserman)
- */
+/// `UTree` representation of a `LabeledStatementTree`.
+///
+/// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class ULabeledStatement extends USimpleStatement implements LabeledStatementTree {
+  private static final long serialVersionUID = 0;
+
   static ULabeledStatement create(CharSequence label, UStatement statement) {
     return new AutoValue_ULabeledStatement(StringName.of(label), (USimpleStatement) statement);
   }
@@ -40,10 +41,8 @@ abstract class ULabeledStatement extends USimpleStatement implements LabeledStat
     }
   }
 
-  /**
-   * Returns either the {@code Name} bound to the specified label, or a {@code Name} representing
-   * the original label if none is already bound.
-   */
+  /// Returns either the `Name` bound to the specified label, or a `Name` representing the original
+  /// label if none is already bound.
   static @Nullable Name inlineLabel(@Nullable CharSequence label, Inliner inliner) {
     return (label == null)
         ? null
@@ -81,5 +80,15 @@ abstract class ULabeledStatement extends USimpleStatement implements LabeledStat
   public Choice<Unifier> visitLabeledStatement(LabeledStatementTree node, Unifier unifier) {
     unifier.putBinding(key(), node.getLabel());
     return getStatement().unify(node.getStatement(), unifier);
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(getStatement(), argTypes, out);
+  }
+
+  @Override
+  Kind requiredStatementKind() {
+    return Kind.LABELED_STATEMENT;
   }
 }

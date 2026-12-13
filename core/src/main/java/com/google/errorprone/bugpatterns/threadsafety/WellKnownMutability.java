@@ -38,14 +38,14 @@ import java.util.List;
 import java.util.stream.Stream;
 import javax.inject.Inject;
 
-/** A collection of types with known mutability. */
+/// A collection of types with known mutability.
 @Immutable
 public final class WellKnownMutability implements ThreadSafetyKnownTypes {
 
-  /** Types that are known to be immutable. */
+  /// Types that are known to be immutable.
   private final ImmutableMap<String, AnnotationInfo> knownImmutableClasses;
 
-  /** Types that are known to be mutable. */
+  /// Types that are known to be mutable.
   private final ImmutableSet<String> knownMutableClasses;
 
   @Inject
@@ -69,10 +69,8 @@ public final class WellKnownMutability implements ThreadSafetyKnownTypes {
     return knownImmutableClasses;
   }
 
-  /**
-   * @deprecated {@link #getKnownImmutableClasses()} is clearer if you're dealing with this specific
-   *     class.
-   */
+  /// @deprecated [#getKnownImmutableClasses()] is clearer if you're dealing with this specific
+  ///   class.
   @Override
   @Deprecated
   public ImmutableMap<String, AnnotationInfo> getKnownSafeClasses() {
@@ -83,10 +81,7 @@ public final class WellKnownMutability implements ThreadSafetyKnownTypes {
     return knownMutableClasses;
   }
 
-  /**
-   * @deprecated {@link #getKnownMutableClasses()} is clearer if you're dealing with this specific
-   *     class.
-   */
+  /// @deprecated [#getKnownMutableClasses()] is clearer if you're dealing with this specific class.
   @Override
   @Deprecated
   public ImmutableSet<String> getKnownUnsafeClasses() {
@@ -352,6 +347,7 @@ public final class WellKnownMutability implements ThreadSafetyKnownTypes {
         .addAll(knownMutables)
         .addAll(ImmutableCollections.MUTABLE_TO_IMMUTABLE_CLASS_NAME_MAP.keySet())
         .add("com.google.common.util.concurrent.AtomicDouble")
+        .add("com.google.common.util.concurrent.AtomicLongMap")
         .add("com.google.protobuf.util.FieldMaskUtil.MergeOptions")
         .add(java.util.BitSet.class.getName())
         .add(java.util.Calendar.class.getName())
@@ -375,8 +371,16 @@ public final class WellKnownMutability implements ThreadSafetyKnownTypes {
         .add(java.util.Vector.class.getName())
         .add(java.util.Set.class.getName())
         .add(java.util.concurrent.atomic.AtomicBoolean.class.getName())
-        .add(java.util.concurrent.atomic.AtomicReference.class.getName())
+        .add(java.util.concurrent.atomic.AtomicInteger.class.getName())
+        .add(java.util.concurrent.atomic.AtomicIntegerArray.class.getName())
         .add(java.util.concurrent.atomic.AtomicLong.class.getName())
+        .add(java.util.concurrent.atomic.AtomicLongArray.class.getName())
+        .add(java.util.concurrent.atomic.AtomicMarkableReference.class.getName())
+        .add(java.util.concurrent.atomic.AtomicReference.class.getName())
+        .add(java.util.concurrent.atomic.DoubleAccumulator.class.getName())
+        .add(java.util.concurrent.atomic.DoubleAdder.class.getName())
+        .add(java.util.concurrent.atomic.LongAccumulator.class.getName())
+        .add(java.util.concurrent.atomic.LongAdder.class.getName())
         .build();
   }
 
@@ -400,19 +404,15 @@ public final class WellKnownMutability implements ThreadSafetyKnownTypes {
     return state.getTypes().isAssignable(type, to);
   }
 
-  /**
-   * Compile-time equivalent of {@code com.google.io.protocol.ProtocolSupport#isProto2MessageClass}.
-   */
+  /// Compile-time equivalent of `com.google.io.protocol.ProtocolSupport#isProto2MessageClass`.
   public static boolean isProto2MessageClass(VisitorState state, Type type) {
     checkNotNull(type);
     return isAssignableTo(type, MESSAGE_LITE, state)
         && !isAssignableTo(type, PROTOCOL_MESSAGE_TYPE, state);
   }
 
-  /**
-   * Compile-time equivalent of {@code
-   * com.google.io.protocol.ProtocolSupport#isProto2MutableMessageClass}.
-   */
+  /// Compile-time equivalent of
+  /// `com.google.io.protocol.ProtocolSupport#isProto2MutableMessageClass`.
   public static boolean isProto2MutableMessageClass(VisitorState state, Type type) {
     checkNotNull(type);
     return isAssignableTo(type, MUTABLE_MESSAGE_LITE, state)
@@ -424,7 +424,7 @@ public final class WellKnownMutability implements ThreadSafetyKnownTypes {
     return isAssignableTo(type, ENUM_LITE, state);
   }
 
-  /** Returns true if the type is an annotation. */
+  /// Returns true if the type is an annotation.
   public static boolean isAnnotation(VisitorState state, Type type) {
     return isAssignableTo(type, Suppliers.ANNOTATION_TYPE, state);
   }

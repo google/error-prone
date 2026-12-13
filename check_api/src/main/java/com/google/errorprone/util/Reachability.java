@@ -60,52 +60,40 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
-/** An implementation of JLS 14.21 reachability. */
+/// An implementation of JLS 14.21 reachability.
 public class Reachability {
-  /**
-   * A replacement for the completion result of one tree, for {@link
-   * #canCompleteNormally(StatementTree, ImmutableMap)}.
-   */
+  /// A replacement for the completion result of one tree, passed to
+  /// [#canCompleteNormally(StatementTree, ImmutableMap)].
   public enum CanCompleteNormallyPatch {
-    /**
-     * The tree cannot complete normally, and is not analyzed, so the targets of any {@code break}
-     * and {@code continue} statements it contains are not recorded.
-     */
+    /// The tree cannot complete normally, and is not analyzed, so the targets of any `break` and
+    /// `continue` statements it contains are not recorded.
     CANNOT_COMPLETE_NORMALLY_SKIP_INSIDE,
-    /**
-     * The tree cannot complete normally, but is still analyzed, so that the targets of any {@code
-     * break} and {@code continue} statements it contains are recorded.
-     */
+    /// The tree cannot complete normally, but is still analyzed, so that the targets of any `break`
+    /// and `continue` statements it contains are recorded.
     CANNOT_COMPLETE_NORMALLY_ANALYZE_INSIDE,
   }
 
-  /**
-   * Returns true if the given statement can complete normally, as defined by JLS 14.21.
-   *
-   * <p>An exception is made for {@code System.exit}, which cannot complete normally in practice.
-   */
+  /// Returns true if the given statement can complete normally, as defined by JLS 14.21.
+  ///
+  /// An exception is made for `System.exit`, which cannot complete normally in practice.
   public static boolean canCompleteNormally(StatementTree statement) {
     return new CanCompleteNormallyVisitor(/* patches= */ ImmutableMap.of()).scan(statement);
   }
 
-  /**
-   * Returns whether the given statement can complete normally, as defined by JLS 14.21, when taking
-   * into account the given {@code patches}. The patches are a (possibly empty) map from {@code
-   * Tree} to a {@link CanCompleteNormallyPatch}. All relevant tree(s) not present in the patches
-   * will be analyzed as per the JLS.
-   *
-   * <p>An exception is made for {@code System.exit}, which cannot complete normally in practice.
-   */
+  /// Returns whether the given statement can complete normally, as defined by JLS 14.21, when
+  /// taking into account the given `patches`. The patches are a (possibly empty) map from `Tree` to
+  /// a [CanCompleteNormallyPatch]. All relevant tree(s) not present in the patches will be analyzed
+  /// as per the JLS.
+  ///
+  /// An exception is made for `System.exit`, which cannot complete normally in practice.
   public static boolean canCompleteNormally(
       StatementTree statement, ImmutableMap<Tree, CanCompleteNormallyPatch> patches) {
     return new CanCompleteNormallyVisitor(patches).scan(statement);
   }
 
-  /**
-   * Returns true if the given case tree can fall through to the next case tree.
-   *
-   * <p>An exception is made for {@code System.exit}, which cannot complete normally in practice.
-   */
+  /// Returns true if the given case tree can fall through to the next case tree.
+  ///
+  /// An exception is made for `System.exit`, which cannot complete normally in practice.
   public static boolean canFallThrough(CaseTree caseTree) {
     return switch (caseTree.getCaseKind()) {
       case STATEMENT -> {
@@ -126,13 +114,13 @@ public class Reachability {
 
   private static class CanCompleteNormallyVisitor extends SimpleTreeVisitor<Boolean, Void> {
 
-    /** Trees that are the target of a reachable break statement. */
+    /// Trees that are the target of a reachable break statement.
     private final Set<Tree> breaks = new HashSet<>();
 
-    /** Trees that are the target of a reachable continue statement. */
+    /// Trees that are the target of a reachable continue statement.
     private final Set<Tree> continues = new HashSet<>();
 
-    /** Trees whose completion result is replaced by a patch. */
+    /// Trees whose completion result is replaced by a patch.
     private final ImmutableMap<Tree, CanCompleteNormallyPatch> patches;
 
     CanCompleteNormallyVisitor(ImmutableMap<Tree, CanCompleteNormallyPatch> patches) {
@@ -268,68 +256,73 @@ public class Reachability {
     }
 
     /*
-     * A non-arrow switch statement can complete normally iff at least one of the
-     * following is true:
-     *
-     *  1) The switch statement is not enhanced and its switch block
-     *     does not contain a default label.
-     *  2) The switch block is empty or contains only switch labels.
-     *  3) The last statement in the switch block can complete normally.
-     *  4) There is at least one switch label after the last switch block
-     *     statement group.
-     *  5) There is a reachable break statement that exits the switch statement.
+     * The conditions under which a switch statement can complete normally depend on whether its
+     * switch block consists of switch rules or of switch labeled statement groups (JLS §14.22).
      *
      * A switch block is reachable iff its switch statement is reachable.
-     *
-     * A statement in a switch block is reachable iff its switch statement is
-     * reachable and at least one of the following is true:
-     *
-     *  - It bears a case or default label.
-     *
-     *  - There is a statement preceding it in the switch block and that
-     *    preceding statement can complete normally.
      */
     @Override
     public Boolean visitSwitch(SwitchTree tree, Void unused) {
+      return tree.getCases().stream().anyMatch(c -> c.getCaseKind().equals(CaseKind.RULE))
+          ? switchWithArrowCanCompleteNormally(tree)
+          : switchWithColonCanCompleteNormally(tree);
+    }
+
+    /// Returns whether a switch statement whose switch block consists of switch rules (`case
+    /// 7 -> ...`) can complete normally, which it can iff at least one of the following is true:
+    ///
+    /// 1. The switch statement is not enhanced (§14.11.2) and its switch block does not contain a
+    ///    default label.
+    /// 2. One of the switch rules introduces a switch rule expression (which is necessarily a
+    ///    statement expression).
+    /// 3. One of the switch rules introduces a switch rule block that can complete normally.
+    /// 4. One of the switch rules introduces a switch rule block that contains a reachable break
+    ///    statement which exits the switch statement.
+    private boolean switchWithArrowCanCompleteNormally(SwitchTree tree) {
+      boolean anyCompletes = false;
+      for (CaseTree c : tree.getCases()) {
+        anyCompletes |= scan(c.getBody());
+      }
       // (1)
-      if (!isEnhanced(tree) && tree.getCases().stream().noneMatch(c -> isSwitchDefault(c))) {
-        return true;
-      }
-      // A switch statement whose switch block consists of switch rules can complete normally iff at
-      // least one of the following is true:
-      //   (1 above) The switch statement is not enhanced (§14.11.2) and its switch block does not
-      // contain a default label.
-      //   (2) One of the switch rules introduces a switch rule expression (which is necessarily a
-      // statement expression).
-      //   (3) One of the switch rules introduces a switch rule block that can complete normally.
-      //   (4) One of the switch rules introduces a switch rule block that contains a reachable
-      // break statement which exits the switch statement.
-      if (tree.getCases().stream().anyMatch(c -> c.getCaseKind().equals(CaseKind.RULE))) {
-        // (2) and (3)
-        if (tree.getCases().stream().anyMatch(c -> scan(c.getBody()))) {
-          return true;
-        }
-        // (4)
-        if (breaks.contains(tree)) {
-          return true;
-        }
-        return false;
-      }
-      // Past this point, we know each case is a statement.
-      // (2)
-      if (tree.getCases().stream().allMatch(c -> c.getStatements().isEmpty())) {
-        return true;
-      }
-      // (3)
+      return (!isEnhanced(tree) && tree.getCases().stream().noneMatch(c -> isSwitchDefault(c)))
+          // (2) and (3)
+          || anyCompletes
+          // (4)
+          || breaks.contains(tree);
+    }
+
+    /// Returns whether a switch statement whose switch block is empty or consists of switch labeled
+    /// statement groups (`case L:`) can complete normally, which it can iff at least one of the
+    /// following is true:
+    ///
+    /// 1. The switch statement is not enhanced (§14.11.2) and its switch block does not contain a
+    ///    default label.
+    /// 2. The switch block is empty or contains only switch labels.
+    /// 3. The last statement in the switch block can complete normally.
+    /// 4. There is at least one switch label after the last switch block statement group.
+    /// 5. There is a reachable break statement that exits the switch statement.
+    ///
+    /// A statement in a switch block is reachable iff its switch statement is reachable and at
+    /// least one of the following is true:
+    ///
+    /// - It bears a case or default label.
+    /// - There is a statement preceding it in the switch block and that preceding statement can
+    ///   complete normally.
+    private boolean switchWithColonCanCompleteNormally(SwitchTree tree) {
       boolean lastCompletes = true;
       for (CaseTree c : tree.getCases()) {
         lastCompletes = scan(c.getStatements());
       }
-      if (lastCompletes) {
+      // (1)
+      if (!isEnhanced(tree) && tree.getCases().stream().noneMatch(c -> isSwitchDefault(c))) {
         return true;
       }
-      // (4)
-      if (getLast(tree.getCases()).getStatements().isEmpty()) {
+      // (2)
+      if (tree.getCases().stream().allMatch(c -> c.getStatements().isEmpty())) {
+        return true;
+      }
+      // (3) and (4): if the last switch label has no statements, then `lastCompletes` is true.
+      if (lastCompletes) {
         return true;
       }
       // (5)
@@ -339,11 +332,9 @@ public class Reachability {
       return false;
     }
 
-    /**
-     * Returns whether the switch statement is enhanced: either (i) the type of its selector
-     * expression is not in a designated set of types, or an enum type, or (ii) there is a case
-     * pattern or {@code case null}.
-     */
+    /// Returns whether the switch statement is enhanced: either (i) the type of its selector
+    /// expression is not in a designated set of types, or an enum type, or (ii) there is a case
+    /// pattern or `case null`.
     private static boolean isEnhanced(SwitchTree tree) {
       return TreeInfo.expectedExhaustive((JCTree.JCSwitch) tree);
     }

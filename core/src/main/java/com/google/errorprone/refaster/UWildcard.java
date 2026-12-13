@@ -22,6 +22,7 @@ import static com.google.errorprone.refaster.Unifier.unifications;
 import com.google.auto.value.AutoValue;
 import com.google.common.collect.EnumBiMap;
 import com.google.common.collect.ImmutableBiMap;
+import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Maps;
 import com.sun.source.tree.TreeVisitor;
 import com.sun.source.tree.WildcardTree;
@@ -29,13 +30,13 @@ import com.sun.tools.javac.code.BoundKind;
 import com.sun.tools.javac.tree.JCTree.JCWildcard;
 import org.jspecify.annotations.Nullable;
 
-/**
- * {@code UTree} representation of a {@code WildcardTree}.
- *
- * @author lowasser@google.com (Louis Wasserman)
- */
+/// `UTree` representation of a `WildcardTree`.
+///
+/// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UWildcard extends UExpression implements WildcardTree {
+  private static final long serialVersionUID = 0;
+
   private static final ImmutableBiMap<Kind, BoundKind> BOUND_KINDS;
 
   static {
@@ -77,5 +78,15 @@ abstract class UWildcard extends UExpression implements WildcardTree {
   public Choice<Unifier> visitWildcard(WildcardTree node, Unifier unifier) {
     return Choice.condition(getKind() == node.getKind(), unifier)
         .flatMap(unifications(getBound(), node.getBound()));
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(getBound(), argTypes, out);
+  }
+
+  @Override
+  RootDispatch classifyRootDispatch() {
+    return RootDispatch.ofKind(getKind());
   }
 }

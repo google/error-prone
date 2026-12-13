@@ -32,10 +32,8 @@ import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.MethodInvocationTree;
 import java.time.LocalDateTime;
 
-/**
- * This checker warns about calls to {@link LocalDateTime#getNano} without a corresponding "nearby"
- * call to {@link LocalDateTime#getSecond}.
- */
+/// This checker warns about calls to [LocalDateTime#getNano] without a corresponding "nearby" call
+/// to [LocalDateTime#getSecond].
 @BugPattern(
     summary =
         "localDateTime.getNano() only access the nanos-of-second field."
@@ -49,7 +47,7 @@ public final class JavaLocalDateTimeGetNano extends BugChecker
   private static final Matcher<ExpressionTree> GET_NANO =
       allOf(
           instanceMethod().onExactClass("java.time.LocalDateTime").named("getNano"),
-          not(packageStartsWith("java.")));
+          not(packageStartsWith("java")));
 
   @Override
   public Description matchMethodInvocation(MethodInvocationTree tree, VisitorState state) {

@@ -21,18 +21,19 @@ import static com.google.errorprone.refaster.Unifier.unifications;
 
 import com.google.auto.value.AutoValue;
 import com.google.common.collect.ImmutableBiMap;
+import com.google.common.collect.ImmutableMap;
 import com.sun.source.tree.BinaryTree;
 import com.sun.source.tree.TreeVisitor;
 import com.sun.tools.javac.tree.JCTree;
 import com.sun.tools.javac.tree.JCTree.JCBinary;
 
-/**
- * {@link UTree} version of {@link BinaryTree}.
- *
- * @author lowasser@google.com (Louis Wasserman)
- */
+/// [UTree] version of [BinaryTree].
+///
+/// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 abstract class UBinary extends UExpression implements BinaryTree {
+  private static final long serialVersionUID = 0;
+
   static final ImmutableBiMap<Kind, JCTree.Tag> OP_CODES =
       new ImmutableBiMap.Builder<Kind, JCTree.Tag>()
           .put(Kind.PLUS, JCTree.Tag.PLUS)
@@ -94,6 +95,17 @@ abstract class UBinary extends UExpression implements BinaryTree {
     return Choice.condition(getKind().equals(binary.getKind()), unifier)
         .flatMap(unifications(getLeftOperand(), binary.getLeftOperand()))
         .flatMap(unifications(getRightOperand(), binary.getRightOperand()));
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    collectRequirements(getLeftOperand(), argTypes, out);
+    collectRequirements(getRightOperand(), argTypes, out);
+  }
+
+  @Override
+  RootDispatch classifyRootDispatch() {
+    return RootDispatch.ofKind(getKind());
   }
 
   @Override

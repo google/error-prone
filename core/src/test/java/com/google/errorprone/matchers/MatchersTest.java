@@ -27,6 +27,7 @@ import static com.google.errorprone.matchers.Matchers.methodReturns;
 import static com.google.errorprone.suppliers.Suppliers.typeFromString;
 import static org.junit.Assert.assertThrows;
 
+import com.google.common.collect.ImmutableList;
 import com.google.errorprone.BugPattern;
 import com.google.errorprone.ClassName;
 import com.google.errorprone.CompilationTestHelper;
@@ -62,7 +63,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
 
-/** Unit tests for {@link Matchers}. */
+/// Unit tests for [Matchers].
 @RunWith(JUnit4.class)
 public class MatchersTest {
 
@@ -510,6 +511,12 @@ public class MatchersTest {
   public void packageStartsWith() {
     assertThrows(NullPointerException.class, () -> Matchers.packageStartsWith(null));
     assertThrows(IllegalArgumentException.class, () -> Matchers.packageStartsWith(""));
+    assertThrows(IllegalArgumentException.class, () -> Matchers.packageStartsWith("."));
+    assertThrows(IllegalArgumentException.class, () -> Matchers.packageStartsWith(".test.foo"));
+    assertThrows(IllegalArgumentException.class, () -> Matchers.packageStartsWith("test.foo."));
+    assertThrows(IllegalArgumentException.class, () -> Matchers.packageStartsWith("test..foo"));
+    assertThrows(IllegalArgumentException.class, () -> Matchers.packageStartsWith("test/foo"));
+    assertThrows(IllegalArgumentException.class, () -> Matchers.packageStartsWith("test.foo*"));
 
     CompilationTestHelper.newInstance(PackageNameChecker.class, getClass())
         .addSourceLines(
@@ -589,7 +596,7 @@ public class MatchersTest {
     }
   }
 
-  /** Simple checker to make sure hasAnnotation doesn't match on MethodInvocationTree. */
+  /// Simple checker to make sure hasAnnotation doesn't match on MethodInvocationTree.
   @BugPattern(
       summary = "Checker that flags the given method invocation if the given matcher matches",
       severity = ERROR)
@@ -604,7 +611,7 @@ public class MatchersTest {
     }
   }
 
-  /** Simple checker to make sure sameArgument doesn't throw IndexOutOfBoundsException. */
+  /// Simple checker to make sure sameArgument doesn't throw IndexOutOfBoundsException.
   @BugPattern(
       summary = "Checker that matches invocation if the first argument is repeated",
       severity = ERROR)
@@ -622,7 +629,7 @@ public class MatchersTest {
     }
   }
 
-  /** Checker that makes sure symbolHasAnnotation matches on MethodInvocationTree. */
+  /// Checker that makes sure symbolHasAnnotation matches on MethodInvocationTree.
   @BugPattern(
       summary = "Checker that flags the given method invocation if the given matcher matches",
       severity = ERROR)
@@ -637,7 +644,7 @@ public class MatchersTest {
     }
   }
 
-  /** Checker that checks if a class is in a particular package. */
+  /// Checker that checks if a class is in a particular package.
   @BugPattern(summary = "Checks the name of the package", severity = ERROR)
   public static class PackageNameChecker extends BugChecker implements ClassTreeMatcher {
     private static final Matcher<Tree> MATCHER = Matchers.packageStartsWith("test.foo");
@@ -648,7 +655,7 @@ public class MatchersTest {
     }
   }
 
-  /** Checker that checks if an argument is 'Boolean.TRUE'. */
+  /// Checker that checks if an argument is 'Boolean.TRUE'.
   @BugPattern(summary = "BooleanConstantTrueChecker", severity = ERROR)
   public static class BooleanConstantTrueChecker extends BugChecker
       implements MethodInvocationTreeMatcher {
@@ -666,7 +673,7 @@ public class MatchersTest {
     }
   }
 
-  /** Checker that flags annotations matched by {@link Matchers#hasMetaAnnotation(String)}. */
+  /// Checker that flags annotations matched by [Matchers#hasMetaAnnotation(String)].
   @BugPattern(summary = "Checker that flags meta-annotated annotations", severity = ERROR)
   public static class HasMetaAnnotationChecker extends BugChecker implements AnnotationTreeMatcher {
     @Override
@@ -754,6 +761,50 @@ public class MatchersTest {
 
               void unannotated() {}
             }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void hasAnyAnnotationOf_className() {
+    assertMatcher(
+            ClassTree.class,
+            Matchers.hasAnyAnnotationOf(
+                ImmutableList.of(
+                    ClassName.of("com.example.Absent$Anno"),
+                    ClassName.of("pkg.Outer$InheritedAnno"),
+                    ClassName.of("pkg.Outer.DirectAnno"))))
+        .addSourceLines(
+            "pkg/Outer.java",
+            """
+            package pkg;
+
+            import java.lang.annotation.Inherited;
+
+            public class Outer {
+              @Inherited
+              public @interface InheritedAnno {}
+
+              public @interface DirectAnno {}
+            }
+            """)
+        .addSourceLines(
+            "pkg/Test.java",
+            """
+            package pkg;
+
+            @Outer.InheritedAnno
+            // BUG: Diagnostic contains:
+            class Base {}
+
+            // BUG: Diagnostic contains:
+            class Sub extends Base {}
+
+            @Outer.DirectAnno
+            // BUG: Diagnostic contains:
+            class Direct {}
+
+            class Unannotated {}
             """)
         .doTest();
   }
@@ -1101,6 +1152,137 @@ public class MatchersTest {
   }
 
   @Test
+  public void isType_nestedBinaryName() {
+    assertMatcher(AnnotationTree.class, Matchers.isType("pkg.Outer$NestedAnno"))
+        .addSourceLines(
+            "pkg/Outer.java",
+            """
+            package pkg;
+
+            public class Outer {
+              public @interface NestedAnno {}
+
+              // BUG: Diagnostic contains:
+              @NestedAnno
+              void annotated() {}
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void constructorForClass_nestedBinaryName() {
+    assertMatcher(NewClassTree.class, MethodMatchers.constructor().forClass("pkg.Outer$Sub"))
+        .addSourceLines(
+            "pkg/Outer.java",
+            """
+            package pkg;
+
+            public class Outer {
+              public static class Sub {}
+
+              void test() {
+                // BUG: Diagnostic contains:
+                Sub sub = new Sub();
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void methodAndConstructorOfClass_nestedBinaryName() {
+    assertMatcher(
+            MethodTree.class,
+            Matchers.anyOf(
+                Matchers.methodWithClassAndName("pkg.Outer$Sub", "target"),
+                Matchers.constructorOfClass("pkg.Outer$Sub")))
+        .addSourceLines(
+            "pkg/Outer.java",
+            """
+            package pkg;
+
+            public class Outer {
+              public static class Sub {
+                // BUG: Diagnostic contains:
+                public Sub() {}
+
+                // BUG: Diagnostic contains:
+                public void target() {}
+
+                public void other() {}
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void hasAnyAnnotation_classOverload() {
+    assertMatcher(
+            MethodTree.class, Matchers.hasAnyAnnotation(Deprecated.class, SuppressWarnings.class))
+        .addSourceLines(
+            "Test.java",
+            """
+            class Test {
+              @Deprecated
+              // BUG: Diagnostic contains:
+              void deprecatedMethod() {}
+
+              void plainMethod() {}
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void symbolHasAnnotation_classOverloadAndPrimitiveParameters() {
+    assertMatcher(
+            MethodInvocationTree.class,
+            Matchers.allOf(
+                Matchers.symbolHasAnnotation(Deprecated.class),
+                MethodMatchers.instanceMethod()
+                    .anyClass()
+                    .named("primitiveMethod")
+                    .withParameters("int", "long")))
+        .addSourceLines(
+            "Test.java",
+            """
+            class Test {
+              @Deprecated
+              void primitiveMethod(int a, long b) {}
+
+              void call() {
+                // BUG: Diagnostic contains:
+                primitiveMethod(1, 2L);
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void primitiveTypeMatchers_stringAndClass() {
+    assertMatcher(
+            VariableTree.class,
+            Matchers.allOf(
+                Matchers.isSameType("int"),
+                Matchers.isSameType(int.class),
+                Matchers.typePredicateMatcher(TypePredicates.isExactType("int")),
+                Matchers.typePredicateMatcher(TypePredicates.isDescendantOf("int"))))
+        .addSourceLines(
+            "Test.java",
+            """
+            class Test {
+              // BUG: Diagnostic contains:
+              int i;
+              long l;
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
   public void suppliersArrayOfClassName() {
     CompilationTestHelper.newInstance(ArrayOfClassNameChecker.class, getClass())
         .addSourceLines(
@@ -1185,9 +1367,7 @@ public class MatchersTest {
     }
   }
 
-  /**
-   * Checker exercising {@link Suppliers#arrayOf(ClassName)} for present and absent element types.
-   */
+  /// Checker exercising [Suppliers#arrayOf(ClassName)] for present and absent element types.
   @BugPattern(summary = "ArrayOfClassNameChecker", severity = ERROR)
   public static class ArrayOfClassNameChecker extends BugChecker implements VariableTreeMatcher {
     private static final ClassName STRING = ClassName.of("java.lang.String");

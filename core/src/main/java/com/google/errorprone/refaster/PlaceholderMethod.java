@@ -42,12 +42,10 @@ import java.util.Arrays;
 import java.util.Set;
 import java.util.function.Predicate;
 
-/**
- * Representation of a {@code Refaster} placeholder method, which can represent an arbitrary
- * operation on a specific set of expressions.
- *
- * @author lowasser@google.com (Louis Wasserman)
- */
+/// Representation of a `Refaster` placeholder method, which can represent an arbitrary operation on
+/// a specific set of expressions.
+///
+/// @author lowasser@google.com (Louis Wasserman)
 record PlaceholderMethod(
     StringName name,
     UType returnType,
@@ -71,6 +69,7 @@ record PlaceholderMethod(
             ? Predicates.<Tree.Kind>in(Arrays.asList(annotations.getInstance(OfKind.class).value()))
             : Predicates.<Tree.Kind>alwaysTrue();
     class PlaceholderMatcher implements Matcher<ExpressionTree> {
+      private static final long serialVersionUID = 0;
 
       @Override
       public boolean matches(ExpressionTree t, VisitorState state) {
@@ -96,7 +95,7 @@ record PlaceholderMethod(
     return annotatedParameters().keySet();
   }
 
-  /** Parameters which must be referenced in any tree matched to this placeholder. */
+  /// Parameters which must be referenced in any tree matched to this placeholder.
   Set<UVariableDecl> requiredParameters() {
     return Maps.filterValues(
             annotatedParameters(),

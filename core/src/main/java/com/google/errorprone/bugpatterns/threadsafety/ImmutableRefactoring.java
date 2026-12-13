@@ -22,6 +22,7 @@ import static com.google.errorprone.util.ASTHelpers.getAnnotationsWithSimpleName
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
 import com.google.errorprone.BugPattern;
+import com.google.errorprone.ClassName;
 import com.google.errorprone.VisitorState;
 import com.google.errorprone.annotations.Immutable;
 import com.google.errorprone.bugpatterns.BugChecker;
@@ -33,13 +34,12 @@ import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.tree.ImportTree;
 import com.sun.source.util.TreePathScanner;
-import com.sun.tools.javac.code.Symbol;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
 import javax.inject.Inject;
 
-/** A {@link BugChecker}; see the associated {@link BugPattern} annotation for details. */
+/// A [BugChecker]; see the associated [BugPattern] annotation for details.
 @BugPattern(
     name = "ImmutableRefactoring",
     summary = "Refactors uses of the JSR 305 @Immutable to Error Prone's annotation",
@@ -66,10 +66,9 @@ public class ImmutableRefactoring extends BugChecker implements CompilationUnitT
             ImmutableSet.of(JSR_305_IMMUTABLE, Immutable.class.getName()));
     Optional<? extends ImportTree> immutableImport =
         tree.getImports().stream()
-            .filter(i -> {
-              Symbol s = ASTHelpers.getSymbol(i.getQualifiedIdentifier());
-              return s != null && s.getQualifiedName().contentEquals(JSR_305_IMMUTABLE);
-            })
+            .filter(i ->
+                ASTHelpers.hasClassName(
+                    ASTHelpers.getSymbol(i.getQualifiedIdentifier()), IMMUTABLE, state))
             .findFirst();
     if (immutableImport.isEmpty()) {
       return Description.NO_MATCH;
@@ -78,7 +77,7 @@ public class ImmutableRefactoring extends BugChecker implements CompilationUnitT
     new TreePathScanner<Void, Void>() {
       @Override
       public Void visitClass(ClassTree node, Void unused) {
-        if (!ASTHelpers.hasAnnotation(node, JSR_305_IMMUTABLE, state)) {
+        if (!ASTHelpers.hasAnnotation(node, IMMUTABLE, state)) {
           return super.visitClass(node, null);
         }
         boolean violator =
@@ -99,7 +98,9 @@ public class ImmutableRefactoring extends BugChecker implements CompilationUnitT
     }.scan(state.getPath(), null);
 
     SuggestedFix.Builder fixBuilder =
-        SuggestedFix.builder().removeImport(JSR_305_IMMUTABLE).addImport(Immutable.class.getName());
+        SuggestedFix.builder()
+            .removeImport(JSR_305_IMMUTABLE)
+            .addImport("com.google.errorprone.annotations.Immutable");
     for (ClassTree classTree : notOk) {
       getAnnotationsWithSimpleName(classTree.getModifiers().getAnnotations(), "Immutable")
           .forEach(fixBuilder::delete);
@@ -111,4 +112,6 @@ public class ImmutableRefactoring extends BugChecker implements CompilationUnitT
     }
     return describeMatch(immutableImport.get(), fixBuilder.build());
   }
+
+  private static final ClassName IMMUTABLE = ClassName.of(JSR_305_IMMUTABLE);
 }

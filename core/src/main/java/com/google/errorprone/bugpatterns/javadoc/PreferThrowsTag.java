@@ -17,7 +17,7 @@
 package com.google.errorprone.bugpatterns.javadoc;
 
 import static com.google.errorprone.BugPattern.SeverityLevel.WARNING;
-import static com.google.errorprone.bugpatterns.javadoc.Utils.diagnosticPosition;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.diagnosticPosition;
 import static com.google.errorprone.fixes.SuggestedFix.replace;
 
 import com.google.errorprone.BugPattern;
@@ -30,23 +30,21 @@ import com.sun.source.tree.MethodTree;
 import com.sun.source.util.DocTreePath;
 import com.sun.source.util.DocTreePathScanner;
 
-/**
- * Prefer the {@code @throws} tag instead of the {@code @exception} tag.
- *
- * @author kak@google.com (Kurt Alfred Kluever)
- */
+/// Prefer the `@throws` tag instead of the `@exception` tag.
+///
+/// @author kak@google.com (Kurt Alfred Kluever)
 @BugPattern(summary = "Prefer the @throws javadoc tag instead of @exception.", severity = WARNING)
 public final class PreferThrowsTag extends BugChecker implements MethodTreeMatcher {
 
   @Override
   public Description matchMethod(MethodTree methodTree, VisitorState state) {
-    DocTreePath path = Utils.getDocTreePath(state);
+    DocTreePath path = JavadocUtils.getDocTreePath(state);
     if (path != null) {
       new DocTreePathScanner<Void, Void>() {
         @Override
         public Void visitThrows(ThrowsTree throwsTree, Void unused) {
           if (throwsTree.getTagName().equals("exception")) {
-            int startPos = Utils.getStartPosition(throwsTree, state);
+            int startPos = JavadocUtils.getDocTreeStartPosition(throwsTree, state);
             int endPos = startPos + "@exception".length();
             state.reportMatch(
                 describeMatch(

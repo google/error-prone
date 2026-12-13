@@ -22,9 +22,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
 
-/**
- * @author flx@google.com (Felix Berger)
- */
+/// @author flx@google.com (Felix Berger)
 @RunWith(JUnit4.class)
 @Ignore("b/130670448")
 public final class ImpossibleNullComparisonTest {
@@ -855,33 +853,6 @@ public class Test {
                 if (Objects.equals(i, j)) {}
                 if (Objects.equals(message.getMessage(), other)) {}
                 if (Objects.equals(other, message.getMessage())) {}
-              }
-            }
-            """)
-        .doTest();
-  }
-
-  @Test
-  public void objectsMethods_flagDisabled() {
-    compilationHelper
-        .setArgs("-XepOpt:ImpossibleNullComparison:CheckObjectsMethods=false")
-        .addSourceLines(
-            "Test.java",
-            """
-            import com.google.errorprone.bugpatterns.proto.ProtoTest.TestProtoMessage;
-            import java.util.Objects;
-
-            class Test {
-              void test(int i, TestProtoMessage message) {
-                if (Objects.equals(i, null)) {}
-                if (Objects.equals(null, i)) {}
-                if (com.google.common.base.Objects.equal(message.getMessage(), null)) {}
-                if (Objects.isNull(message.getMessage())) {}
-                if (Objects.nonNull(message.getMessage())) {}
-                if (Objects.isNull(i)) {}
-                if (Objects.nonNull(i)) {}
-                // BUG: Diagnostic contains: !message.hasMessage()
-                if (message.getMessage() == null) {}
               }
             }
             """)

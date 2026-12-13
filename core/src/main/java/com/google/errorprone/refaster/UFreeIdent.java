@@ -18,6 +18,7 @@ package com.google.errorprone.refaster;
 
 import com.google.auto.value.AutoValue;
 import com.google.auto.value.extension.memoized.Memoized;
+import com.google.common.collect.ImmutableMap;
 import com.google.errorprone.util.ASTHelpers;
 import com.sun.source.tree.IdentifierTree;
 import com.sun.source.tree.Tree;
@@ -26,13 +27,13 @@ import com.sun.tools.javac.tree.JCTree.JCExpression;
 import com.sun.tools.javac.util.Names;
 import org.jspecify.annotations.Nullable;
 
-/**
- * Free identifier that can be bound to any expression of the appropriate type.
- *
- * @author lowasser@google.com (Louis Wasserman)
- */
+/// Free identifier that can be bound to any expression of the appropriate type.
+///
+/// @author lowasser@google.com (Louis Wasserman)
 @AutoValue
 public abstract class UFreeIdent extends UIdent {
+  private static final long serialVersionUID = 0;
+
   static class Key extends Bindings.Key<JCExpression> {
     Key(CharSequence name) {
       super(name.toString());
@@ -101,5 +102,13 @@ public abstract class UFreeIdent extends UIdent {
       }
     }
     return Choice.none();
+  }
+
+  @Override
+  void collectRequirements(ImmutableMap<String, UType> argTypes, TemplateRequirements out) {
+    UType argType = argTypes.get(getName().contents());
+    if (argType instanceof UClassType classType) {
+      out.addRequiredNonNullArgClass(classType.fullyQualifiedClass().contents());
+    }
   }
 }

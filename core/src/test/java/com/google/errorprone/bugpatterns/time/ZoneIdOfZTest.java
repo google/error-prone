@@ -20,7 +20,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
 
-/** Tests for {@link ZoneIdOfZ}. */
+/// Tests for [ZoneIdOfZ].
 @RunWith(JUnit4.class)
 public class ZoneIdOfZTest {
   private final CompilationTestHelper helper =
@@ -100,6 +100,23 @@ public class ZoneIdOfZTest {
             public class TestClass {
               private String zone = "z";
               private ZoneId utc = ZoneId.of(zone);
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void tckJavaPackageExempt() {
+    helper
+        .addSourceLines(
+            "tck/java/time/TestClass.java",
+            """
+            package tck.java.time;
+
+            import java.time.ZoneId;
+
+            public class TestClass {
+              private static final ZoneId UTC = ZoneId.of("Z");
             }
             """)
         .doTest();

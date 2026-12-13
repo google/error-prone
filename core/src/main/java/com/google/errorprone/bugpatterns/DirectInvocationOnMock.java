@@ -29,11 +29,13 @@ import static com.google.errorprone.matchers.Matchers.staticMethod;
 import static com.google.errorprone.suppliers.Suppliers.OBJECT_TYPE_ARRAY;
 import static com.google.errorprone.util.ASTHelpers.getReceiver;
 import static com.google.errorprone.util.ASTHelpers.getSymbol;
+import static com.google.errorprone.util.ASTHelpers.hasClassName;
 import static com.google.errorprone.util.MoreAnnotations.getValue;
 import static java.lang.String.format;
 
 import com.google.common.collect.ImmutableSet;
 import com.google.errorprone.BugPattern;
+import com.google.errorprone.ClassName;
 import com.google.errorprone.VisitorState;
 import com.google.errorprone.bugpatterns.BugChecker.CompilationUnitTreeMatcher;
 import com.google.errorprone.fixes.SuggestedFix;
@@ -55,7 +57,7 @@ import java.util.HashSet;
 import java.util.Set;
 import javax.lang.model.element.AnnotationMirror;
 
-/** A bugpattern; see the description. */
+/// A bugpattern; see the description.
 @BugPattern(
     summary =
         "Methods should not be directly invoked on mocks. Should this be part of a verify(..)"
@@ -134,7 +136,7 @@ public final class DirectInvocationOnMock extends BugChecker implements Compilat
         return symbol != null
             && (mocks.contains(symbol)
                 || symbol.getAnnotationMirrors().stream()
-                    .filter(am -> am.type.tsym.getQualifiedName().contentEquals("org.mockito.Mock"))
+                    .filter(am -> hasClassName(am.type.tsym, ORG_MOCKITO_MOCK, state))
                     .findFirst()
                     .filter(am -> getValue((AnnotationMirror) am, "answer").isEmpty())
                     .isPresent());
@@ -202,4 +204,6 @@ public final class DirectInvocationOnMock extends BugChecker implements Compilat
           instanceMethod()
               .onDescendantOf("org.mockito.BDDMockito.BDDMyOngoingStubbing")
               .named("willCallRealMethod"));
+
+  private static final ClassName ORG_MOCKITO_MOCK = ClassName.of("org.mockito.Mock");
 }

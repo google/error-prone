@@ -21,6 +21,10 @@ import static com.google.common.collect.ImmutableSet.toImmutableSet;
 import static com.google.common.collect.Iterables.getOnlyElement;
 import static com.google.errorprone.BugPattern.SeverityLevel.WARNING;
 import static com.google.errorprone.fixes.SuggestedFixes.qualifyType;
+import static com.google.errorprone.matchers.InjectMatchers.DAGGER_COMPONENT_BUILDER_ANNOTATION;
+import static com.google.errorprone.matchers.InjectMatchers.DAGGER_PRODUCTION_COMPONENT_BUILDER_ANNOTATION;
+import static com.google.errorprone.matchers.InjectMatchers.DAGGER_PRODUCTION_SUBCOMPONENT_BUILDER_ANNOTATION;
+import static com.google.errorprone.matchers.InjectMatchers.DAGGER_SUBCOMPONENT_BUILDER_ANNOTATION;
 import static com.google.errorprone.matchers.ProtobufMatchers.MESSAGE_LITE_BUILDER;
 import static com.google.errorprone.util.ASTHelpers.getAnnotationWithSimpleName;
 import static com.google.errorprone.util.ASTHelpers.getReceiver;
@@ -73,11 +77,9 @@ import java.util.HashSet;
 import java.util.Set;
 import javax.inject.Inject;
 
-/**
- * Checker that recommends annotating a method with {@code @CanIgnoreReturnValue} if the method
- * returns {@code this}, returns an effectively final input param, or if it looks like a builder
- * method (that is likely to return {@code this}).
- */
+/// Checker that recommends annotating a method with `@CanIgnoreReturnValue` if the method returns
+/// `this`, returns an effectively final input param, or if it looks like a builder method (that is
+/// likely to return `this`).
 @BugPattern(
     summary =
         "Methods that always return 'this' (or return an input parameter) should be annotated with"
@@ -95,10 +97,10 @@ public final class CanIgnoreReturnValueSuggester extends BugChecker implements M
           // keep-sorted start
           AUTO_BUILDER_ANNOTATION,
           AUTO_VALUE_BUILDER_ANNOTATION,
-          ClassName.of("dagger.Component.Builder"),
-          ClassName.of("dagger.Subcomponent.Builder"),
-          ClassName.of("dagger.producers.ProductionComponent.Builder"),
-          ClassName.of("dagger.producers.ProductionSubcomponent.Builder")
+          DAGGER_COMPONENT_BUILDER_ANNOTATION,
+          DAGGER_PRODUCTION_COMPONENT_BUILDER_ANNOTATION,
+          DAGGER_PRODUCTION_SUBCOMPONENT_BUILDER_ANNOTATION,
+          DAGGER_SUBCOMPONENT_BUILDER_ANNOTATION
           // keep-sorted end
           );
 
@@ -267,7 +269,7 @@ public final class CanIgnoreReturnValueSuggester extends BugChecker implements M
     return false;
   }
 
-  /** Returns whether or not the given {@link ReturnTree} returns exactly {@code this}. */
+  /// Returns whether or not the given [ReturnTree] returns exactly `this`.
   private static boolean returnsThisOrSelf(ReturnTree returnTree) {
     return maybeCastThis(returnTree.getExpression());
   }

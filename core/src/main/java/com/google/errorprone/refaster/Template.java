@@ -32,6 +32,7 @@ import com.google.errorprone.refaster.PlaceholderMethod.PlaceholderExpressionKey
 import com.google.errorprone.refaster.UTypeVar.TypeWithExpression;
 import com.google.errorprone.refaster.annotation.NoAutoboxing;
 import com.sun.source.tree.ModifiersTree;
+import com.sun.source.util.TreePath;
 import com.sun.tools.javac.code.Kinds.KindSelector;
 import com.sun.tools.javac.code.Symbol;
 import com.sun.tools.javac.code.Symbol.MethodSymbol;
@@ -84,13 +85,13 @@ import java.util.Optional;
 import java.util.logging.Logger;
 import org.jspecify.annotations.Nullable;
 
-/**
- * Abstract superclass for templates that can be used to search and replace in a Java syntax tree.
- *
- * @author lowasser@google.com (Louis Wasserman)
- * @param <M> Type of a match for this template.
- */
+/// Abstract superclass for templates that can be used to search and replace in a Java syntax tree.
+///
+/// @author lowasser@google.com (Louis Wasserman)
+/// @param <M> Type of a match for this template.
 public abstract class Template<M extends TemplateMatch> implements Serializable {
+  private static final long serialVersionUID = 0;
+
   private static final Logger logger = Logger.getLogger(Template.class.toString());
 
   public abstract ImmutableClassToInstanceMap<Annotation> annotations();
@@ -106,6 +107,11 @@ public abstract class Template<M extends TemplateMatch> implements Serializable 
   public abstract Iterable<M> match(
       JCTree tree, Context context, JCCompilationUnit compilationUnit);
 
+  Iterable<M> match(
+      JCTree tree, Unifier.MatchContext matchContext, @Nullable TreePath currentPath) {
+    return match(tree, matchContext.context(), matchContext.compilationUnit());
+  }
+
   public abstract Fix replace(M match);
 
   Iterable<UTypeVar> typeVariables() {
@@ -116,13 +122,11 @@ public abstract class Template<M extends TemplateMatch> implements Serializable 
     return !annotations().containsKey(NoAutoboxing.class);
   }
 
-  /**
-   * Returns a list of the expected types to be matched. This consists of the argument types from
-   * the @BeforeTemplate method, concatenated with the return types of expression placeholders,
-   * sorted by the name of the placeholder method.
-   *
-   * @throws CouldNotResolveImportException if a referenced type could not be resolved
-   */
+  /// Returns a list of the expected types to be matched. This consists of the argument types from
+  /// the @BeforeTemplate method, concatenated with the return types of expression placeholders,
+  /// sorted by the name of the placeholder method.
+  ///
+  /// @throws CouldNotResolveImportException if a referenced type could not be resolved
   protected List<Type> expectedTypes(Inliner inliner) throws CouldNotResolveImportException {
     ArrayList<Type> result = new ArrayList<>();
     ImmutableList<UType> types = expressionArgumentTypes().values().asList();
@@ -158,11 +162,9 @@ public abstract class Template<M extends TemplateMatch> implements Serializable 
     return List.from(result);
   }
 
-  /**
-   * Returns a list of the actual types to be matched. This consists of the types of the expressions
-   * bound to the @BeforeTemplate method parameters, concatenated with the types of the expressions
-   * bound to expression placeholders, sorted by the name of the placeholder method.
-   */
+  /// Returns a list of the actual types to be matched. This consists of the types of the
+  /// expressions bound to the @BeforeTemplate method parameters, concatenated with the types of the
+  /// expressions bound to expression placeholders, sorted by the name of the placeholder method.
   protected List<Type> actualTypes(Inliner inliner) throws CouldNotResolveImportException {
     ArrayList<Type> result = new ArrayList<>();
     ImmutableList<String> argNames = expressionArgumentTypes().keySet().asList();
@@ -420,12 +422,10 @@ public abstract class Template<M extends TemplateMatch> implements Serializable 
     }
   }
 
-  /**
-   * Returns the inferred method type of the template based on the given actual argument types.
-   *
-   * @throws InferException if no instances of the specified type variables would allow the {@code
-   *     actualArgTypes} to match the {@code expectedArgTypes}
-   */
+  /// Returns the inferred method type of the template based on the given actual argument types.
+  ///
+  /// @throws InferException if no instances of the specified type variables would allow the
+  ///   `actualArgTypes` to match the `expectedArgTypes`
   private Type infer(
       Warner warner,
       Inliner inliner,
@@ -453,21 +453,19 @@ public abstract class Template<M extends TemplateMatch> implements Serializable 
 
     // Set up the resolution phase:
     try {
-      Field field = AttrContext.class.getDeclaredField("pendingResolutionPhase");
-      field.setAccessible(true);
-      field.set(env.info, newMethodResolutionPhase(autoboxing()));
+      InferReflectionHandles.PENDING_RESOLUTION_PHASE_FIELD.set(
+          env.info,
+          autoboxing()
+              ? InferReflectionHandles.METHOD_RESOLUTION_PHASE_BOX
+              : InferReflectionHandles.METHOD_RESOLUTION_PHASE_BASIC);
     } catch (ReflectiveOperationException e) {
       throw new LinkageError(e.getMessage(), e);
     }
 
     Object resultInfo;
     try {
-      Class<?> resultInfoClass = Class.forName("com.sun.tools.javac.comp.Attr$ResultInfo");
-      Constructor<?> resultInfoCtor =
-          resultInfoClass.getDeclaredConstructor(Attr.class, KindSelector.class, Type.class);
-      resultInfoCtor.setAccessible(true);
       resultInfo =
-          resultInfoCtor.newInstance(
+          InferReflectionHandles.RESULT_INFO_CTOR.newInstance(
               Attr.instance(inliner.getContext()), KindSelector.PCK, Type.noType);
     } catch (ReflectiveOperationException e) {
       throw new LinkageError(e.getMessage(), e);
@@ -490,25 +488,61 @@ public abstract class Template<M extends TemplateMatch> implements Serializable 
     }
   }
 
-  /** Reflectively instantiate the package-private {@code MethodResolutionPhase} enum. */
-  private static @Nullable Object newMethodResolutionPhase(boolean autoboxing) {
-    for (Class<?> c : Resolve.class.getDeclaredClasses()) {
-      if (!c.getName().equals("com.sun.tools.javac.comp.Resolve$MethodResolutionPhase")) {
-        continue;
-      }
-      for (Object e : c.getEnumConstants()) {
-        if (e.toString().equals(autoboxing ? "BOX" : "BASIC")) {
-          return e;
+  /// Lazily cached reflective handles into package-private javac type inference internals.
+  private static final class InferReflectionHandles {
+    static final Field PENDING_RESOLUTION_PHASE_FIELD;
+    static final @Nullable Object METHOD_RESOLUTION_PHASE_BOX;
+    static final @Nullable Object METHOD_RESOLUTION_PHASE_BASIC;
+    static final Constructor<?> RESULT_INFO_CTOR;
+    static final Method CHECK_METHOD;
+
+    static {
+      try {
+        PENDING_RESOLUTION_PHASE_FIELD =
+            AttrContext.class.getDeclaredField("pendingResolutionPhase");
+        PENDING_RESOLUTION_PHASE_FIELD.setAccessible(true);
+
+        Object box = null;
+        Object basic = null;
+        for (Class<?> c : Resolve.class.getDeclaredClasses()) {
+          if (!c.getName().equals("com.sun.tools.javac.comp.Resolve$MethodResolutionPhase")) {
+            continue;
+          }
+          for (Object e : c.getEnumConstants()) {
+            if (e.toString().equals("BOX")) {
+              box = e;
+            } else if (e.toString().equals("BASIC")) {
+              basic = e;
+            }
+          }
         }
+        METHOD_RESOLUTION_PHASE_BOX = box;
+        METHOD_RESOLUTION_PHASE_BASIC = basic;
+
+        Class<?> resultInfoClass = Class.forName("com.sun.tools.javac.comp.Attr$ResultInfo");
+        RESULT_INFO_CTOR =
+            resultInfoClass.getDeclaredConstructor(Attr.class, KindSelector.class, Type.class);
+        RESULT_INFO_CTOR.setAccessible(true);
+
+        CHECK_METHOD =
+            Resolve.class.getDeclaredMethod(
+                "checkMethod",
+                Env.class,
+                Type.class,
+                Symbol.class,
+                resultInfoClass,
+                List.class,
+                List.class,
+                Warner.class);
+        CHECK_METHOD.setAccessible(true);
+      } catch (ReflectiveOperationException e) {
+        throw new LinkageError(e.getMessage(), e);
       }
     }
-    return null;
   }
 
-  /**
-   * Reflectively invoke Resolve.checkMethod(), which despite being package-private is apparently
-   * the only useful entry-point into javac8's type inference implementation.
-   */
+  /// Reflectively invoke Resolve.checkMethod(), which despite being package-private is apparently
+  /// the only useful entry-point into javac8's type inference implementation.
   private Type.MethodType callCheckMethod(
       Warner warner,
       Inliner inliner,
@@ -519,21 +553,8 @@ public abstract class Template<M extends TemplateMatch> implements Serializable 
       Env<AttrContext> env)
       throws InferException {
     try {
-      Method checkMethod;
-      checkMethod =
-          Resolve.class.getDeclaredMethod(
-              "checkMethod",
-              Env.class,
-              Type.class,
-              Symbol.class,
-              Class.forName(
-                  "com.sun.tools.javac.comp.Attr$ResultInfo"), // ResultInfo is package-private
-              List.class,
-              List.class,
-              Warner.class);
-      checkMethod.setAccessible(true);
       return (Type.MethodType)
-          checkMethod.invoke(
+          InferReflectionHandles.CHECK_METHOD.invoke(
               Resolve.instance(inliner.getContext()),
               env,
               site,
@@ -554,10 +575,8 @@ public abstract class Template<M extends TemplateMatch> implements Serializable 
     }
   }
 
-  /**
-   * Returns a list of the elements of {@code typeVariables} that are <em>not</em> bound in the
-   * specified {@link Unifier}.
-   */
+  /// Returns a list of the elements of `typeVariables` that are *not* bound in the specified
+  /// [Unifier].
   private ImmutableList<UTypeVar> freeTypeVars(Unifier unifier) {
     ImmutableList.Builder<UTypeVar> builder = ImmutableList.builder();
     for (UTypeVar var : typeVariables()) {
@@ -578,11 +597,9 @@ public abstract class Template<M extends TemplateMatch> implements Serializable 
     return fix.build();
   }
 
-  /**
-   * Note: we can't use {@code TreeInfo.getEndPos()} or {@code JCTree.getEndPosition()} here,
-   * because they will return the end position of an enclosing AST node for trees whose real end
-   * positions aren't stored.
-   */
+  /// Note: we can't use `TreeInfo.getEndPos()` or `JCTree.getEndPosition()` here, because they will
+  /// return the end position of an enclosing AST node for trees whose real end positions aren't
+  /// stored.
   private static int getEndPos(JCTree tree, JCCompilationUnit unit) {
     try {
       return (int) GET_END_POS_HANDLE.invokeExact(unit, tree);

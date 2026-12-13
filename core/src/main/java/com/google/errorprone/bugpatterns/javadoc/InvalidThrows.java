@@ -17,7 +17,7 @@
 package com.google.errorprone.bugpatterns.javadoc;
 
 import static com.google.errorprone.BugPattern.SeverityLevel.WARNING;
-import static com.google.errorprone.bugpatterns.javadoc.Utils.diagnosticPosition;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.diagnosticPosition;
 import static com.google.errorprone.util.ASTHelpers.getType;
 import static com.google.errorprone.util.ASTHelpers.isSubtype;
 
@@ -36,11 +36,9 @@ import com.sun.tools.javac.code.Type;
 import com.sun.tools.javac.code.TypeTag;
 import javax.lang.model.element.Element;
 
-/**
- * Matches errors in Javadoc {@literal @}throws tags.
- *
- * @author ghm@google.com (Graeme Morgan)
- */
+/// Matches errors in Javadoc `@throws` tags.
+///
+/// @author ghm@google.com (Graeme Morgan)
 @BugPattern(
     summary = "The documented method doesn't actually throw this checked exception.",
     severity = WARNING,
@@ -49,7 +47,7 @@ public final class InvalidThrows extends BugChecker implements MethodTreeMatcher
 
   @Override
   public Description matchMethod(MethodTree methodTree, VisitorState state) {
-    DocTreePath path = Utils.getDocTreePath(state);
+    DocTreePath path = JavadocUtils.getDocTreePath(state);
     if (path != null) {
       new ThrowsChecker(state, methodTree).scan(path, null);
     }
@@ -77,7 +75,7 @@ public final class InvalidThrows extends BugChecker implements MethodTreeMatcher
             state.reportMatch(
                 describeMatch(
                     diagnosticPosition(getCurrentPath(), state),
-                    Utils.replace(throwsTree, "", state)));
+                    JavadocUtils.replaceDocTree(throwsTree, "", state)));
           }
         }
       }
