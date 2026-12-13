@@ -35,6 +35,7 @@ import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import com.google.errorprone.annotations.CheckReturnValue;
 import com.google.errorprone.bugpatterns.BugChecker;
 import com.google.errorprone.scanner.ScannerSupplier;
+import com.sun.tools.javac.api.JavacTaskImpl;
 import com.sun.tools.javac.api.JavacTool;
 import com.sun.tools.javac.main.Main.Result;
 import java.io.BufferedWriter;
@@ -274,10 +275,12 @@ public final class CompilationTestHelper {
         fail(diagnostic.toString());
       }
     }
-    String stringifiedOutput = outputStream.toString(UTF_8);
-    assertWithMessage("ErrorProne suffered an internal crash: %s", stringifiedOutput)
-        .that(stringifiedOutput)
-        .doesNotContain("An exception has occurred in the compiler");
+    if (result == Result.ABNORMAL || result == Result.SYSERR) {
+      fail(
+          String.format(
+              "ErrorProne suffered an internal crash (%s): %s",
+              result, outputStream.toString(UTF_8)));
+    }
 
     if (expectNoDiagnostics) {
       List<Diagnostic<? extends JavaFileObject>> diagnostics = diagnosticHelper.getDiagnostics();
@@ -325,8 +328,8 @@ public final class CompilationTestHelper {
 
   private Result compile() {
     ImmutableList<String> processedArgs = buildArguments(overrideClasspath, extraArgs, testOnly);
-    return compiler
-            .getTask(
+    return ((JavacTaskImpl)
+            compiler.getTask(
                 new PrintWriter(
                     new BufferedWriter(new OutputStreamWriter(outputStream, UTF_8)),
                     /* autoFlush= */ true),
@@ -334,9 +337,7 @@ public final class CompilationTestHelper {
                 diagnosticHelper.collector,
                 /* options= */ processedArgs,
                 /* classes= */ ImmutableList.of(),
-                sources)
-            .call()
-        ? Result.OK
-        : Result.ERROR;
+                sources))
+        .doCall();
   }
 }

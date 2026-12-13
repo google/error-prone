@@ -41,6 +41,7 @@ import com.sun.source.tree.VariableTree;
 import com.sun.tools.javac.main.Main.Result;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Locale;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -770,5 +771,32 @@ public class CompilationTestHelperTest {
         compilationHelper.setArgs("-cp").addSourceLines("Test.java", "public class Test {}");
     IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class, helper::doTest);
     assertThat(thrown).hasMessageThat().contains("requires an argument");
+  }
+
+  /// A BugPattern that throws from its constructor.
+  @BugPattern(summary = "Fails to initialize", severity = ERROR)
+  public static class ThrowingConstructorChecker extends BugChecker {
+    public ThrowingConstructorChecker() {
+      throw new IllegalStateException("checker failed to initialize");
+    }
+  }
+
+  @Test
+  public void checkerConstructorThrows_failsRegardlessOfDefaultLocale() {
+    Locale originalLocale = Locale.getDefault();
+    try {
+      for (Locale locale :
+          ImmutableList.of(Locale.US, Locale.GERMANY, Locale.JAPAN, Locale.SIMPLIFIED_CHINESE)) {
+        Locale.setDefault(locale);
+        CompilationTestHelper helper =
+            CompilationTestHelper.newInstance(ThrowingConstructorChecker.class, getClass())
+                .addSourceLines("Test.java", "class Test {}");
+        AssertionError thrown = assertThrows(AssertionError.class, helper::doTest);
+        assertThat(thrown).hasMessageThat().contains("ErrorProne suffered an internal crash");
+        assertThat(thrown).hasMessageThat().contains("checker failed to initialize");
+      }
+    } finally {
+      Locale.setDefault(originalLocale);
+    }
   }
 }
