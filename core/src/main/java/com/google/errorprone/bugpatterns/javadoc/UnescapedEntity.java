@@ -18,9 +18,11 @@ package com.google.errorprone.bugpatterns.javadoc;
 
 import static com.google.errorprone.BugPattern.SeverityLevel.WARNING;
 import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.diagnosticPosition;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.forEachMarkdownRegion;
 import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.getDiagnosticPosition;
 import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.getDocTreeEndPosition;
 import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.getDocTreeStartPosition;
+import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.isMarkdownComment;
 import static com.google.errorprone.bugpatterns.javadoc.JavadocUtils.replaceDocTree;
 import static com.google.errorprone.matchers.Description.NO_MATCH;
 
@@ -34,14 +36,15 @@ import com.google.errorprone.bugpatterns.BugChecker;
 import com.google.errorprone.bugpatterns.BugChecker.ClassTreeMatcher;
 import com.google.errorprone.bugpatterns.BugChecker.MethodTreeMatcher;
 import com.google.errorprone.bugpatterns.BugChecker.VariableTreeMatcher;
+import com.google.errorprone.bugpatterns.javadoc.JavadocUtils.MarkdownRegion;
 import com.google.errorprone.fixes.SuggestedFix;
 import com.google.errorprone.matchers.Description;
-import com.google.errorprone.util.ErrorProneComment.ErrorProneCommentStyle;
 import com.sun.source.doctree.DocTree;
 import com.sun.source.doctree.EndElementTree;
 import com.sun.source.doctree.ErroneousTree;
 import com.sun.source.doctree.LinkTree;
 import com.sun.source.doctree.LiteralTree;
+import com.sun.source.doctree.ReferenceTree;
 import com.sun.source.doctree.SeeTree;
 import com.sun.source.doctree.SnippetTree;
 import com.sun.source.doctree.StartElementTree;
@@ -56,6 +59,17 @@ import com.sun.tools.javac.util.Position;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Optional;
+import org.commonmark.node.AbstractVisitor;
+import org.commonmark.node.Code;
+import org.commonmark.node.FencedCodeBlock;
+import org.commonmark.node.HtmlBlock;
+import org.commonmark.node.HtmlInline;
+import org.commonmark.node.Image;
+import org.commonmark.node.IndentedCodeBlock;
+import org.commonmark.node.Link;
+import org.commonmark.node.LinkReferenceDefinition;
+import org.commonmark.node.Node;
+import org.commonmark.node.SourceSpan;
 import org.jspecify.annotations.Nullable;
 import org.safere.Matcher;
 import org.safere.Pattern;
@@ -88,6 +102,10 @@ public final class UnescapedEntity extends BugChecker
   private static final Pattern SHOULD_NOT_WRAP =
       Pattern.compile("&[a-zA-Z0-9]+;|&#[0-9]+;|&#x[0-9a-fA-F]+;|\n *\\*\\s*@|\\{@(literal|code)");
 
+  /// Matches single-type-argument angle brackets (e.g. `<String>` in `List<String>`) that
+  /// CommonMark parses as `HtmlInline`.
+  private static final Pattern GENERIC_HTML_TAG = Pattern.compile("^<[A-Z][a-zA-Z0-9_]*>$");
+
   @Override
   public Description matchClass(ClassTree classTree, VisitorState state) {
     return handle(JavadocUtils.getDocTreePath(state), state);
@@ -107,13 +125,9 @@ public final class UnescapedEntity extends BugChecker
     if (path == null) {
       return NO_MATCH;
     }
-    Comment comment = ((DCDocComment) path.getDocComment()).comment;
-    if (ErrorProneCommentStyle.from(comment.getStyle()) == ErrorProneCommentStyle.JAVADOC_LINE) {
-      // TODO(b/530215233): Add support for Markdown Javadocs
-      return NO_MATCH;
-    }
-    RangesFinder rangesFinder = new RangesFinder(state);
-    rangesFinder.scan(path, null);
+    DCDocComment dcDocComment = (DCDocComment) path.getDocComment();
+    Comment comment = dcDocComment.comment;
+    boolean isMarkdown = isMarkdownComment(dcDocComment);
     Matcher matcher = GENERIC_PATTERN.matcher(comment.getText());
     RangeSet<Integer> generics = TreeRangeSet.create();
     while (matcher.find()) {
@@ -121,9 +135,31 @@ public final class UnescapedEntity extends BugChecker
           Range.closedOpen(
               comment.getSourcePos(matcher.start()), comment.getSourcePos(matcher.end())));
     }
+    if (isMarkdown && generics.isEmpty()) {
+      // javac does not parse HTML entities or elements in Markdown comments, so EntityChecker is a
+      // no-op and there is nothing to check when no generics match.
+      return NO_MATCH;
+    }
+    RangesFinder rangesFinder = new RangesFinder(state, isMarkdown);
+    // In Markdown comments, StartElement/EndElement never appear, so RangesFinder only excludes
+    // inline Javadoc tags ({@code}, {@literal}, {@link}, @see, @snippet).
+    rangesFinder.scan(path, null);
+    RangeSet<Integer> htmlBlocks = TreeRangeSet.create();
+    if (isMarkdown) {
+      collectMarkdownRanges(dcDocComment, rangesFinder.dontEmitCodeFix, htmlBlocks);
+    }
     RangeSet<Integer> emittedFixes =
-        fixGenerics(generics, rangesFinder.preTags, rangesFinder.dontEmitCodeFix, state);
-    new EntityChecker(state, generics, rangesFinder.preTags, emittedFixes).scan(path, null);
+        fixGenerics(
+            generics,
+            rangesFinder.preTags,
+            rangesFinder.dontEmitCodeFix,
+            htmlBlocks,
+            isMarkdown,
+            state);
+    if (!isMarkdown) {
+      // javac does not emit ErroneousTree for HTML entities in Markdown comments.
+      new EntityChecker(state, generics, rangesFinder.preTags, emittedFixes).scan(path, null);
+    }
     return NO_MATCH;
   }
 
@@ -131,6 +167,8 @@ public final class UnescapedEntity extends BugChecker
       RangeSet<Integer> generics,
       RangeSet<Integer> preTags,
       RangeSet<Integer> dontEmitCodeFix,
+      RangeSet<Integer> htmlBlocks,
+      boolean isMarkdown,
       VisitorState state) {
     RangeSet<Integer> emittedFixes = TreeRangeSet.create();
     for (Range<Integer> range : generics.asRanges()) {
@@ -142,20 +180,119 @@ public final class UnescapedEntity extends BugChecker
         regionToWrap = range;
       }
       emittedFixes.add(regionToWrap);
+      boolean useBackticks = isMarkdown && !htmlBlocks.intersects(range);
       state.reportMatch(
           buildDescription(getDiagnosticPosition(range.lowerEndpoint(), state.getPath().getLeaf()))
               .setMessage(
-                  "This looks like a type with type parameters. The < and > characters here will "
-                      + "be interpreted as HTML, which can be avoided by wrapping it in a "
-                      + "{@code } tag.")
-              .addFix(wrapInCodeTag(regionToWrap))
+                  "This looks like a type with type parameters. The < and > characters here"
+                      + " will be interpreted as HTML, which can be avoided by wrapping it in"
+                      + " %s.",
+                  useBackticks ? "backticks" : "a {@code } tag")
+              .addFix(useBackticks ? wrapInBackticks(regionToWrap) : wrapInCodeTag(regionToWrap))
               .build());
     }
     return emittedFixes;
   }
 
+  private static void collectMarkdownRanges(
+      DCDocComment docComment, RangeSet<Integer> dontEmitCodeFix, RangeSet<Integer> htmlBlocks) {
+    forEachMarkdownRegion(
+        docComment,
+        region ->
+            region
+                .document()
+                .accept(new MarkdownRangeCollector(region, dontEmitCodeFix, htmlBlocks)));
+  }
+
+  private static final class MarkdownRangeCollector extends AbstractVisitor {
+    private final MarkdownRegion region;
+    private final RangeSet<Integer> dontEmitCodeFix;
+    private final RangeSet<Integer> htmlBlocks;
+
+    private MarkdownRangeCollector(
+        MarkdownRegion region, RangeSet<Integer> dontEmitCodeFix, RangeSet<Integer> htmlBlocks) {
+      this.region = region;
+      this.dontEmitCodeFix = dontEmitCodeFix;
+      this.htmlBlocks = htmlBlocks;
+    }
+
+    @Override
+    public void visit(Code code) {
+      region.addNodeSourceRanges(code, dontEmitCodeFix);
+    }
+
+    @Override
+    public void visit(FencedCodeBlock fencedCodeBlock) {
+      region.addNodeSourceRanges(fencedCodeBlock, dontEmitCodeFix);
+    }
+
+    @Override
+    public void visit(IndentedCodeBlock indentedCodeBlock) {
+      region.addNodeSourceRanges(indentedCodeBlock, dontEmitCodeFix);
+    }
+
+    @Override
+    public void visit(LinkReferenceDefinition linkReferenceDefinition) {
+      region.addNodeSourceRanges(linkReferenceDefinition, dontEmitCodeFix);
+    }
+
+    @Override
+    public void visit(Link link) {
+      handleLinkOrImage(link);
+    }
+
+    @Override
+    public void visit(Image image) {
+      handleLinkOrImage(image);
+    }
+
+    @Override
+    public void visit(HtmlBlock htmlBlock) {
+      // CommonMark does not parse backticks inside HTML blocks, so generics
+      // there must use {@code ...}. Ignore HTML comments altogether.
+      RangeSet<Integer> target =
+          htmlBlock.getLiteral().stripLeading().startsWith("<!--") ? dontEmitCodeFix : htmlBlocks;
+      region.addNodeSourceRanges(htmlBlock, target);
+    }
+
+    @Override
+    public void visit(HtmlInline htmlInline) {
+      // CommonMark parses single generic type arguments like `<String>` in
+      // `List<String>` as HtmlInline. Exclude other inline HTML (comments and
+      // tag attributes) without excluding generics.
+      if (!GENERIC_HTML_TAG.matcher(htmlInline.getLiteral()).matches()) {
+        region.addNodeSourceRanges(htmlInline, dontEmitCodeFix);
+      }
+    }
+
+    private void handleLinkOrImage(Node node) {
+      // Visit the link/image label so unescaped generics in label text are still
+      // checked, while excluding the destination and title after the label.
+      visitChildren(node);
+      if (node.getSourceSpans().isEmpty()) {
+        return;
+      }
+      int afterLabel = node.getSourceSpans().getFirst().getInputIndex();
+      for (Node child = node.getLastChild(); child != null; child = child.getPrevious()) {
+        if (!child.getSourceSpans().isEmpty()) {
+          SourceSpan lastSpan = child.getSourceSpans().getLast();
+          afterLabel = lastSpan.getInputIndex() + lastSpan.getLength();
+          break;
+        }
+      }
+      for (SourceSpan span : node.getSourceSpans()) {
+        int spanStart = Math.max(span.getInputIndex(), afterLabel);
+        int spanEnd = span.getInputIndex() + span.getLength();
+        if (spanStart < spanEnd) {
+          region.addSourceRanges(spanStart, spanEnd, dontEmitCodeFix);
+        }
+      }
+    }
+  }
+
   private static final class RangesFinder extends DocTreePathScanner<Void, Void> {
     private final VisitorState state;
+    private final boolean isMarkdown;
 
     /// Ranges of `<pre>` and `<code>` tags that could reasonably have an inner `@code` tag put
     /// inside them to escape HTML.
@@ -169,8 +306,9 @@ public final class UnescapedEntity extends BugChecker
     private final Deque<Integer> startPosStack = new ArrayDeque<>();
     private boolean containsAnotherTag = false;
 
-    private RangesFinder(VisitorState state) {
+    private RangesFinder(VisitorState state, boolean isMarkdown) {
       this.state = state;
+      this.isMarkdown = isMarkdown;
     }
 
     @Override
@@ -205,7 +343,9 @@ public final class UnescapedEntity extends BugChecker
 
     @Override
     public Void visitLink(LinkTree linkTree, Void unused) {
-      excludeFromCodeFixes(linkTree);
+      if (!isMarkdown) {
+        excludeFromCodeFixes(linkTree);
+      }
       return super.visitLink(linkTree, null);
     }
 
@@ -213,6 +353,12 @@ public final class UnescapedEntity extends BugChecker
     public Void visitLiteral(LiteralTree literalTree, Void unused) {
       excludeFromCodeFixes(literalTree);
       return super.visitLiteral(literalTree, null);
+    }
+
+    @Override
+    public Void visitReference(ReferenceTree referenceTree, Void unused) {
+      excludeFromCodeFixes(referenceTree);
+      return super.visitReference(referenceTree, null);
     }
 
     @Override
@@ -228,9 +374,10 @@ public final class UnescapedEntity extends BugChecker
     }
 
     private void excludeFromCodeFixes(DocTree tree) {
+      int startPos = getDocTreeStartPosition(tree, state);
       int endPos = getDocTreeEndPosition(tree, state);
-      if (endPos != Position.NOPOS) {
-        dontEmitCodeFix.add(Range.closed(getDocTreeStartPosition(tree, state), endPos));
+      if (startPos != Position.NOPOS && endPos != Position.NOPOS) {
+        dontEmitCodeFix.add(Range.closed(startPos, endPos));
       }
     }
   }
@@ -308,6 +455,13 @@ public final class UnescapedEntity extends BugChecker
     return SuggestedFix.builder()
         .replace(containingPre.lowerEndpoint(), containingPre.lowerEndpoint(), "{@code ")
         .replace(containingPre.upperEndpoint(), containingPre.upperEndpoint(), "}")
+        .build();
+  }
+
+  private static SuggestedFix wrapInBackticks(Range<Integer> range) {
+    return SuggestedFix.builder()
+        .replace(range.lowerEndpoint(), range.lowerEndpoint(), "`")
+        .replace(range.upperEndpoint(), range.upperEndpoint(), "`")
         .build();
   }
 }

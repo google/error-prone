@@ -412,9 +412,12 @@ public final class UnescapedEntityTest {
             /// List<String> ` unmatched
             interface Test {}
             """)
-        // TODO(b/530215233): This should suggest wrapping in backticks:
-        // /// `List<String>` ` unmatched
-        .expectUnchanged()
+        .addOutputLines(
+            "Test.java",
+            """
+            /// `List<String>` ` unmatched
+            interface Test {}
+            """)
         .doTest();
   }
 
@@ -444,9 +447,12 @@ public final class UnescapedEntityTest {
             /// <code>List<String></code>
             interface Test {}
             """)
-        // TODO(b/530215233): This should suggest wrapping in {@code}:
-        // /// <code>{@code List<String>}</code>
-        .expectUnchanged()
+        .addOutputLines(
+            "Test.java",
+            """
+            /// <code>`List<String>`</code>
+            interface Test {}
+            """)
         .doTest();
   }
 
@@ -460,12 +466,17 @@ public final class UnescapedEntityTest {
             /// ~List<String>~
             interface Test {}
             """)
-        // TODO(b/530215233): This should suggest wrapping in backticks:
-        // /// ~`List<String>`~
-        .expectUnchanged()
+        .addOutputLines(
+            "Test.java",
+            """
+            /// ~`List<String>`~
+            interface Test {}
+            """)
         .doTest();
   }
 
+  // Intentional line break inside a multi-line code span.
+  @SuppressWarnings("MisformattedTestData")
   @Test
   public void markdownJavadocMultipleCodeSpans() {
     assume().that(Runtime.version().feature()).isAtLeast(23); // Markdown Javadoc is JDK 23+
@@ -473,7 +484,8 @@ public final class UnescapedEntityTest {
         .addInputLines(
             "Test.java",
             """
-            /// `List<String>` and `Map<String, Integer>`
+            /// `List<String>`, `` `Map<String, Integer>` ``, and `List<
+            /// List<Integer>>`
             interface Test {}
             """)
         .expectUnchanged()
@@ -490,9 +502,12 @@ public final class UnescapedEntityTest {
             /// `List<String>` but raw Map<String, Integer>
             interface Test {}
             """)
-        // TODO(b/530215233): This should suggest wrapping in backticks:
-        // /// `List<String>` but raw `Map<String, Integer>`
-        .expectUnchanged()
+        .addOutputLines(
+            "Test.java",
+            """
+            /// `List<String>` but raw `Map<String, Integer>`
+            interface Test {}
+            """)
         .doTest();
   }
 
@@ -506,9 +521,12 @@ public final class UnescapedEntityTest {
             /// A literal backtick \\` and raw List<String> \\` more
             interface Test {}
             """)
-        // TODO(b/530215233): This should suggest wrapping in backticks:
-        // /// A literal backtick \\` and raw `List<String>` \\` more
-        .expectUnchanged()
+        .addOutputLines(
+            "Test.java",
+            """
+            /// A literal backtick \\` and raw `List<String>` \\` more
+            interface Test {}
+            """)
         .doTest();
   }
 
@@ -542,7 +560,267 @@ public final class UnescapedEntityTest {
             /// <code>List<String> <b>bold</b></code>
             interface Test {}
             """)
+        .addOutputLines(
+            "Test.java",
+            """
+            /// <code>`List<String>` <b>bold</b></code>
+            interface Test {}
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void markdownJavadocIndentedCodeBlock() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    refactoring
+        .addInputLines(
+            "Test.java",
+            """
+            /// Example:
+            ///
+            ///     List<String> list;
+            interface Test {}
+            """)
         .expectUnchanged()
+        .doTest();
+  }
+
+  @Test
+  public void markdownJavadocHtmlBlocks() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    refactoring
+        .addInputLines(
+            "Test.java",
+            """
+            /// <pre>
+            ///   {@literal @}Override
+            ///   ImmutableMap<String, Object>
+            /// </pre>
+            ///
+            /// <code>
+            /// List<List<Integer>>
+            /// </code>
+            ///
+            /// <div>List<String> <b>bold</b></div>
+            interface Test {}
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            /// <pre>
+            ///   {@literal @}Override
+            ///   {@code ImmutableMap<String, Object>}
+            /// </pre>
+            ///
+            /// <code>
+            /// {@code List<List<Integer>>}
+            /// </code>
+            ///
+            /// <div>{@code List<String>} <b>bold</b></div>
+            interface Test {}
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void markdownJavadocHtmlCommentsAndAttributes() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    refactoring
+        .addInputLines(
+            "Test.java",
+            """
+            /// <!-- List<String> -->
+            ///
+            /// Link <a title="List<String>">Map<K, V></a>.
+            interface Test {}
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            /// <!-- List<String> -->
+            ///
+            /// Link <a title="List<String>">`Map<K, V>`</a>.
+            interface Test {}
+            """)
+        .doTest();
+  }
+
+  // Intentional inline HTML comment; google-java-format breaks lines around HTML comments.
+  @SuppressWarnings("MisformattedTestData")
+  @Test
+  public void markdownJavadocInlineHtmlComment() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    refactoring
+        .addInputLines(
+            "Test.java",
+            """
+            /// Inline <!-- List<String> --> and Map<K, V>.
+            interface Test {}
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            /// Inline <!-- List<String> --> and `Map<K, V>`.
+            interface Test {}
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void markdownJavadocLinksAndImages() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    refactoring
+        .addInputLines(
+            "Test.java",
+            """
+            /// See List<Foo> and [String], [Map<K, V>](https://example.com "List<String>").
+            ///
+            /// Empty link: [](https://example.com/a "List<String>").
+            ///
+            /// Image: ![Set<String>](https://example.com/b.png "List<String>").
+            ///
+            /// [ref]: https://example.com "List<String>"
+            interface Test {}
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            /// See `List<Foo>` and [String], [`Map<K, V>`](https://example.com "List<String>").
+            ///
+            /// Empty link: [](https://example.com/a "List<String>").
+            ///
+            /// Image: ![`Set<String>`](https://example.com/b.png "List<String>").
+            ///
+            /// [ref]: https://example.com "List<String>"
+            interface Test {}
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void markdownJavadocTablesAndBlockTags() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    refactoring
+        .addInputLines(
+            "Test.java",
+            """
+            import java.util.List;
+
+            /// | Type | Note |
+            /// | --- | --- |
+            /// | List<String> | `Map<K, V>` |
+            ///
+            /// @param x a List<String> and `Map<K, V>`
+            /// @see #foo(List<Integer>)
+            interface Test {
+              void foo(List<Integer> x);
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            import java.util.List;
+
+            /// | Type | Note |
+            /// | --- | --- |
+            /// | `List<String>` | `Map<K, V>` |
+            ///
+            /// @param x a `List<String>` and `Map<K, V>`
+            /// @see #foo(List<Integer>)
+            interface Test {
+              void foo(List<Integer> x);
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void markdownJavadocLinkTrailingLineBreak() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    refactoring
+        .addInputLines(
+            "Test.java",
+            """
+            /// See List<String> and [foo
+            /// ](https://example.com "Map<K, V>").
+            ///
+            /// Also [List<Integer>
+            /// ](https://example.com "Set<String>") and [
+            /// ](https://example.com "Queue<String>").
+            interface Test {}
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            /// See `List<String>` and [foo
+            /// ](https://example.com "Map<K, V>").
+            ///
+            /// Also [`List<Integer>`
+            /// ](https://example.com "Set<String>") and [
+            /// ](https://example.com "Queue<String>").
+            interface Test {}
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void markdownJavadocElementReferenceLinks() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    refactoring
+        .addInputLines(
+            "Test.java",
+            """
+            import java.util.List;
+
+            /// See [#foo(List<Integer>)], [label][#foo(List<Integer>)],
+            /// [List<String>][#foo(List<Integer>)], and [`List<String>`][#foo(List<Integer>)].
+            interface Test {
+              void foo(List<Integer> foos);
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            import java.util.List;
+
+            /// See [#foo(List<Integer>)], [label][#foo(List<Integer>)],
+            /// [`List<String>`][#foo(List<Integer>)], and [`List<String>`][#foo(List<Integer>)].
+            interface Test {
+              void foo(List<Integer> foos);
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void markdownJavadocNoGenerics() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    refactoring
+        .addInputLines(
+            "Test.java",
+            """
+            /// Foo & bar <
+            interface Test {}
+            """)
+        .expectUnchanged()
+        .doTest();
+  }
+
+  @Test
+  public void markdownJavadocDiagnosticMessages() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    helper
+        .addSourceLines(
+            "Test.java",
+            """
+            // BUG: Diagnostic contains: wrapping it in backticks
+            /// Returns List<String>.
+            interface Prose {}
+
+            // BUG: Diagnostic contains: wrapping it in a {@code } tag
+            /// <pre>Returns List<String>.</pre>
+            interface HtmlBlockTest {}
+            """)
         .doTest();
   }
 }
