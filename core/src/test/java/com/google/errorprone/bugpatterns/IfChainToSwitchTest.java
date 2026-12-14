@@ -18,7 +18,6 @@ package com.google.errorprone.bugpatterns;
 
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.TruthJUnit.assume;
-import static org.junit.Assert.assertThrows;
 
 import com.google.errorprone.BugCheckerRefactoringTestHelper;
 import com.google.errorprone.CompilationTestHelper;
@@ -1428,34 +1427,80 @@ public final class IfChainToSwitchTest {
   @Test
   public void ifChain_enumConstantViaExpressionReceiver_noError() {
     // `computeSuit().DIAMOND` evaluates `computeSuit()`, which a `case DIAMOND` label would not
-    // BUG: IfChainToSwitch currently flags this chain, so a conversion would drop the evaluation of
-    // `computeSuit()`. This asserts the current, incorrect behavior: the correct test fails.
-    CompilationTestHelper compilationTestHelper =
-        helper
-            .addSourceLines(
-                "Test.java",
-                """
-                class Test {
-                  static Suit computeSuit() {
-                    throw new AssertionError();
-                  }
+    helper
+        .addSourceLines(
+            "Test.java",
+            """
+            class Test {
+              static Suit computeSuit() {
+                throw new AssertionError();
+              }
 
-                  public void foo(Suit suit) {
-                    if (suit == Suit.CLUB) {
-                      System.out.println("club");
-                    } else if (suit == computeSuit().DIAMOND) {
-                      System.out.println("diamond");
-                    } else if (suit == Suit.HEART) {
-                      System.out.println("heart");
-                    } else {
-                      System.out.println("other");
-                    }
-                  }
+              public void foo(Suit suit) {
+                if (suit == Suit.CLUB) {
+                  System.out.println("club");
+                } else if (suit == computeSuit().DIAMOND) {
+                  System.out.println("diamond");
+                } else if (suit == Suit.HEART) {
+                  System.out.println("heart");
+                } else {
+                  System.out.println("other");
                 }
-                """)
-            .setArgs(ENABLE_MAIN, DISABLE_SAFE, MIN_CHAIN_LENGTH_3);
-    AssertionError e = assertThrows(AssertionError.class, compilationTestHelper::doTest);
-    assertThat(e).hasMessageThat().contains("This if-chain may be converted into a switch");
+              }
+            }
+            """)
+        .setArgs(ENABLE_MAIN, DISABLE_SAFE, MIN_CHAIN_LENGTH_3)
+        .doTest();
+  }
+
+  @Test
+  public void ifChain_enumConstantBySimpleName_error() {
+    // Enum constants referenced by their simple names (`RED`) are valid `case` labels
+    refactoringHelper
+        .addInputLines(
+            "Color.java",
+            """
+            enum Color {
+              RED,
+              GREEN,
+              BLUE,
+              YELLOW;
+
+              static void foo(Color c) {
+                if (c == RED) {
+                  System.out.println("red");
+                } else if (c == GREEN) {
+                  System.out.println("green");
+                } else if (BLUE == c) {
+                  System.out.println("blue");
+                } else {
+                  System.out.println("other");
+                }
+              }
+            }
+            """)
+        .addOutputLines(
+            "Color.java",
+            """
+            enum Color {
+              RED,
+              GREEN,
+              BLUE,
+              YELLOW;
+
+              static void foo(Color c) {
+                switch (c) {
+                  case RED -> System.out.println("red");
+                  case GREEN -> System.out.println("green");
+                  case BLUE -> System.out.println("blue");
+                  default -> System.out.println("other");
+                }
+              }
+            }
+            """)
+        .setArgs(ENABLE_MAIN, DISABLE_SAFE, MIN_CHAIN_LENGTH_3)
+        .setFixChooser(IfChainToSwitchTest::assertOneFixAndChoose)
+        .doTest();
   }
 
   @Test

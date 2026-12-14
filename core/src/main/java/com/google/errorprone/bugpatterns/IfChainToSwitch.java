@@ -62,9 +62,11 @@ import com.sun.source.tree.BindingPatternTree;
 import com.sun.source.tree.BlockTree;
 import com.sun.source.tree.BreakTree;
 import com.sun.source.tree.ExpressionTree;
+import com.sun.source.tree.IdentifierTree;
 import com.sun.source.tree.IfTree;
 import com.sun.source.tree.InstanceOfTree;
 import com.sun.source.tree.LiteralTree;
+import com.sun.source.tree.MemberSelectTree;
 import com.sun.source.tree.StatementTree;
 import com.sun.source.tree.SwitchExpressionTree;
 import com.sun.source.tree.Tree;
@@ -75,6 +77,7 @@ import com.sun.source.util.TreePath;
 import com.sun.source.util.TreePathScanner;
 import com.sun.source.util.TreeScanner;
 import com.sun.tools.javac.code.Symbol;
+import com.sun.tools.javac.code.Symbol.TypeSymbol;
 import com.sun.tools.javac.code.Symbol.TypeVariableSymbol;
 import com.sun.tools.javac.code.Type;
 import com.sun.tools.javac.code.Types;
@@ -1202,28 +1205,19 @@ public final class IfChainToSwitch extends BugChecker implements IfTreeMatcher {
                 isCaseConstant(bt.getLeftOperand()) ? bt.getLeftOperand() : bt.getRightOperand();
             caseExpressions.add(compileTimeConstantExpression);
           } else {
-            // Maybe comparing to an enum value?
-            if ((isEnumValue(bt.getLeftOperand(), state)
-                    && ASTHelpers.isEnumConstant(bt.getLeftOperand()))
-                || (isEnumValue(bt.getRightOperand(), state)
-                    && ASTHelpers.isEnumConstant(bt.getRightOperand()))) {
-              subject =
-                  validateEnumPredicateForSubject(
-                      bt.getLeftOperand(), bt.getRightOperand(), params.withSubject(subject));
+            // Maybe comparing to an enum value? (Fails if neither side is an enum constant.)
+            subject =
+                validateEnumPredicateForSubject(
+                    bt.getLeftOperand(), bt.getRightOperand(), params.withSubject(subject));
 
-              if (subject.isEmpty()) {
-                return Optional.empty();
-              }
-              var enumValueExpression =
-                  isEnumValue(bt.getLeftOperand(), state)
-                          && ASTHelpers.isEnumConstant(bt.getLeftOperand())
-                      ? bt.getLeftOperand()
-                      : bt.getRightOperand();
-              caseExpressions.add(enumValueExpression);
-            } else {
-              // Unsupported
+            if (subject.isEmpty()) {
               return Optional.empty();
             }
+            var enumValueExpression =
+                isEnumConstantReference(bt.getLeftOperand())
+                    ? bt.getLeftOperand()
+                    : bt.getRightOperand();
+            caseExpressions.add(enumValueExpression);
           }
         }
 
@@ -1496,6 +1490,19 @@ public final class IfChainToSwitch extends BugChecker implements IfTreeMatcher {
     return Optional.of(testExpression);
   }
 
+  /// Returns whether `expression` refers to an enum constant either by its simple name (`HEART`) or
+  /// qualified by a type (`Suit.HEART`). A reference through an expression (such as
+  /// `getSuit().HEART`) returns `false`.
+  private static boolean isEnumConstantReference(ExpressionTree expression) {
+    return switch (expression) {
+      case IdentifierTree identifier -> ASTHelpers.isEnumConstant(identifier);
+      case MemberSelectTree memberSelect ->
+          ASTHelpers.isEnumConstant(memberSelect)
+              && getSymbol(memberSelect.getExpression()) instanceof TypeSymbol;
+      default -> false;
+    };
+  }
+
   private Optional<ExpressionTree> validateEnumPredicateForSubject(
       ExpressionTree lhs, ExpressionTree rhs, ValidateCommonParams params) {
     Optional<ExpressionTree> subject = params.subject();
@@ -1509,22 +1516,22 @@ public final class IfChainToSwitch extends BugChecker implements IfTreeMatcher {
     boolean hasElse = params.hasElse();
     boolean hasElseIf = params.hasElseIf();
 
-    boolean lhsIsEnumConstant = isEnumValue(lhs, state) && ASTHelpers.isEnumConstant(lhs);
-    boolean rhsIsEnumConstant = isEnumValue(rhs, state) && ASTHelpers.isEnumConstant(rhs);
+    boolean lhsIsEnumConstantReference = isEnumConstantReference(lhs);
+    boolean rhsIsEnumConstantReference = isEnumConstantReference(rhs);
 
-    if (lhsIsEnumConstant && rhsIsEnumConstant) {
+    if (lhsIsEnumConstantReference && rhsIsEnumConstantReference) {
       // Comparing enum const to enum const, cannot convert
       return Optional.empty();
     }
 
-    if (!lhsIsEnumConstant && !rhsIsEnumConstant) {
+    if (!lhsIsEnumConstantReference && !rhsIsEnumConstantReference) {
       // Can't find an enum const, cannot convert
       return Optional.empty();
     }
 
     // Invariant: exactly one of lhs or rhs is an enum constant.
-    ExpressionTree compileTimeConstant = lhsIsEnumConstant ? lhs : rhs;
-    ExpressionTree testExpression = lhsIsEnumConstant ? rhs : lhs;
+    ExpressionTree compileTimeConstant = lhsIsEnumConstantReference ? lhs : rhs;
+    ExpressionTree testExpression = lhsIsEnumConstantReference ? rhs : lhs;
 
     if (subject.isPresent() && !subjectMatches(subject.get(), testExpression, state)) {
       return Optional.empty();
