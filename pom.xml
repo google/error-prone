@@ -394,14 +394,6 @@
     </profile>
     <profile>
       <id>bypass-oss-exit-gate</id>
-      <!-- TODO: Remove <activation> once OSS Exit Gate setup is complete. -->
-      <activation>
-        <property>
-          <!-- We would use activeByDefault, but then it would be deactivated automatically when any *other* profile is activated, including release. -->
-          <name>bypass-oss-exit-gate</name>
-          <value>!false</value>
-        </property>
-      </activation>
       <build>
         <plugins>
           <plugin>
