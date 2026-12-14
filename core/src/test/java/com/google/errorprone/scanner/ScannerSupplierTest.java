@@ -424,11 +424,12 @@ public class ScannerSupplierTest {
         ErrorProneOptions.processArgs(
             ImmutableList.of("-Xep:ArrayEquals:ERROR", "-XepAllErrorsAsWarnings"));
 
-    // TODO(b/583662772): -XepAllErrorsAsWarnings should skip non-disableable checks instead of
-    // throwing.
-    InvalidCommandLineOptionException exception =
-        assertThrows(InvalidCommandLineOptionException.class, () -> ss.applyOverrides(epOptions));
-    assertThat(exception).hasMessageThat().contains("may not be demoted to a warning");
+    assertScanner(ss.applyOverrides(epOptions))
+        .hasSeverities(
+            ImmutableMap.of(
+                "ArrayEquals", SeverityLevel.ERROR,
+                "BadShiftAmount", SeverityLevel.WARNING,
+                "ReferenceEquality", SeverityLevel.WARNING));
   }
 
   @Test
@@ -490,8 +491,8 @@ public class ScannerSupplierTest {
     ErrorProneOptions epOptions =
         ErrorProneOptions.processArgs(ImmutableList.of("-XepDisableAllWarnings"));
 
-    // TODO(b/583662772): -XepDisableAllWarnings should not disable non-disableable warnings.
-    assertScanner(ss.applyOverrides(epOptions)).hasEnabledChecks(BadShiftAmount.class);
+    assertScanner(ss.applyOverrides(epOptions))
+        .hasEnabledChecks(BadShiftAmount.class, UnsuppressibleWarning.class);
   }
 
   @Test
@@ -507,11 +508,8 @@ public class ScannerSupplierTest {
                 "-Xep:ReferenceEquality:WARN",
                 "-XepDisableAllWarnings"));
 
-    // TODO(b/583662772): -XepDisableAllWarnings should skip non-disableable warnings instead of
-    // throwing.
-    InvalidCommandLineOptionException exception =
-        assertThrows(InvalidCommandLineOptionException.class, () -> ss.applyOverrides(epOptions));
-    assertThat(exception).hasMessageThat().contains("may not be disabled");
+    assertScanner(ss.applyOverrides(epOptions))
+        .hasEnabledChecks(BadShiftAmount.class, UnsuppressibleWarning.class);
   }
 
   @Test
@@ -524,9 +522,9 @@ public class ScannerSupplierTest {
         ErrorProneOptions.processArgs(
             ImmutableList.of("-XepDisableAllWarnings", "-Xep:ReferenceEquality:WARN"));
 
-    // TODO(b/583662772): -XepDisableAllWarnings should not disable non-disableable warnings.
     assertScanner(ss.applyOverrides(epOptions))
-        .hasEnabledChecks(BadShiftAmount.class, ReferenceEquality.class);
+        .hasEnabledChecks(
+            BadShiftAmount.class, ReferenceEquality.class, UnsuppressibleWarning.class);
   }
 
   @Test
@@ -539,17 +537,9 @@ public class ScannerSupplierTest {
         ErrorProneOptions.processArgs(
             ImmutableList.of("-XepAllErrorsAsWarnings", "-XepDisableAllWarnings"));
 
-    // TODO(b/583662772): -XepDisableAllWarnings should also disable errors demoted by
-    // -XepAllErrorsAsWarnings.
     ScannerSupplier overridden = ss.applyOverrides(epOptions);
-    assertScanner(overridden)
-        .hasEnabledChecks(BadShiftAmount.class, UnsuppressibleArrayEquals.class);
-    assertScanner(overridden)
-        .hasSeverities(
-            ImmutableMap.of(
-                "ArrayEquals", SeverityLevel.ERROR,
-                "BadShiftAmount", SeverityLevel.WARNING,
-                "ReferenceEquality", SeverityLevel.WARNING));
+    assertScanner(overridden).hasEnabledChecks(UnsuppressibleArrayEquals.class);
+    assertScanner(overridden).hasSeverities(ImmutableMap.of("ArrayEquals", SeverityLevel.ERROR));
   }
 
   @Test
@@ -562,16 +552,13 @@ public class ScannerSupplierTest {
         ErrorProneOptions.processArgs(
             ImmutableList.of("-XepDisableAllWarnings", "-XepAllErrorsAsWarnings"));
 
-    // TODO(b/583662772): severities() should not retain disabled checks.
     ScannerSupplier overridden = ss.applyOverrides(epOptions);
     assertScanner(overridden)
         .hasEnabledChecks(BadShiftAmount.class, UnsuppressibleArrayEquals.class);
     assertScanner(overridden)
         .hasSeverities(
             ImmutableMap.of(
-                "ArrayEquals", SeverityLevel.ERROR,
-                "BadShiftAmount", SeverityLevel.WARNING,
-                "ReferenceEquality", SeverityLevel.WARNING));
+                "ArrayEquals", SeverityLevel.ERROR, "BadShiftAmount", SeverityLevel.WARNING));
   }
 
   @Test
@@ -584,15 +571,15 @@ public class ScannerSupplierTest {
         ErrorProneOptions.processArgs(
             ImmutableList.of("-XepDisableAllChecks", "-XepAllDisabledChecksAsWarnings"));
 
-    // TODO(b/583662772): -XepAllDisabledChecksAsWarnings should re-enable checks disabled by
-    // -XepDisableAllChecks as warnings.
     ScannerSupplier overridden = ss.applyOverrides(epOptions);
-    assertScanner(overridden).hasEnabledChecks(UnsuppressibleArrayEquals.class);
+    assertScanner(overridden)
+        .hasEnabledChecks(
+            BadShiftAmount.class, UnsuppressibleArrayEquals.class, ReferenceEquality.class);
     assertScanner(overridden)
         .hasSeverities(
             ImmutableMap.of(
                 "ArrayEquals", SeverityLevel.ERROR,
-                "BadShiftAmount", SeverityLevel.ERROR,
+                "BadShiftAmount", SeverityLevel.WARNING,
                 "ReferenceEquality", SeverityLevel.WARNING));
   }
 
@@ -606,12 +593,11 @@ public class ScannerSupplierTest {
         ErrorProneOptions.processArgs(
             ImmutableList.of("-Xep:BadShiftAmount", "-XepAllErrorsAsWarnings"));
 
-    // TODO(b/583662772): -XepAllErrorsAsWarnings should demote BadShiftAmount to WARNING.
     assertScanner(ss.applyOverrides(epOptions))
         .hasSeverities(
             ImmutableMap.of(
                 "ArrayEquals", SeverityLevel.ERROR,
-                "BadShiftAmount", SeverityLevel.ERROR,
+                "BadShiftAmount", SeverityLevel.WARNING,
                 "ReferenceEquality", SeverityLevel.WARNING));
   }
 
@@ -878,11 +864,8 @@ public class ScannerSupplierTest {
         ErrorProneOptions.processArgs(
             ImmutableList.of("-Xep:AlternativePackageLocation:ERROR", "-XepAllErrorsAsWarnings"));
 
-    // TODO(b/583662772): -XepAllErrorsAsWarnings should skip non-disableable checks instead of
-    // throwing.
-    InvalidCommandLineOptionException exception =
-        assertThrows(InvalidCommandLineOptionException.class, () -> ss.applyOverrides(epOptions));
-    assertThat(exception).hasMessageThat().contains("may not be demoted to a warning");
+    assertScanner(ss.applyOverrides(epOptions))
+        .hasSeverities(ImmutableMap.of("PackageLocation", SeverityLevel.ERROR));
   }
 
   @Test
@@ -893,10 +876,8 @@ public class ScannerSupplierTest {
             ImmutableList.of(
                 "-Xep:HeresMyAltName:OFF", "-Xep:WithAltName:ERROR", "-Xep:HeresMyAltName:WARN"));
 
-    // TODO(b/583662772): later -Xep:HeresMyAltName:WARN should override earlier
-    // -Xep:WithAltName:ERROR.
     assertScanner(ss.applyOverrides(epOptions))
-        .hasSeverities(ImmutableMap.of("WithAltName", SeverityLevel.ERROR));
+        .hasSeverities(ImmutableMap.of("WithAltName", SeverityLevel.WARNING));
   }
 
   @Test
@@ -908,9 +889,9 @@ public class ScannerSupplierTest {
         ErrorProneOptions.processArgs(
             ImmutableList.of("-Xep:PackageLocation", "-Xep:PackageLocation:WARN"));
 
-    // TODO(b/583662772): demoting an enabled non-disableable error to WARN should throw.
-    assertScanner(ss.applyOverrides(epOptions))
-        .hasSeverities(ImmutableMap.of("PackageLocation", SeverityLevel.WARNING));
+    InvalidCommandLineOptionException exception =
+        assertThrows(InvalidCommandLineOptionException.class, () -> ss.applyOverrides(epOptions));
+    assertThat(exception).hasMessageThat().contains("may not be demoted to a warning");
   }
 
   private static class ScannerSupplierSubject extends Subject {

@@ -26,7 +26,6 @@ import com.google.common.base.Suppliers;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
 import com.google.errorprone.BugPattern.SeverityLevel;
-import com.google.errorprone.ErrorProneOptions.Severity;
 import com.google.errorprone.RefactoringCollection.RefactoringResult;
 import com.google.errorprone.scanner.ErrorProneScannerTransformer;
 import com.google.errorprone.scanner.ScannerSupplier;
@@ -87,12 +86,10 @@ public final class ErrorProneAnalyzer implements TaskListener {
                   ImmutableSet<String> namedCheckers = epOptions.patchingOptions().namedCheckers();
                   ScannerSupplier toUse =
                       ErrorPronePlugins.loadPlugins(scannerSupplier, context)
-                          .applyOverrides(epOptions)
-                          .filter(bci -> {
-                            String name = bci.canonicalName();
-                            return epOptions.getSeverityMap().get(name) != Severity.OFF
-                                && (namedCheckers.isEmpty() || namedCheckers.contains(name));
-                          });
+                          .applyOverrides(epOptions);
+                  if (!namedCheckers.isEmpty()) {
+                    toUse = toUse.filter(bci -> namedCheckers.contains(bci.canonicalName()));
+                  }
                   return ErrorProneScannerTransformer.create(toUse.get());
                 }));
 

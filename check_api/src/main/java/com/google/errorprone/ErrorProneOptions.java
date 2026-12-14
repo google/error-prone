@@ -27,7 +27,6 @@ import com.google.common.base.Splitter;
 import com.google.common.base.Supplier;
 import com.google.common.collect.ImmutableClassToInstanceMap;
 import com.google.common.collect.ImmutableList;
-import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
 import com.google.errorprone.apply.ImportOrganizer;
 import java.io.IOException;
@@ -39,9 +38,7 @@ import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Stream;
 import org.safere.Pattern;
@@ -98,14 +95,6 @@ public final class ErrorProneOptions {
     return isSupported ? 0 : -1;
   }
 
-  public boolean isEnableAllChecksAsWarnings() {
-    return enableAllChecksAsWarnings;
-  }
-
-  public boolean isDisableAllChecks() {
-    return disableAllChecks;
-  }
-
   /// Severity levels for an error-prone check that define how the check results should be
   /// presented.
   public enum Severity {
@@ -113,6 +102,23 @@ public final class ErrorProneOptions {
     OFF,
     WARN,
     ERROR
+  }
+
+  /// A command-line option that modifies check severities or enabled state, preserved in
+  /// command-line order so [com.google.errorprone.scanner.ScannerSupplier#applyOverrides] can
+  /// evaluate bulk flags against each check's metadata (such as `disableable`).
+  public sealed interface SeverityOverride {
+    /// A per-check `-Xep:<checkName>[:severity]` override.
+    record CheckSeverity(String checkName, Severity severity) implements SeverityOverride {}
+
+    /// A blanket `-Xep*` flag affecting multiple checks.
+    enum BulkOverride implements SeverityOverride {
+      ALL_DISABLED_CHECKS_AS_WARNINGS,
+      ALL_ERRORS_AS_WARNINGS,
+      ALL_SUGGESTIONS_AS_WARNINGS,
+      DISABLE_ALL_WARNINGS,
+      DISABLE_ALL_CHECKS,
+    }
   }
 
   record PatchingOptions(
@@ -151,14 +157,9 @@ public final class ErrorProneOptions {
   }
 
   private final ImmutableList<String> remainingArgs;
-  private final ImmutableMap<String, Severity> severityMap;
+  private final ImmutableList<SeverityOverride> severityOverrides;
   private final boolean ignoreUnknownChecks;
   private final boolean disableWarningsInGeneratedCode;
-  private final boolean disableAllWarnings;
-  private final boolean dropErrorsToWarnings;
-  private final boolean suggestionsAsWarnings;
-  private final boolean enableAllChecksAsWarnings;
-  private final boolean disableAllChecks;
   private final boolean isTestOnlyTarget;
   private final boolean isPubliclyVisibleTarget;
   private final ErrorProneFlags flags;
@@ -170,15 +171,10 @@ public final class ErrorProneOptions {
   private final boolean recordTimings;
 
   private ErrorProneOptions(
-      ImmutableMap<String, Severity> severityMap,
+      ImmutableList<SeverityOverride> severityOverrides,
       ImmutableList<String> remainingArgs,
       boolean ignoreUnknownChecks,
       boolean disableWarningsInGeneratedCode,
-      boolean disableAllWarnings,
-      boolean dropErrorsToWarnings,
-      boolean suggestionsAsWarnings,
-      boolean enableAllChecksAsWarnings,
-      boolean disableAllChecks,
       boolean isTestOnlyTarget,
       boolean isPubliclyVisibleTarget,
       ErrorProneFlags flags,
@@ -188,15 +184,10 @@ public final class ErrorProneOptions {
       boolean ignoreLargeCodeGenerators,
       boolean printTimings,
       boolean recordTimings) {
-    this.severityMap = severityMap;
+    this.severityOverrides = severityOverrides;
     this.remainingArgs = remainingArgs;
     this.ignoreUnknownChecks = ignoreUnknownChecks;
     this.disableWarningsInGeneratedCode = disableWarningsInGeneratedCode;
-    this.disableAllWarnings = disableAllWarnings;
-    this.dropErrorsToWarnings = dropErrorsToWarnings;
-    this.suggestionsAsWarnings = suggestionsAsWarnings;
-    this.enableAllChecksAsWarnings = enableAllChecksAsWarnings;
-    this.disableAllChecks = disableAllChecks;
     this.isTestOnlyTarget = isTestOnlyTarget;
     this.isPubliclyVisibleTarget = isPubliclyVisibleTarget;
     this.flags = flags;
@@ -212,8 +203,8 @@ public final class ErrorProneOptions {
     return remainingArgs;
   }
 
-  public ImmutableMap<String, Severity> getSeverityMap() {
-    return severityMap;
+  public ImmutableList<SeverityOverride> severityOverrides() {
+    return severityOverrides;
   }
 
   public boolean ignoreUnknownChecks() {
@@ -222,18 +213,6 @@ public final class ErrorProneOptions {
 
   public boolean disableWarningsInGeneratedCode() {
     return disableWarningsInGeneratedCode;
-  }
-
-  public boolean isDisableAllWarnings() {
-    return disableAllWarnings;
-  }
-
-  public boolean isDropErrorsToWarnings() {
-    return dropErrorsToWarnings;
-  }
-
-  public boolean isSuggestionsAsWarnings() {
-    return suggestionsAsWarnings;
   }
 
   public boolean isTestOnlyTarget() {
@@ -277,19 +256,15 @@ public final class ErrorProneOptions {
 
   private static class Builder {
     private boolean ignoreUnknownChecks = false;
-    private boolean disableAllWarnings = false;
     private boolean disableWarningsInGeneratedCode = false;
-    private boolean dropErrorsToWarnings = false;
-    private boolean suggestionsAsWarnings = false;
-    private boolean enableAllChecksAsWarnings = false;
-    private boolean disableAllChecks = false;
     private boolean isTestOnlyTarget = false;
     private boolean isPubliclyVisibleTarget = false;
     private boolean ignoreSuppressionAnnotations = false;
     private boolean ignoreLargeCodeGenerators = true;
     private boolean printTimings = false;
     private boolean recordTimings = false;
-    private final Map<String, Severity> severityMap = new LinkedHashMap<>();
+    private final ImmutableList.Builder<SeverityOverride> severityOverrides =
+        ImmutableList.builder();
     private final ErrorProneFlags.Builder flagsBuilder = ErrorProneFlags.builder();
     private final PatchingOptions.Builder patchingOptionsBuilder = PatchingOptions.builder();
     private Pattern excludedPattern;
@@ -314,7 +289,11 @@ public final class ErrorProneOptions {
               "invalid flag: " + arg + " (" + parts.get(1) + " was not a valid severity)");
         }
       }
-      severityMap.put(checkName, severity);
+      severityOverrides.add(new SeverityOverride.CheckSeverity(checkName, severity));
+    }
+
+    void addSeverityOverride(SeverityOverride override) {
+      severityOverrides.add(override);
     }
 
     void parseFlag(String flag) {
@@ -333,32 +312,6 @@ public final class ErrorProneOptions {
       this.disableWarningsInGeneratedCode = disableWarningsInGeneratedCode;
     }
 
-    void setDropErrorsToWarnings(boolean dropErrorsToWarnings) {
-      severityMap.entrySet().stream()
-          .filter(e -> e.getValue() == Severity.ERROR)
-          .forEach(e -> e.setValue(Severity.WARN));
-      this.dropErrorsToWarnings = dropErrorsToWarnings;
-    }
-
-    void setSuggestionsAsWarnings(boolean suggestionsAsWarnings) {
-      this.suggestionsAsWarnings = suggestionsAsWarnings;
-    }
-
-    void setDisableAllWarnings(boolean disableAllWarnings) {
-      severityMap.entrySet().stream()
-          .filter(e -> e.getValue() == Severity.WARN)
-          .forEach(e -> e.setValue(Severity.OFF));
-      this.disableAllWarnings = disableAllWarnings;
-    }
-
-    void setEnableAllChecksAsWarnings(boolean enableAllChecksAsWarnings) {
-      // Checks manually disabled before this flag are reset to warning-level
-      severityMap.entrySet().stream()
-          .filter(e -> e.getValue() == Severity.OFF)
-          .forEach(e -> e.setValue(Severity.WARN));
-      this.enableAllChecksAsWarnings = enableAllChecksAsWarnings;
-    }
-
     void setIgnoreLargeCodeGenerators(boolean ignoreLargeCodeGenerators) {
       this.ignoreLargeCodeGenerators = ignoreLargeCodeGenerators;
     }
@@ -369,12 +322,6 @@ public final class ErrorProneOptions {
 
     void setRecordTimings(boolean recordTimings) {
       this.recordTimings = recordTimings;
-    }
-
-    void setDisableAllChecks(boolean disableAllChecks) {
-      // Discard previously set severities so that the DisableAllChecks flag is position sensitive.
-      severityMap.clear();
-      this.disableAllChecks = disableAllChecks;
     }
 
     void setTestOnlyTarget(boolean isTestOnlyTarget) {
@@ -391,15 +338,10 @@ public final class ErrorProneOptions {
 
     ErrorProneOptions build(ImmutableList<String> remainingArgs) {
       return new ErrorProneOptions(
-          ImmutableMap.copyOf(severityMap),
+          severityOverrides.build(),
           remainingArgs,
           ignoreUnknownChecks,
           disableWarningsInGeneratedCode,
-          disableAllWarnings,
-          dropErrorsToWarnings,
-          suggestionsAsWarnings,
-          enableAllChecksAsWarnings,
-          disableAllChecks,
           isTestOnlyTarget,
           isPubliclyVisibleTarget,
           flagsBuilder.build(),
@@ -498,13 +440,19 @@ public final class ErrorProneOptions {
         case IGNORE_UNKNOWN_CHECKS_FLAG -> builder.setIgnoreUnknownChecks(true);
         case DISABLE_WARNINGS_IN_GENERATED_CODE_FLAG ->
             builder.setDisableWarningsInGeneratedCode(true);
-        case ERRORS_AS_WARNINGS_FLAG -> builder.setDropErrorsToWarnings(true);
-        case SUGGESTIONS_AS_WARNINGS_FLAG -> builder.setSuggestionsAsWarnings(true);
-        case ENABLE_ALL_CHECKS -> builder.setEnableAllChecksAsWarnings(true);
-        case DISABLE_ALL_CHECKS -> builder.setDisableAllChecks(true);
+        case ERRORS_AS_WARNINGS_FLAG ->
+            builder.addSeverityOverride(SeverityOverride.BulkOverride.ALL_ERRORS_AS_WARNINGS);
+        case SUGGESTIONS_AS_WARNINGS_FLAG ->
+            builder.addSeverityOverride(SeverityOverride.BulkOverride.ALL_SUGGESTIONS_AS_WARNINGS);
+        case ENABLE_ALL_CHECKS ->
+            builder.addSeverityOverride(
+                SeverityOverride.BulkOverride.ALL_DISABLED_CHECKS_AS_WARNINGS);
+        case DISABLE_ALL_CHECKS ->
+            builder.addSeverityOverride(SeverityOverride.BulkOverride.DISABLE_ALL_CHECKS);
         case COMPILING_TEST_ONLY_CODE -> builder.setTestOnlyTarget(true);
         case COMPILING_PUBLICLY_VISIBLE_CODE -> builder.setPubliclyVisibleTarget(true);
-        case DISABLE_ALL_WARNINGS -> builder.setDisableAllWarnings(true);
+        case DISABLE_ALL_WARNINGS ->
+            builder.addSeverityOverride(SeverityOverride.BulkOverride.DISABLE_ALL_WARNINGS);
         case PRINT_TIMINGS -> builder.setPrintTimings(true);
         case RECORD_TIMINGS -> builder.setRecordTimings(true);
         default -> {

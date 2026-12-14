@@ -33,6 +33,9 @@ import com.google.errorprone.BugPattern.SeverityLevel;
 import com.google.errorprone.ErrorProneFlags;
 import com.google.errorprone.ErrorProneOptions;
 import com.google.errorprone.ErrorProneOptions.Severity;
+import com.google.errorprone.ErrorProneOptions.SeverityOverride;
+import com.google.errorprone.ErrorProneOptions.SeverityOverride.BulkOverride;
+import com.google.errorprone.ErrorProneOptions.SeverityOverride.CheckSeverity;
 import com.google.errorprone.InvalidCommandLineOptionException;
 import com.google.errorprone.annotations.CheckReturnValue;
 import com.google.errorprone.bugpatterns.BugChecker;
@@ -115,7 +118,8 @@ public abstract class ScannerSupplier implements Supplier<Scanner> {
 
   /// Applies options to this [ScannerSupplier].
   ///
-  /// Command-line options to override check severities may do any of the following:
+  /// Command-line options to override check severities are applied in command-line order and may do
+  /// any of the following:
   ///
   /// - Enable a check that is currently off
   /// - Disable a check that is currently on
@@ -124,18 +128,12 @@ public abstract class ScannerSupplier implements Supplier<Scanner> {
   ///
   /// @param errorProneOptions an [ErrorProneOptions] object that encapsulates the overrides for
   ///   this compilation
-  /// @throws InvalidCommandLineOptionException if the override map attempts to disable a check that
-  ///   may not be disabled
+  /// @throws InvalidCommandLineOptionException if an explicit override attempts to disable a
+  ///   non-disableable check or demote a non-disableable error to a warning
   @CheckReturnValue
   public ScannerSupplier applyOverrides(ErrorProneOptions errorProneOptions) {
-    ImmutableMap<String, Severity> severityOverrides = errorProneOptions.getSeverityMap();
-    if (severityOverrides.isEmpty()
-        && errorProneOptions.getFlags().isEmpty()
-        && !errorProneOptions.isEnableAllChecksAsWarnings()
-        && !errorProneOptions.isDropErrorsToWarnings()
-        && !errorProneOptions.isDisableAllChecks()
-        && !errorProneOptions.isDisableAllWarnings()
-        && !errorProneOptions.isSuggestionsAsWarnings()) {
+    ImmutableList<SeverityOverride> severityOverrides = errorProneOptions.severityOverrides();
+    if (severityOverrides.isEmpty() && errorProneOptions.getFlags().isEmpty()) {
       return this;
     }
 
@@ -145,80 +143,89 @@ public abstract class ScannerSupplier implements Supplier<Scanner> {
     Set<String> disabled = new HashSet<>(disabled());
     Map<String, String> flagsMap = new HashMap<>(getFlags().getFlagsMap());
 
-    if (errorProneOptions.isEnableAllChecksAsWarnings()) {
-      disabled.forEach(c -> severities.put(c, SeverityLevel.WARNING));
-      disabled.clear();
-    }
-
-    if (errorProneOptions.isDropErrorsToWarnings()) {
-      checks.values().stream()
-          .filter(c -> c.defaultSeverity() == SeverityLevel.ERROR && c.disableable())
-          .forEach(c -> severities.put(c.canonicalName(), SeverityLevel.WARNING));
-    }
-
-    if (errorProneOptions.isSuggestionsAsWarnings()) {
-      getAllChecks().values().stream()
-          .filter(c -> c.defaultSeverity() == SeverityLevel.SUGGESTION)
-          .forEach(c -> severities.put(c.canonicalName(), SeverityLevel.WARNING));
-    }
-
-    if (errorProneOptions.isDisableAllWarnings()) {
-      checks.values().stream()
-          .filter(c -> c.defaultSeverity() == SeverityLevel.WARNING)
-          .forEach(c -> disabled.add(c.canonicalName()));
-    }
-    if (errorProneOptions.isDisableAllChecks()) {
-      checks.values().stream()
-          .filter(c -> c.disableable())
-          .forEach(c -> disabled.add(c.canonicalName()));
-    }
-
-    ImmutableListMultimap<String, BugCheckerInfo> checksByAltName =
+    ImmutableListMultimap<String, BugCheckerInfo> checksByAllNames =
         checks.values().stream()
             .collect(flatteningToImmutableListMultimap(x -> x, c -> c.allNames().stream()))
             .inverse();
 
-    // Process overrides
-    severityOverrides.forEach((checkName, newSeverity) -> {
-      if (!checksByAltName.containsKey(checkName)) {
-        if (errorProneOptions.ignoreUnknownChecks()) {
-          return;
+    for (SeverityOverride override : severityOverrides) {
+      switch (override) {
+        case BulkOverride.ALL_DISABLED_CHECKS_AS_WARNINGS -> {
+          disabled.forEach(c -> severities.put(c, SeverityLevel.WARNING));
+          disabled.clear();
         }
-        throw new InvalidCommandLineOptionException(checkName + " is not a valid checker name");
-      }
-      for (BugCheckerInfo check : checksByAltName.get(checkName)) {
-        switch (newSeverity) {
-          case OFF -> {
-            if (!check.disableable()) {
-              throw new InvalidCommandLineOptionException(
-                  check.canonicalName() + " may not be disabled");
+        case BulkOverride.ALL_ERRORS_AS_WARNINGS ->
+            checks.values().stream()
+                .filter(c ->
+                    !disabled.contains(c.canonicalName())
+                        && severities.get(c.canonicalName()) == SeverityLevel.ERROR
+                        && (c.disableable() || c.defaultSeverity() != SeverityLevel.ERROR))
+                .forEach(c -> severities.put(c.canonicalName(), SeverityLevel.WARNING));
+        case BulkOverride.ALL_SUGGESTIONS_AS_WARNINGS ->
+            checks.values().stream()
+                .filter(c ->
+                    !disabled.contains(c.canonicalName())
+                        && severities.get(c.canonicalName()) == SeverityLevel.SUGGESTION)
+                .forEach(c -> severities.put(c.canonicalName(), SeverityLevel.WARNING));
+        case BulkOverride.DISABLE_ALL_WARNINGS ->
+            checks.values().stream()
+                .filter(c ->
+                    c.disableable()
+                        && !disabled.contains(c.canonicalName())
+                        && severities.get(c.canonicalName()) == SeverityLevel.WARNING)
+                .forEach(c -> {
+                  severities.remove(c.canonicalName());
+                  disabled.add(c.canonicalName());
+                });
+        case BulkOverride.DISABLE_ALL_CHECKS ->
+            checks.values().stream()
+                .filter(BugCheckerInfo::disableable)
+                .forEach(c -> {
+                  severities.remove(c.canonicalName());
+                  disabled.add(c.canonicalName());
+                });
+        case CheckSeverity(String checkName, Severity newSeverity) -> {
+          if (!checksByAllNames.containsKey(checkName)) {
+            if (errorProneOptions.ignoreUnknownChecks()) {
+              continue;
             }
-            severities.remove(check.canonicalName());
-            disabled.add(check.canonicalName());
+            throw new InvalidCommandLineOptionException(checkName + " is not a valid checker name");
           }
-          case DEFAULT -> {
-            severities.put(check.canonicalName(), check.defaultSeverity());
-            disabled.remove(check.canonicalName());
-          }
-          case WARN -> {
-            // Demoting an enabled check from an error to a warning is a form of disabling
-            if (!disabled().contains(check.canonicalName())
-                && !check.disableable()
-                && check.defaultSeverity() == SeverityLevel.ERROR) {
-              throw new InvalidCommandLineOptionException(
-                  check.canonicalName()
-                      + " is not disableable and may not be demoted to a warning");
+          for (BugCheckerInfo check : checksByAllNames.get(checkName)) {
+            switch (newSeverity) {
+              case OFF -> {
+                if (!check.disableable()) {
+                  throw new InvalidCommandLineOptionException(
+                      check.canonicalName() + " may not be disabled");
+                }
+                severities.remove(check.canonicalName());
+                disabled.add(check.canonicalName());
+              }
+              case DEFAULT -> {
+                severities.put(check.canonicalName(), check.defaultSeverity());
+                disabled.remove(check.canonicalName());
+              }
+              case WARN -> {
+                // Demoting an enabled check from an error to a warning is a form of disabling
+                if (!disabled.contains(check.canonicalName())
+                    && !check.disableable()
+                    && check.defaultSeverity() == SeverityLevel.ERROR) {
+                  throw new InvalidCommandLineOptionException(
+                      check.canonicalName()
+                          + " is not disableable and may not be demoted to a warning");
+                }
+                severities.put(check.canonicalName(), SeverityLevel.WARNING);
+                disabled.remove(check.canonicalName());
+              }
+              case ERROR -> {
+                severities.put(check.canonicalName(), SeverityLevel.ERROR);
+                disabled.remove(check.canonicalName());
+              }
             }
-            severities.put(check.canonicalName(), SeverityLevel.WARNING);
-            disabled.remove(check.canonicalName());
-          }
-          case ERROR -> {
-            severities.put(check.canonicalName(), SeverityLevel.ERROR);
-            disabled.remove(check.canonicalName());
           }
         }
       }
-    });
+    }
 
     flagsMap.putAll(errorProneOptions.getFlags().getFlagsMap());
 
