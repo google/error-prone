@@ -439,6 +439,7 @@ class Test {
 
               private void patternCompileOnNonStaticArg() {
                 Pattern pattern = Pattern.compile(patString);
+                Pattern pattern2 = Pattern.compile(patString + "+");
               }
             }
             """)
@@ -544,6 +545,237 @@ class Test {
             }
             """)
         .expectUnchanged()
+        .doTest();
+  }
+
+  @Test
+  public void patternQuoteAndMultiArgReplaceRegexConstant() {
+    testHelper
+        .addInputLines(
+            "in/Test.java",
+            """
+            import java.util.regex.Pattern;
+
+            class Test {
+              private static final String LITERAL = "a.b";
+              private static final String MY_REGEX = "a+";
+
+              boolean matchQuoted(String input) {
+                Pattern p = Pattern.compile(Pattern.quote(LITERAL));
+                Pattern p2 = Pattern.compile(MY_REGEX, Pattern.DOTALL);
+                return p.matcher(input).matches() && p2.matcher(input).matches();
+              }
+            }
+            """)
+        .addOutputLines(
+            "out/Test.java",
+            """
+            import java.util.regex.Pattern;
+
+            class Test {
+              private static final String LITERAL = "a.b";
+              private static final Pattern MY_REGEX = Pattern.compile("a+", Pattern.DOTALL);
+
+              boolean matchQuoted(String input) {
+
+                return LITERAL_PATTERN.matcher(input).matches() && MY_REGEX.matcher(input).matches();
+              }
+
+              private static final Pattern LITERAL_PATTERN = Pattern.compile(Pattern.quote(LITERAL));
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void replaceRegexConstant_forwardFieldReference() {
+    testHelper
+        .addInputLines(
+            "in/Test.java",
+            """
+            import java.util.regex.Pattern;
+
+            class Test {
+              private static final String MY_REGEX = "a+";
+              private static final int FLAGS = Pattern.DOTALL;
+
+              boolean check(String input) {
+                Pattern p = Pattern.compile(MY_REGEX, FLAGS);
+                return p.matcher(input).matches();
+              }
+            }
+            """)
+        .addOutputLines(
+            "out/Test.java",
+            """
+            import java.util.regex.Pattern;
+
+            class Test {
+              private static final String MY_REGEX = "a+";
+              private static final int FLAGS = Pattern.DOTALL;
+
+              boolean check(String input) {
+
+                return MY_PATTERN.matcher(input).matches();
+              }
+
+              private static final Pattern MY_PATTERN = Pattern.compile(MY_REGEX, FLAGS);
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void replaceRegexConstant_crossClassTrailingArg() {
+    testHelper
+        .addInputLines(
+            "in/Test.java",
+            """
+            import java.util.regex.Pattern;
+
+            class Test {
+              private static final String MY_REGEX = "a+";
+
+              static class Inner {
+                private static final int FLAGS = Pattern.DOTALL;
+
+                static boolean check(String input) {
+                  Pattern p = Pattern.compile(MY_REGEX, FLAGS);
+                  return p.matcher(input).matches();
+                }
+              }
+            }
+            """)
+        .addOutputLines(
+            "out/Test.java",
+            """
+            import java.util.regex.Pattern;
+
+            class Test {
+              private static final String MY_REGEX = "a+";
+
+              static class Inner {
+                private static final int FLAGS = Pattern.DOTALL;
+
+                static boolean check(String input) {
+
+                  return MY_PATTERN.matcher(input).matches();
+                }
+
+                private static final Pattern MY_PATTERN = Pattern.compile(MY_REGEX, FLAGS);
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void duplicateFieldNames() {
+    testHelper
+        .addInputLines(
+            "in/Test.java",
+            """
+            import java.util.regex.Pattern;
+
+            class Test {
+              private static final Pattern INPUT_PATTERN = Pattern.compile("x+");
+              private static final Pattern INPUT_PATTERN2 = Pattern.compile("y+");
+
+              boolean checkInput(String input) {
+                Pattern p = Pattern.compile("a+");
+                return INPUT_PATTERN.matcher(input).matches()
+                    && INPUT_PATTERN2.matcher(input).matches()
+                    && p.matcher(input).matches();
+              }
+
+              boolean checkFirst(String input) {
+                Pattern myPattern = Pattern.compile("b+");
+                return myPattern.matcher(input).matches();
+              }
+
+              boolean checkSecond(String input) {
+                Pattern myPattern = Pattern.compile("c+");
+                return myPattern.matcher(input).matches();
+              }
+
+              boolean checkThird(String input) {
+                Pattern myPattern2 = Pattern.compile("d+");
+                return myPattern2.matcher(input).matches();
+              }
+            }
+            """)
+        .addOutputLines(
+            "out/Test.java",
+            """
+            import java.util.regex.Pattern;
+
+            class Test {
+              private static final Pattern INPUT_PATTERN = Pattern.compile("x+");
+              private static final Pattern INPUT_PATTERN2 = Pattern.compile("y+");
+
+              boolean checkInput(String input) {
+
+                return INPUT_PATTERN.matcher(input).matches()
+                    && INPUT_PATTERN2.matcher(input).matches()
+                    && INPUT_PATTERN3.matcher(input).matches();
+              }
+
+              private static final Pattern INPUT_PATTERN3 = Pattern.compile("a+");
+
+              boolean checkFirst(String input) {
+
+                return MY_PATTERN.matcher(input).matches();
+              }
+
+              private static final Pattern MY_PATTERN = Pattern.compile("b+");
+
+              boolean checkSecond(String input) {
+
+                return MY_PATTERN2.matcher(input).matches();
+              }
+
+              private static final Pattern MY_PATTERN2 = Pattern.compile("c+");
+
+              boolean checkThird(String input) {
+
+                return MY_PATTERN22.matcher(input).matches();
+              }
+
+              private static final Pattern MY_PATTERN22 = Pattern.compile("d+");
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void safere() {
+    testHelper
+        .addInputLines(
+            "in/Test.java",
+            """
+            import org.safere.Pattern;
+
+            class Test {
+              boolean check(String input) {
+                Pattern p = Pattern.compile("a+");
+                return p.matcher(input).matches();
+              }
+            }
+            """)
+        .addOutputLines(
+            "out/Test.java",
+            """
+            import org.safere.Pattern;
+
+            class Test {
+              boolean check(String input) {
+
+                return INPUT_PATTERN.matcher(input).matches();
+              }
+
+              private static final Pattern INPUT_PATTERN = Pattern.compile("a+");
+            }
+            """)
         .doTest();
   }
 }

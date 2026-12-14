@@ -22,44 +22,47 @@ import static com.google.common.collect.Iterables.getOnlyElement;
 import static com.google.errorprone.BugPattern.SeverityLevel.WARNING;
 import static com.google.errorprone.fixes.SuggestedFixes.renameVariableUsages;
 import static com.google.errorprone.matchers.Description.NO_MATCH;
-import static com.google.errorprone.matchers.Matchers.instanceMethod;
-import static com.google.errorprone.matchers.Matchers.staticMethod;
+import static com.google.errorprone.matchers.RegexMatchers.PATTERN_COMPILE_METHODS;
+import static com.google.errorprone.matchers.RegexMatchers.PATTERN_MATCHER_METHODS;
+import static com.google.errorprone.matchers.RegexMatchers.PATTERN_QUOTE_METHODS;
 import static com.google.errorprone.util.ASTHelpers.canBeRemoved;
 import static com.google.errorprone.util.ASTHelpers.enclosingClass;
 import static com.google.errorprone.util.ASTHelpers.getStartPosition;
 import static com.google.errorprone.util.ASTHelpers.getSymbol;
+import static com.google.errorprone.util.ASTHelpers.getType;
 import static com.google.errorprone.util.ASTHelpers.isInStaticInitializer;
 import static com.google.errorprone.util.ASTHelpers.isStatic;
 import static java.lang.String.format;
 
 import com.google.common.base.Ascii;
-import com.google.common.collect.HashMultiset;
 import com.google.common.collect.ImmutableList;
-import com.google.common.collect.Multiset;
 import com.google.errorprone.BugPattern;
 import com.google.errorprone.VisitorState;
 import com.google.errorprone.bugpatterns.BugChecker.ClassTreeMatcher;
 import com.google.errorprone.fixes.SuggestedFix;
 import com.google.errorprone.fixes.SuggestedFixes;
 import com.google.errorprone.matchers.Description;
-import com.google.errorprone.matchers.Matcher;
 import com.google.errorprone.util.ASTHelpers;
+import com.sun.source.tree.BinaryTree;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.IdentifierTree;
 import com.sun.source.tree.MemberSelectTree;
 import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.MethodTree;
+import com.sun.source.tree.ParenthesizedTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.VariableTree;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.TreePathScanner;
 import com.sun.source.util.TreeScanner;
-import com.sun.tools.javac.code.Flags;
 import com.sun.tools.javac.code.Symbol;
 import com.sun.tools.javac.code.Symbol.MethodSymbol;
 import com.sun.tools.javac.code.Symbol.VarSymbol;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.NestingKind;
@@ -73,18 +76,15 @@ import org.jspecify.annotations.Nullable;
     summary = "Variables initialized with Pattern#compile calls on constants can be constants",
     severity = WARNING)
 public final class ConstantPatternCompile extends BugChecker implements ClassTreeMatcher {
-  private static final ImmutableList<String> PATTERN_CLASSES =
-      ImmutableList.of("java.util.regex.Pattern", "com.google.re2j.Pattern");
-
-  private static final Matcher<ExpressionTree> PATTERN_COMPILE_CHECK =
-      staticMethod().onClassAny(PATTERN_CLASSES).named("compile");
-
-  private static final Matcher<ExpressionTree> MATCHER_MATCHER =
-      instanceMethod().onExactClassAny(PATTERN_CLASSES).named("matcher");
 
   @Override
   public Description matchClass(ClassTree classTree, VisitorState state) {
     NameUniquifier nameUniquifier = new NameUniquifier();
+    for (Tree member : classTree.getMembers()) {
+      if (member instanceof VariableTree variableTree) {
+        nameUniquifier.usedNames.add(variableTree.getName().toString());
+      }
+    }
     SuggestedFix.Builder fixBuilder = SuggestedFix.builder();
     Tree[] firstHit = new Tree[1];
     for (Tree member : classTree.getMembers()) {
@@ -97,23 +97,23 @@ public final class ConstantPatternCompile extends BugChecker implements ClassTre
 
         @Override
         public Void visitMethodInvocation(MethodInvocationTree tree, Void unused) {
-          tryFix(tree, state.withPath(getCurrentPath()), nameUniquifier)
-              .ifPresent(other -> {
-                fixBuilder.merge(other);
-                if (firstHit[0] == null) {
-                  firstHit[0] = tree;
-                }
-              });
+          Optional<SuggestedFix> fix =
+              tryFix(tree, state.withPath(getCurrentPath()), nameUniquifier);
+          if (fix.isPresent()) {
+            fixBuilder.merge(fix.get());
+            if (firstHit[0] == null) {
+              firstHit[0] = tree;
+            }
+          }
           return super.visitMethodInvocation(tree, null);
         }
 
         private Optional<SuggestedFix> tryFix(
             MethodInvocationTree tree, VisitorState state, NameUniquifier nameUniquifier) {
-          if (!PATTERN_COMPILE_CHECK.matches(tree, state)) {
+          if (!PATTERN_COMPILE_METHODS.matches(tree, state)) {
             return Optional.empty();
           }
-          if (!tree.getArguments().stream()
-              .allMatch(ConstantPatternCompile::isArgStaticAndConstant)) {
+          if (!tree.getArguments().stream().allMatch(arg -> isArgStaticAndConstant(arg, state))) {
             return Optional.empty();
           }
           if (state.errorProneOptions().isTestOnlyTarget()) {
@@ -124,9 +124,8 @@ public final class ConstantPatternCompile extends BugChecker implements ClassTre
           }
           Tree parent = state.getPath().getParentPath().getLeaf();
           if (parent instanceof VariableTree variableTree) {
-            return handleVariable(variableTree, state);
+            return handleVariable(variableTree, state, nameUniquifier);
           }
-
           return Optional.of(handleInlineExpression(tree, state, nameUniquifier));
         }
       }.scan(new TreePath(state.getPath(), member), null);
@@ -151,13 +150,14 @@ public final class ConstantPatternCompile extends BugChecker implements ClassTre
                 state,
                 format(
                     "private static final %s %s = %s;",
-                    SuggestedFixes.qualifyType(state, fix, getSymbol(tree).getReturnType().tsym),
+                    SuggestedFixes.qualifyType(state, fix, getType(tree)),
                     nameSuggestion,
                     state.getSourceForNode(tree))))
         .build();
   }
 
-  private static Optional<SuggestedFix> handleVariable(VariableTree tree, VisitorState state) {
+  private static Optional<SuggestedFix> handleVariable(
+      VariableTree tree, VisitorState state, NameUniquifier nameUniquifier) {
     MethodTree outerMethodTree = ASTHelpers.findEnclosingNode(state.getPath(), MethodTree.class);
     if (outerMethodTree == null) {
       return Optional.empty();
@@ -165,21 +165,25 @@ public final class ConstantPatternCompile extends BugChecker implements ClassTre
     VarSymbol sym = getSymbol(tree);
     return switch (sym.getKind()) {
       case RESOURCE_VARIABLE -> Optional.of(SuggestedFix.emptyFix());
-      case LOCAL_VARIABLE -> Optional.of(fixLocal(tree, outerMethodTree, state));
+      case LOCAL_VARIABLE -> Optional.of(fixLocal(tree, outerMethodTree, state, nameUniquifier));
       default -> Optional.empty();
     };
   }
 
   private static SuggestedFix fixLocal(
-      VariableTree tree, MethodTree outerMethodTree, VisitorState state) {
+      VariableTree tree,
+      MethodTree outerMethodTree,
+      VisitorState state,
+      NameUniquifier nameUniquifier) {
     SuggestedFix fix = replaceRegexConstant(tree, state);
     if (!fix.isEmpty()) {
       return fix;
     }
-    String name = inferName(tree, state);
-    if (name == null) {
+    String rawName = inferName(tree, state);
+    if (rawName == null) {
       return SuggestedFix.emptyFix();
     }
+    String name = nameUniquifier.uniquify(rawName);
     MethodSymbol methodSymbol = getSymbol(outerMethodTree);
     boolean canUseStatic =
         enclosingClass(methodSymbol).getNestingKind() == NestingKind.TOP_LEVEL
@@ -217,7 +221,8 @@ public final class ConstantPatternCompile extends BugChecker implements ClassTre
   /// MY_REGEX.matcher(...);
   /// ```
   private static SuggestedFix replaceRegexConstant(VariableTree tree, VisitorState state) {
-    ExpressionTree regex = ((MethodInvocationTree) tree.getInitializer()).getArguments().getFirst();
+    MethodInvocationTree initializer = (MethodInvocationTree) tree.getInitializer();
+    ExpressionTree regex = initializer.getArguments().getFirst();
     Symbol regexSym = getSymbol(regex);
     if (regexSym == null
         || !regexSym.getKind().equals(ElementKind.FIELD)
@@ -226,13 +231,13 @@ public final class ConstantPatternCompile extends BugChecker implements ClassTre
         || !canBeRemoved((VarSymbol) regexSym)) {
       return SuggestedFix.emptyFix();
     }
-    VariableTree[] defs = {null};
+    TreePath[] defPaths = {null};
     int[] uses = {0};
-    new TreeScanner<Void, Void>() {
+    new TreePathScanner<Void, Void>() {
       @Override
       public Void visitVariable(VariableTree tree, Void unused) {
         if (regexSym.equals(getSymbol(tree))) {
-          defs[0] = tree;
+          defPaths[0] = getCurrentPath();
         }
         return super.visitVariable(tree, null);
       }
@@ -256,19 +261,73 @@ public final class ConstantPatternCompile extends BugChecker implements ClassTre
     if (uses[0] != 1) {
       return SuggestedFix.emptyFix();
     }
-    VariableTree def = defs[0];
+    TreePath defPath = defPaths[0];
+    if (defPath == null) {
+      return SuggestedFix.emptyFix();
+    }
+    VariableTree def = (VariableTree) defPath.getLeaf();
+    if (def.getInitializer() == null) {
+      return SuggestedFix.emptyFix();
+    }
+    List<? extends ExpressionTree> trailingArgs =
+        initializer.getArguments().subList(1, initializer.getArguments().size());
+    if (!trailingArgs.isEmpty()
+        && (!(defPath.getParentPath().getLeaf() instanceof ClassTree defClass)
+            || !defClass.equals(state.findEnclosing(ClassTree.class))
+            || hasForwardFieldReference(trailingArgs, def, defClass))) {
+      return SuggestedFix.emptyFix();
+    }
     return SuggestedFix.builder()
         .replace(def.getType(), state.getSourceForNode(tree.getType()))
         .prefixWith(
             def.getInitializer(),
             state
                 .getSourceCode()
-                .subSequence(getStartPosition(tree.getInitializer()), getStartPosition(regex))
+                .subSequence(getStartPosition(initializer), getStartPosition(regex))
                 .toString())
-        .postfixWith(def.getInitializer(), ")")
+        .postfixWith(
+            def.getInitializer(),
+            state
+                .getSourceCode()
+                .subSequence(state.getEndPosition(regex), state.getEndPosition(initializer))
+                .toString())
         .merge(renameVariableUsages(tree, def.getName().toString(), state))
         .delete(tree)
         .build();
+  }
+
+  private static boolean hasForwardFieldReference(
+      List<? extends ExpressionTree> trailingArgs, VariableTree def, ClassTree defClass) {
+    if (trailingArgs.isEmpty()) {
+      return false;
+    }
+    Set<VarSymbol> laterFields = new HashSet<>();
+    boolean seenDef = false;
+    for (Tree member : defClass.getMembers()) {
+      if (member.equals(def)) {
+        seenDef = true;
+      } else if (seenDef && member instanceof VariableTree field) {
+        laterFields.add(getSymbol(field));
+      }
+    }
+    if (laterFields.isEmpty()) {
+      return false;
+    }
+    boolean[] hasForwardRef = {false};
+    TreeScanner<Void, Void> scanner =
+        new TreeScanner<Void, Void>() {
+          @Override
+          public Void visitIdentifier(IdentifierTree node, Void unused) {
+            if (getSymbol(node) instanceof VarSymbol varSym && laterFields.contains(varSym)) {
+              hasForwardRef[0] = true;
+            }
+            return super.visitIdentifier(node, null);
+          }
+        };
+    for (ExpressionTree arg : trailingArgs) {
+      scanner.scan(arg, null);
+    }
+    return hasForwardRef[0];
   }
 
   /// Infer a name when upgrading the `Pattern` local to a constant.
@@ -277,7 +336,7 @@ public final class ConstantPatternCompile extends BugChecker implements ClassTre
     if ((name = fromName(tree)) != null) {
       return name;
     }
-    if ((name = fromInitializer(tree)) != null) {
+    if ((name = fromInitializer(tree, state)) != null) {
       return name;
     }
     if ((name = fromUse(tree, state)) != null) {
@@ -298,8 +357,13 @@ public final class ConstantPatternCompile extends BugChecker implements ClassTre
   /// If the pattern is initialized from an existing constant, re-use its name.
   ///
   /// e.g. use `FOO_PATTERN` for `Pattern.compile(FOO)` and `Pattern.compile(FOO_REGEX)`.
-  private static @Nullable String fromInitializer(VariableTree tree) {
+  private static @Nullable String fromInitializer(VariableTree tree, VisitorState state) {
     ExpressionTree regex = ((MethodInvocationTree) tree.getInitializer()).getArguments().getFirst();
+    if (regex instanceof MethodInvocationTree methodInvocation
+        && PATTERN_QUOTE_METHODS.matches(methodInvocation, state)
+        && !methodInvocation.getArguments().isEmpty()) {
+      regex = methodInvocation.getArguments().getFirst();
+    }
     if (!(regex instanceof IdentifierTree identifierTree)) {
       return null;
     }
@@ -345,17 +409,17 @@ public final class ConstantPatternCompile extends BugChecker implements ClassTre
     if (!(grandParent instanceof ExpressionTree expressionTree)) {
       return null;
     }
-    if (!MATCHER_MATCHER.matches(expressionTree, state)) {
+    if (!PATTERN_MATCHER_METHODS.matches(expressionTree, state)) {
       return null;
     }
     ExpressionTree matchTree = ((MethodInvocationTree) grandParent).getArguments().getFirst();
-    if (matchTree instanceof IdentifierTree identifierTree) {
-      return convertToConstantName(identifierTree.getName().toString());
-    }
-    if (matchTree instanceof MethodInvocationTree methodInvocationTree) {
-      return convertToConstantName(getSymbol(methodInvocationTree).getSimpleName().toString());
-    }
-    return null;
+    return switch (matchTree) {
+      case IdentifierTree identifierTree ->
+          convertToConstantName(identifierTree.getName().toString());
+      case MethodInvocationTree methodInvocationTree ->
+          convertToConstantName(getSymbol(methodInvocationTree).getSimpleName().toString());
+      default -> null;
+    };
   }
 
   private static String convertToConstantName(String variableName) {
@@ -366,27 +430,63 @@ public final class ConstantPatternCompile extends BugChecker implements ClassTre
     return root + "_PATTERN";
   }
 
-  private static boolean isArgStaticAndConstant(ExpressionTree arg) {
-    if (ASTHelpers.constValue(arg) == null) {
-      return false;
+  private static boolean isArgStaticAndConstant(ExpressionTree arg, VisitorState state) {
+    if (ASTHelpers.constValue(arg) != null) {
+      return allReferencedVarsStatic(arg);
     }
-    Symbol argSymbol = getSymbol(arg);
-    if (argSymbol == null) {
-      return true;
-    }
-    return (argSymbol.flags() & Flags.STATIC) != 0;
+    return switch (arg) {
+      case ParenthesizedTree parenthesized ->
+          isArgStaticAndConstant(parenthesized.getExpression(), state);
+      case BinaryTree binary ->
+          switch (binary.getKind()) {
+            case PLUS, OR, AND, XOR ->
+                isArgStaticAndConstant(binary.getLeftOperand(), state)
+                    && isArgStaticAndConstant(binary.getRightOperand(), state);
+            default -> false;
+          };
+      case MethodInvocationTree methodInvocation ->
+          PATTERN_QUOTE_METHODS.matches(methodInvocation, state)
+              && methodInvocation.getArguments().stream()
+                  .allMatch(quoteArg -> isArgStaticAndConstant(quoteArg, state));
+      default -> false;
+    };
+  }
+
+  private static boolean allReferencedVarsStatic(Tree tree) {
+    boolean[] result = {true};
+    new TreeScanner<Void, Void>() {
+      @Override
+      public Void visitIdentifier(IdentifierTree node, Void unused) {
+        if (getSymbol(node) instanceof VarSymbol varSym && !isStatic(varSym)) {
+          result[0] = false;
+        }
+        return super.visitIdentifier(node, null);
+      }
+
+      @Override
+      public Void visitMemberSelect(MemberSelectTree node, Void unused) {
+        if (getSymbol(node) instanceof VarSymbol varSym && !isStatic(varSym)) {
+          result[0] = false;
+        }
+        return super.visitMemberSelect(node, null);
+      }
+    }.scan(tree, null);
+    return result[0];
   }
 
   // TODO(b/250568455): Make this more widely available.
   private static final class NameUniquifier {
-    final Multiset<String> assignmentCounts = HashMultiset.create();
+    final Set<String> usedNames = new HashSet<>();
 
     String uniquify(String name) {
-      int numPreviousUses = assignmentCounts.add(name, 1);
-      if (numPreviousUses == 0) {
+      if (usedNames.add(name)) {
         return name;
       }
-      return name + (numPreviousUses + 1);
+      int suffix = 2;
+      while (!usedNames.add(name + suffix)) {
+        suffix++;
+      }
+      return name + suffix;
     }
   }
 }
