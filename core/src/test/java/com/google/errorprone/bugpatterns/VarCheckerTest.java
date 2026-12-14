@@ -540,22 +540,11 @@ public class VarCheckerTest {
 
   @Test
   public void recordCanonicalConstructor() {
-    refactoringHelper
-        .addInputLines(
+    compilationHelper
+        .addSourceLines(
             "Test.java",
             """
             public record Test(String x) {
-              public Test {
-                x = x.replace('_', ' ');
-              }
-            }
-            """)
-        .addOutputLines(
-            "Test.java",
-            """
-            import com.google.errorprone.annotations.Var;
-
-            public record Test(@Var String x) {
               public Test {
                 x = x.replace('_', ' ');
               }
