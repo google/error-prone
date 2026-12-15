@@ -923,7 +923,101 @@ public class UnnamedVariableTest {
                       default -> "d";
                     };
                 var _ = (Runnable) () -> {};
-                Thread _ = new Thread(this::bar);
+                var _ = new Thread(this::bar);
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void localVariable_polyExpressionArgumentToNonPolyCall() {
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            import java.lang.annotation.ElementType;
+            import java.lang.annotation.Target;
+            import java.util.ArrayList;
+            import java.util.Comparator;
+            import java.util.List;
+            import java.util.function.Consumer;
+
+            class Test {
+              @Target(ElementType.TYPE_USE)
+              @interface TypeUse {}
+
+              static class Box<T> {
+                Box(T value) {}
+              }
+
+              static <V> V identity(V v) {
+                return v;
+              }
+
+              String stream(Consumer<String> callback) {
+                return "";
+              }
+
+              void f() {
+                List<String> received = new ArrayList<>();
+                String unused1 = stream(received::add);
+                String unused2 = identity(stream(received::add));
+                List<Runnable> unused3 = List.<Runnable>of(() -> {});
+                Box<Runnable> unused4 = new Box<>(() -> {});
+                Box<Runnable> unused5 = new Box<Runnable>(() -> {});
+                Box<Runnable> unused6 = new @TypeUse Box<>(() -> {});
+                Comparator<String> unused7 =
+                    new @TypeUse Comparator<>() {
+                      @Override
+                      public int compare(String a, String b) {
+                        return 0;
+                      }
+                    };
+              }
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            import java.lang.annotation.ElementType;
+            import java.lang.annotation.Target;
+            import java.util.ArrayList;
+            import java.util.Comparator;
+            import java.util.List;
+            import java.util.function.Consumer;
+
+            class Test {
+              @Target(ElementType.TYPE_USE)
+              @interface TypeUse {}
+
+              static class Box<T> {
+                Box(T value) {}
+              }
+
+              static <V> V identity(V v) {
+                return v;
+              }
+
+              String stream(Consumer<String> callback) {
+                return "";
+              }
+
+              void f() {
+                List<String> received = new ArrayList<>();
+                var _ = stream(received::add);
+                var _ = identity(stream(received::add));
+                var _ = List.<Runnable>of(() -> {});
+                Box<Runnable> _ = new Box<>(() -> {});
+                var _ = new Box<Runnable>(() -> {});
+                Box<Runnable> _ = new @TypeUse Box<>(() -> {});
+                Comparator<String> _ =
+                    new @TypeUse Comparator<>() {
+                      @Override
+                      public int compare(String a, String b) {
+                        return 0;
+                      }
+                    };
               }
             }
             """)

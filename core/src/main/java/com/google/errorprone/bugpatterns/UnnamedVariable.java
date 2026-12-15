@@ -31,10 +31,10 @@ import com.google.errorprone.fixes.SuggestedFix;
 import com.google.errorprone.fixes.SuggestedFixes;
 import com.google.errorprone.matchers.Description;
 import com.google.errorprone.util.SourceVersion;
+import com.sun.source.tree.AnnotatedTypeTree;
 import com.sun.source.tree.AnnotationTree;
 import com.sun.source.tree.AssignmentTree;
 import com.sun.source.tree.BlockTree;
-import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.tree.EnhancedForLoopTree;
 import com.sun.source.tree.ExpressionTree;
@@ -42,6 +42,7 @@ import com.sun.source.tree.ForLoopTree;
 import com.sun.source.tree.IdentifierTree;
 import com.sun.source.tree.LambdaExpressionTree;
 import com.sun.source.tree.MemberReferenceTree;
+import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.NewArrayTree;
 import com.sun.source.tree.NewClassTree;
 import com.sun.source.tree.ParameterizedTypeTree;
@@ -175,21 +176,28 @@ public final class UnnamedVariable extends BugChecker implements CompilationUnit
     return isLocalOrResource && isForEachOrHasInitializer && isNotCompound;
   }
 
-  /// Returns true if javac can infer a type for `var` from the given initializer (JLS 14.4.1).
+  /// Returns true if it is safe to replace the variable's declared type with `var` given its
+  /// initializer (JLS 14.4.1).
   ///
-  /// The initializer must not have the null type, must not be an array initializer, and must not
-  /// contain (outside of a cast, an anonymous class body, or an array creation with an explicit
-  /// element type):
+  /// Returns false if the initializer has the `null` type, or if scanning the initializer finds any
+  /// of the following:
   ///
-  /// - a lambda expression or method reference, or
-  /// - an anonymous class instance creation using the diamond operator.
+  /// - a lambda expression or method reference
+  /// - an array initializer without an explicit element type (e.g., `{1, 2}`)
+  /// - an anonymous class using the diamond operator (e.g., `new Comparator<>() {...}`, which would
+  ///   infer `Comparator<Object>` without a target type and can break `@Override` methods)
   ///
-  /// This is stricter than javac's syntactic check (`Attr.LocalInitScanner`), which also allows
-  /// lambdas and method references nested in method invocations and class instance creations. Those
-  /// can still fail type inference without a target type, e.g. `var x = List.of(() -> {})`, so we
-  /// conservatively keep the explicit type for them. Similarly, without a target type, `new
-  /// Comparator<>() {...}` infers `Comparator<Object>`, so methods in the class body may no longer
-  /// override the interface's methods.
+  /// The scan stops descending at subexpressions that supply their own target types independently
+  /// of the variable's declared type:
+  ///
+  /// - casts
+  /// - array creations with an explicit element type (e.g., `new int[] {1, 2}`)
+  /// - non-generic method invocations, or generic ones with explicit type arguments
+  /// - class instance creations without the diamond operator (e.g., `new Thread(this::bar)`)
+  ///
+  /// For generic method invocations without explicit type arguments and non-anonymous diamond class
+  /// instance creations, only the arguments are scanned, conservatively keeping the explicit type
+  /// when an argument contains one of the constructs above (e.g., `List.of(() -> {})`).
   private static boolean hasValidVarInitializer(ExpressionTree initializer) {
     if (getType(initializer).hasTag(TypeTag.BOT)) {
       return false;
@@ -197,6 +205,17 @@ public final class UnnamedVariable extends BugChecker implements CompilationUnit
     var scanner =
         new TreeScanner<Void, Void>() {
           boolean needsExplicitType = false;
+
+          @Override
+          public Void visitMethodInvocation(MethodInvocationTree tree, Void unused) {
+            // If the method is not generic or has explicit type arguments, we are OK.
+            if (getSymbol(tree).getTypeParameters().isEmpty()
+                || !tree.getTypeArguments().isEmpty()) {
+              return null;
+            }
+            // Otherwise, we are only OK if the arguments don't have problematic constructs.
+            return scan(tree.getArguments(), null);
+          }
 
           @Override
           public Void visitLambdaExpression(LambdaExpressionTree tree, Void unused) {
@@ -220,19 +239,21 @@ public final class UnnamedVariable extends BugChecker implements CompilationUnit
 
           @Override
           public Void visitNewClass(NewClassTree tree, Void unused) {
-            if (tree.getClassBody() != null
-                && tree.getIdentifier() instanceof ParameterizedTypeTree parameterizedType
-                && parameterizedType.getTypeArguments().isEmpty()) {
-              needsExplicitType = true;
+            Tree identifier = tree.getIdentifier();
+            if (identifier instanceof AnnotatedTypeTree annotatedType) {
+              identifier = annotatedType.getUnderlyingType();
             }
-            return super.visitNewClass(tree, null);
-          }
-
-          // Poly expressions in an anonymous class body don't affect the type of the instance
-          // creation expression.
-          @Override
-          public Void visitClass(ClassTree tree, Void unused) {
-            return null;
+            boolean isDiamond =
+                identifier instanceof ParameterizedTypeTree parameterizedType
+                    && parameterizedType.getTypeArguments().isEmpty();
+            if (!isDiamond) {
+              return null;
+            }
+            if (tree.getClassBody() != null) {
+              needsExplicitType = true;
+              return null;
+            }
+            return scan(tree.getArguments(), null);
           }
 
           // A cast provides a target type for any nested poly expressions.
