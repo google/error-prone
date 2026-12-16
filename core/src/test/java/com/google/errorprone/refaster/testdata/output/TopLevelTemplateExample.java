@@ -18,9 +18,7 @@ package com.google.errorprone.refaster.testdata;
 
 import java.util.logging.Logger;
 
-/**
- * Test data for {@code TopLevelTemplate}.
- */
+/** Test data for {@code TopLevelTemplate}. */
 public class TopLevelTemplateExample {
   private static final Logger logger = Logger.getLogger("foobar");
 }

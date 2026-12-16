@@ -22,7 +22,7 @@ import com.google.common.collect.ImmutableList;
 
 /**
  * Test data for {@code WildcardUnificationTemplate}.
- * 
+ *
  * @author kak@google.com (Kurt Kluever)
  */
 public class WildcardUnificationTemplateExample {

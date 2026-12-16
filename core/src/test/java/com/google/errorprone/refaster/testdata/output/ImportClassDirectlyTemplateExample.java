@@ -27,8 +27,7 @@ import java.util.Map.Entry;
 public class ImportClassDirectlyTemplateExample {
   public void example(Map<String, Integer> map) {
     for (Entry<String, Integer> entry : map.entrySet()) {
-    System.out.println(entry.getKey() + " " + entry.getValue());
-}
+      System.out.println(entry.getKey() + " " + entry.getValue());
+    }
   }
 }
-

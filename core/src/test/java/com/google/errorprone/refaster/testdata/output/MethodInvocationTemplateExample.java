@@ -22,7 +22,7 @@ import java.security.NoSuchAlgorithmException;
 
 /**
  * Example input for {@code MethodInvocationTemplate}.
- * 
+ *
  * @author lowasser@google.com (Louis Wasserman)
  */
 public class MethodInvocationTemplateExample {

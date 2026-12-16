@@ -21,26 +21,30 @@ import com.google.common.collect.Iterables;
 import java.util.Iterator;
 import java.util.List;
 
-/**
- * Test data for {@code PlaceholderTemplate}.
- */
+/** Test data for {@code PlaceholderTemplate}. */
 public class PlaceholderAllowsIdentityTemplateExample {
   public void positiveExample(List<Integer> list) {
-    Iterables.removeIf(list, new Predicate<Integer>(){
-      @Override
-      public boolean apply(Integer input) {
-        return input < 0;
-      }
-    }); 
+    Iterables.removeIf(
+        list,
+        new Predicate<Integer>() {
+
+          @Override
+          public boolean apply(Integer input) {
+            return input < 0;
+          }
+        });
   }
-  
+
   public void positiveIdentityExample(List<Boolean> list) {
-    Iterables.removeIf(list, new Predicate<Boolean>(){
-      @Override
-      public boolean apply(Boolean input) {
-          return input;
-      }
-    });
+    Iterables.removeIf(
+        list,
+        new Predicate<Boolean>() {
+
+          @Override
+          public boolean apply(Boolean input) {
+            return input;
+          }
+        });
   }
 
   public void refersToForbiddenVariable(List<Integer> list) {

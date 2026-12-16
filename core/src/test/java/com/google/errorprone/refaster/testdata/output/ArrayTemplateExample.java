@@ -19,7 +19,7 @@ import java.util.List;
 
 /**
  * Test data for {@code ArrayTemplate}.
- * 
+ *
  * @author mdempsky@google.com (Matthew Dempsky)
  */
 public class ArrayTemplateExample {

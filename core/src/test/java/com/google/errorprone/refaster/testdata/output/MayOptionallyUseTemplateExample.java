@@ -20,7 +20,7 @@ import java.nio.charset.StandardCharsets;
 
 /**
  * Test data for {@code MayOptionallyUseTemplate}.
- * 
+ *
  * @author lowasser@google.com (Louis Wasserman)
  */
 public class MayOptionallyUseTemplateExample {

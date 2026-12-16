@@ -18,7 +18,7 @@ package com.google.errorprone.refaster.testdata;
 
 /**
  * Test case for {@code VarargTemplate}.
- * 
+ *
  * @author juanch@google.com (Juan Chen)
  */
 public class VarargTemplateExample {

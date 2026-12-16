@@ -26,7 +26,7 @@ public class AnonymousClassTemplateExample {
   public void sameOrderNoVariableConflicts() {
     System.out.println(Collections.nCopies(5, 17));
   }
-  
+
   public void sameOrderVariableConflicts() {
     System.out.println(Collections.nCopies(5, 17));
   }
@@ -40,40 +40,42 @@ public class AnonymousClassTemplateExample {
   }
 
   public void fewerMethods() {
-    System.out.println(new AbstractList<Integer>() {
-      @Override
-      public Integer get(int index) {
-        return 17;
-      }
+    System.out.println(
+        new AbstractList<Integer>() {
+          @Override
+          public Integer get(int index) {
+            return 17;
+          }
 
-      @Override
-      public int size() {
-        return 5;
-      }
-    });
+          @Override
+          public int size() {
+            return 5;
+          }
+        });
   }
 
   public void moreMethods() {
-    System.out.println(new AbstractList<Integer>() {
-      @Override
-      public Integer get(int index) {
-        return 17;
-      }
+    System.out.println(
+        new AbstractList<Integer>() {
+          @Override
+          public Integer get(int index) {
+            return 17;
+          }
 
-      @Override
-      public Integer set(int index, Integer element) {
-        throw new UnsupportedOperationException();
-      }
+          @Override
+          public Integer set(int index, Integer element) {
+            throw new UnsupportedOperationException();
+          }
 
-      @Override
-      public int size() {
-        return 5;
-      }
+          @Override
+          public int size() {
+            return 5;
+          }
 
-      @Override
-      public void clear() {
-        throw new UnsupportedOperationException();
-      }
-    });
+          @Override
+          public void clear() {
+            throw new UnsupportedOperationException();
+          }
+        });
   }
 }

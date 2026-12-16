@@ -19,9 +19,7 @@ package com.google.errorprone.refaster.testdata;
 import com.google.common.collect.Ordering;
 import java.util.Comparator;
 
-/**
- * Test data for {@code IfFallthroughTemplate}.
- */
+/** Test data for {@code IfFallthroughTemplate}. */
 public class IfFallthroughTemplateExample {
   public Comparator<String> example1() {
     return new Comparator<String>() {

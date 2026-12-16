@@ -18,9 +18,7 @@ import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
 
-/**
- * Test data for {@code DiamondTemplate}.
- */
+/** Test data for {@code DiamondTemplate}. */
 public class DiamondTemplateExample {
   public void example() {
     List<Integer> explicit = new ArrayList<>();

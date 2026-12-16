@@ -21,7 +21,7 @@ import java.nio.charset.StandardCharsets;
 
 /**
  * Test data for {@code LiteralTemplate}.
- * 
+ *
  * @author lowasser@google.com (Louis Wasserman)
  */
 public class LiteralTemplateExample {

@@ -18,9 +18,7 @@ package com.google.errorprone.refaster.testdata;
 
 import java.nio.CharBuffer;
 
-/**
- * Test data for {@code MultiBoundTemplate}.
- */
+/** Test data for {@code MultiBoundTemplate}. */
 public class MultiBoundTemplateExample {
   public void example() {
     System.err.println(new StringBuilder("foo"));

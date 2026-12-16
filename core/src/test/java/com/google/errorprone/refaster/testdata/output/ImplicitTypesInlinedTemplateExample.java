@@ -30,6 +30,7 @@ public class ImplicitTypesInlinedTemplateExample {
   public void foo() {
     List<String> stringList = Collections.unmodifiableList(new ArrayList<String>());
     List<Double> doubleList = Collections.unmodifiableList(new ArrayList<Double>());
-    List<Integer> intList = Collections.synchronizedList(Collections.unmodifiableList(new ArrayList<Integer>()));
+    List<Integer> intList =
+        Collections.synchronizedList(Collections.unmodifiableList(new ArrayList<Integer>()));
   }
 }

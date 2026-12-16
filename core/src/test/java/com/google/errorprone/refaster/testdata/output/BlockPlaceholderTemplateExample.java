@@ -21,32 +21,28 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 
-/**
- * Test data for {@code BlockPlaceholderTemplate}.
- */
+/** Test data for {@code BlockPlaceholderTemplate}. */
 public class BlockPlaceholderTemplateExample {
   public void positiveExample1() throws IOException {
-    try (InputStream stream = new FileInputStream("foo.bar")){
-    System.out.println(ByteStreams.toByteArray(stream).length);
-}
-    
+    try (InputStream stream = new FileInputStream("foo.bar")) {
+      System.out.println(ByteStreams.toByteArray(stream).length);
+    }
   }
-  
+
   public void positiveExample2() throws IOException {
-    try (InputStream stream = new FileInputStream("foo.bar")){
-    int count = 0;
-    while (true) {
+    try (InputStream stream = new FileInputStream("foo.bar")) {
+      int count = 0;
+      while (true) {
         int b = stream.read();
         if (b == -1) {
-            break;
+          break;
         }
         count++;
+      }
+      System.out.println(count);
     }
-    System.out.println(count);
-}
-    
   }
-  
+
   public void negativeExample1() throws IOException { // modifies placeholder parameter
     InputStream stream = null;
     try {
@@ -56,7 +52,7 @@ public class BlockPlaceholderTemplateExample {
       stream.close();
     }
   }
-  
+
   public void negativeExample2() throws IOException { // changes control flow
     for (int i = 0; i < 10; i++) {
       InputStream stream = new FileInputStream("foo.bar");

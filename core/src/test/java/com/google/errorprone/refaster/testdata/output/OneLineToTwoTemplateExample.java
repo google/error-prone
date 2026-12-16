@@ -18,7 +18,7 @@ import java.util.Random;
 
 /**
  * Test data for {@code OneLineToTwoTemplate}.
- * 
+ *
  * @author lowasser@google.com (Louis Wasserman)
  */
 public class OneLineToTwoTemplateExample {
@@ -26,9 +26,9 @@ public class OneLineToTwoTemplateExample {
     Random rng = new Random();
     int x = rng.nextInt();
     x = x + rng.nextInt();
-x = x + 20;
+    x = x + 20;
     x = x + 5;
-x = x + rng.nextInt(30);
+    x = x + rng.nextInt(30);
     return x;
   }
 }

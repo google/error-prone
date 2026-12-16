@@ -18,9 +18,7 @@ package com.google.common.collect;
 
 import com.google.common.collect.ImmutableMap.Builder;
 
-/**
- * Test data for {@code SamePackageImportsTemplate}.
- */
+/** Test data for {@code SamePackageImportsTemplate}. */
 public class SamePackageImportsTemplateExample {
   public void example() {
     ImmutableMap.Builder<String, Integer> builder = new Builder<>();

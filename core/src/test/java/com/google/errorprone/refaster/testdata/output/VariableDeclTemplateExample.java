@@ -18,7 +18,7 @@ package com.google.errorprone.refaster.testdata;
 
 /**
  * Test data for {@code VariableDeclTemplate}.
- * 
+ *
  * @author lowasser@google.com (Louis Wasserman)
  */
 public class VariableDeclTemplateExample {

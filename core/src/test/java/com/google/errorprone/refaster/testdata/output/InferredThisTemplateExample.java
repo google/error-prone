@@ -18,7 +18,7 @@ package com.google.errorprone.refaster.testdata;
 
 /**
  * Test data for {@code InferredThisTemplate}.
- * 
+ *
  * @author lowasser@google.com (Louis Wasserman)
  */
 public class InferredThisTemplateExample {

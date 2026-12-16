@@ -21,7 +21,7 @@ import com.google.common.primitives.Ints;
 
 /**
  * Test input for {@code TryTemplate}.
- * 
+ *
  * @author lowasser@google.com
  */
 public class TryTemplateExample {

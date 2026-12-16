@@ -20,7 +20,7 @@ import java.util.Random;
 
 /**
  * Test input for {@code BinaryTemplate}.
- * 
+ *
  * @author lowasser@google.com (Louis Wasserman)
  */
 class BinaryTemplateExample {

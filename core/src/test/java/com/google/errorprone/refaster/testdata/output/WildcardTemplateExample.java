@@ -15,13 +15,12 @@
 package com.google.errorprone.refaster.testdata;
 
 import com.google.common.collect.ImmutableList;
-
 import java.util.Collections;
 import java.util.List;
 
 /**
  * Test input for {@code WildcardTemplate}.
- * 
+ *
  * @author lowasser@google.com (Louis Wasserman)
  */
 public class WildcardTemplateExample {

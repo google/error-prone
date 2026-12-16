@@ -25,6 +25,6 @@ public class VoidExpressionPlaceholderTemplateExample {
   }
 
   public void positiveExample(List<String> list) {
-    list.forEach(x->foo(x));
+    list.forEach(x -> foo(x));
   }
 }

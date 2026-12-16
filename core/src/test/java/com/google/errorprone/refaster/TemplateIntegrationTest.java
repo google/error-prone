@@ -23,11 +23,12 @@ import static com.google.testing.compile.JavaFileObjects.forSourceString;
 import static com.google.testing.compile.JavaSourceSubjectFactory.javaSource;
 import static org.junit.Assert.assertThrows;
 
-import com.google.common.base.CharMatcher;
 import com.google.common.collect.FluentIterable;
 import com.google.common.collect.Iterables;
 import com.google.errorprone.CodeTransformer;
 import com.google.errorprone.matchers.Description;
+import com.google.googlejavaformat.java.Formatter;
+import com.google.googlejavaformat.java.FormatterException;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.util.TreePath;
@@ -66,8 +67,15 @@ public class TemplateIntegrationTest extends CompilerBasedTest {
     assert_().about(javaSource()).that(transformedInput).compilesWithoutError();
     String expectedSource = expectedOutput.getCharContent(false).toString();
     String actualSource = transformedInput.getCharContent(false).toString();
-    assertThat(CharMatcher.whitespace().collapseFrom(actualSource, ' '))
-        .isEqualTo(CharMatcher.whitespace().collapseFrom(expectedSource, ' '));
+    assertThat(formatSource(actualSource)).isEqualTo(formatSource(expectedSource));
+  }
+
+  private static String formatSource(String source) {
+    try {
+      return new Formatter().formatSource(source);
+    } catch (FormatterException e) {
+      throw new AssertionError("Failed to format source", e);
+    }
   }
 
   private static final String TEMPLATE_DIR = "com/google/errorprone/refaster/testdata/template";

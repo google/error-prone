@@ -22,7 +22,7 @@ import java.util.Map.Entry;
 
 /**
  * Sample data for {@code ExplicitTypesPreservedTemplate}.
- * 
+ *
  * @author lowasser@google.com (Louis Wasserman)
  */
 public class ExplicitTypesPreservedTemplateExample {
@@ -31,8 +31,11 @@ public class ExplicitTypesPreservedTemplateExample {
     System.out.println(new ArrayList<String>());
     System.out.println(new ArrayList<Entry<String, Integer>>());
     // negative examples
-    System.out.println(new LinkedList<String>() {{
-      add("foo");
-    }});
+    System.out.println(
+        new LinkedList<String>() {
+          {
+            add("foo");
+          }
+        });
   }
 }

@@ -21,21 +21,20 @@ import com.google.common.collect.Iterables;
 import java.util.Iterator;
 import java.util.List;
 
-/**
- * Test data for {@code PlaceholderTemplate}.
- */
+/** Test data for {@code PlaceholderTemplate}. */
 public class PlaceholderTemplateExample {
   public void positiveExample(List<Integer> list) {
-    Iterables.removeIf(list, new Predicate<Integer>(){
-    
-    @Override
-    public boolean apply(Integer input) {
-        return input < 0;
-    }
-});
-    
+    Iterables.removeIf(
+        list,
+        new Predicate<Integer>() {
+
+          @Override
+          public boolean apply(Integer input) {
+            return input < 0;
+          }
+        });
   }
-  
+
   public void negativeIdentityExample(List<Boolean> list) {
     Iterator<Boolean> itr = list.iterator();
     while (itr.hasNext()) {

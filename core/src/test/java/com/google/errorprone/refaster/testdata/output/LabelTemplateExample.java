@@ -21,7 +21,7 @@ import java.math.BigInteger;
 
 /**
  * Test data for {@code LabelTemplate}.
- * 
+ *
  * @author lowasser@google.com (Louis Wasserman)
  */
 public class LabelTemplateExample {

@@ -16,7 +16,7 @@ package com.google.errorprone.refaster.testdata;
 
 /**
  * Test input for {@code AnyOfTemplate} refactoring.
- * 
+ *
  * @author lowasser@google.com (Louis Wasserman)
  */
 public class AnyOfTemplateExample {

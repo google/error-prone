@@ -18,17 +18,17 @@ package com.google.errorprone.refaster.testdata;
 
 /**
  * Test data for {@code TryMultiCatchTemplate}.
- * 
+ *
  * @author lowasser@google.com (Louis Wasserman)
  */
 public class TryMultiCatchTemplateExample {
   public void foo() {
     String str = null;
     try {
-    str = String.class.newInstance();
-} catch (ReflectiveOperationException | SecurityException tolerated) {
-    tolerated.printStackTrace();
-}
+      str = String.class.newInstance();
+    } catch (ReflectiveOperationException | SecurityException tolerated) {
+      tolerated.printStackTrace();
+    }
     System.out.println(str);
   }
 }

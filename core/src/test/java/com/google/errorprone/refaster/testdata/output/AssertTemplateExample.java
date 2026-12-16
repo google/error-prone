@@ -18,9 +18,7 @@ package com.google.errorprone.refaster.testdata;
 
 import org.junit.Assert;
 
-/**
- * Test data for {@code AssertTemplate}.
- */
+/** Test data for {@code AssertTemplate}. */
 public class AssertTemplateExample {
   public void example(String s) {
     Assert.assertTrue(s + " must not be empty", !s.isEmpty());

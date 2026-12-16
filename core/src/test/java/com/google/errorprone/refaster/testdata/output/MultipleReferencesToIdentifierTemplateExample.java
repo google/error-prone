@@ -16,7 +16,7 @@ package com.google.errorprone.refaster.testdata;
 
 /**
  * Example input for {@code MultipleReferencesToIdentifierTemplate}.
- * 
+ *
  * @author lowasser@google.com (Louis Wasserman)
  */
 public class MultipleReferencesToIdentifierTemplateExample {

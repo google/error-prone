@@ -19,15 +19,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Example usage of {@code GenericPlaceholderTemplate}.
- */
+/** Example usage of {@code GenericPlaceholderTemplate}. */
 public class GenericPlaceholderTemplateExample {
   public static void main(String[] args) {
     List<UUID> list = new ArrayList<>();
-for (int i = 0; i < 10; i++) {
-    list.add(UUID.randomUUID());
-}
-System.out.println(Joiner.on('\n').join(list));
+    for (int i = 0; i < 10; i++) {
+      list.add(UUID.randomUUID());
+    }
+    System.out.println(Joiner.on('\n').join(list));
   }
 }

@@ -26,12 +26,15 @@ public class IfTemplateExample {
     String foo;
     foo = (Math.random() < 0.5) ? "bar" : "baz";
     Comparator<String> comparator;
-    comparator = (true) ? new Comparator<String>() {
-        @Override
-        public int compare(String a, String b) {
-          return a.length() - b.length();
-        }
-      } : String.CASE_INSENSITIVE_ORDER;
+    comparator =
+        (true)
+            ? new Comparator<String>() {
+              @Override
+              public int compare(String a, String b) {
+                return a.length() - b.length();
+              }
+            }
+            : String.CASE_INSENSITIVE_ORDER;
     System.out.println(comparator);
     return foo;
   }

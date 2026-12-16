@@ -16,12 +16,12 @@ package com.google.errorprone.refaster.testdata;
 
 import com.google.common.collect.ComparisonChain;
 
-/**
- * Test data for {@code ComparisonChainTemplate}.
- */
+/** Test data for {@code ComparisonChainTemplate}. */
 public class ComparisonChainTemplateExample {
   public int compare(String a, String b) {
-    return ComparisonChain.start().compare(Integer.valueOf(a.length()), Integer.valueOf(b.length())).compare(a, b).result();
-    
+    return ComparisonChain.start()
+        .compare(Integer.valueOf(a.length()), Integer.valueOf(b.length()))
+        .compare(a, b)
+        .result();
   }
 }
