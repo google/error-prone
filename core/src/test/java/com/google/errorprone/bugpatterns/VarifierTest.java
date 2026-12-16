@@ -54,6 +54,22 @@ public final class VarifierTest {
   }
 
   @Test
+  public void castPrimitive() {
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            class Test {
+              public void t(double d) {
+                int sign = (int) Math.signum(d);
+              }
+            }
+            """)
+        .expectUnchanged()
+        .doTest();
+  }
+
+  @Test
   public void constructor() {
     refactoringHelper
         .addInputLines(
@@ -304,6 +320,22 @@ public final class VarifierTest {
   }
 
   @Test
+  public void varUnusedPrimitive() {
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            class Test {
+              public void length(String string) {
+                int unused = string.length();
+              }
+            }
+            """)
+        .expectUnchanged()
+        .doTest();
+  }
+
+  @Test
   public void assertThrows() {
     refactoringHelper
         .addInputLines(
@@ -443,6 +475,23 @@ class Test {
               }
             }
             """)
+        .doTest();
+  }
+
+  @Test
+  public void varUnnamedPrimitive() {
+    assume().that(Runtime.version().feature()).isAtLeast(22);
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            class Test {
+              public void length(String string) {
+                int _ = string.length();
+              }
+            }
+            """)
+        .expectUnchanged()
         .doTest();
   }
 
