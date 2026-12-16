@@ -86,6 +86,27 @@ public class AvoidCommonTypeNamesTest {
 
             public class AssertionStatusDirectives {}
             """)
+        .addSourceLines(
+            "test/AbstractStringBuilder.java",
+            """
+            package Test;
+
+            public class AbstractStringBuilder {}
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void negativeNonPublicUnderRelease() {
+    testHelper
+        .addSourceLines(
+            "test/AbstractStringBuilder.java",
+            """
+            package Test;
+
+            public class AbstractStringBuilder {}
+            """)
+        .setArgs("--release", Integer.toString(Runtime.version().feature()))
         .doTest();
   }
 
@@ -112,6 +133,70 @@ public class AvoidCommonTypeNamesTest {
 
             public class Module {}
             """)
+        .doTest();
+  }
+
+  @Test
+  public void negative_nestedJavaLangTypeUnderRelease() {
+    testHelper
+        .addSourceLines(
+            "Info.java",
+            """
+            class Info {}
+            """)
+        .addSourceLines(
+            "UnicodeScript.java",
+            """
+            class UnicodeScript {}
+            """)
+        .addSourceLines(
+            "LoggerFinder.java",
+            """
+            class LoggerFinder {}
+            """)
+        .addSourceLines(
+            "StackFrame.java",
+            """
+            class StackFrame {}
+            """)
+        .addSourceLines(
+            "State.java",
+            """
+            class State {}
+            """)
+        .addSourceLines(
+            "ProcessHandle$Info.java",
+            """
+            class ProcessHandle$Info {}
+            """)
+        .setArgs("--release", Integer.toString(Runtime.version().feature()))
+        .doTest();
+  }
+
+  @Test
+  public void negative_nestedJavaLangTypeUnderRelease8() {
+    testHelper
+        .addSourceLines(
+            "UnicodeScript.java",
+            """
+            class UnicodeScript {}
+            """)
+        .setArgs("--release", "8")
+        .doTest();
+  }
+
+  @Test
+  public void positive_underRelease() {
+    testHelper
+        .addSourceLines(
+            "foo/String.java",
+            """
+            package foo;
+
+            // BUG: Diagnostic contains: foo.String clashes with java.lang.String
+            public class String {}
+            """)
+        .setArgs("--release", Integer.toString(Runtime.version().feature()))
         .doTest();
   }
 }

@@ -16,15 +16,12 @@
 
 package com.google.errorprone.bugpatterns;
 
-import static com.google.common.collect.ImmutableMap.toImmutableMap;
-import static com.google.common.collect.Streams.stream;
+import static com.google.common.collect.Iterables.getFirst;
 import static com.google.errorprone.BugPattern.SeverityLevel.WARNING;
-import static com.google.errorprone.VisitorState.memoize;
 import static com.google.errorprone.matchers.Description.NO_MATCH;
 import static com.google.errorprone.util.ASTHelpers.getSymbol;
 import static javax.lang.model.element.Modifier.PUBLIC;
 
-import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
 import com.google.errorprone.BugPattern;
 import com.google.errorprone.BugPattern.StandardTags;
@@ -32,12 +29,12 @@ import com.google.errorprone.VisitorState;
 import com.google.errorprone.bugpatterns.BugChecker.ClassTreeMatcher;
 import com.google.errorprone.bugpatterns.BugChecker.TypeParameterTreeMatcher;
 import com.google.errorprone.matchers.Description;
-import com.google.errorprone.suppliers.Supplier;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.TypeParameterTree;
 import com.sun.tools.javac.code.Symbol;
 import com.sun.tools.javac.code.Symbol.ClassSymbol;
+import com.sun.tools.javac.code.Symbol.PackageSymbol;
 import com.sun.tools.javac.code.Symtab;
 import com.sun.tools.javac.tree.JCTree.JCClassDecl;
 import com.sun.tools.javac.tree.JCTree.JCTypeParameter;
@@ -71,23 +68,22 @@ public class AvoidCommonTypeNames extends BugChecker
           // References to java.lang.Module are rare, and it is a commonly used simple name
           "Module");
 
-  private static final Supplier<ImmutableMap<String, ClassSymbol>> NAMES_TO_AVOID =
-      memoize(state -> {
-        Symtab symtab = state.getSymtab();
-        return stream(
-                symtab
-                    .enterPackage(symtab.java_base, state.getNames().java_lang)
-                    .members()
-                    .getSymbols(s ->
+  private Description check(Tree tree, Name simpleName, VisitorState state) {
+    Symtab symtab = state.getSymtab();
+    PackageSymbol javaLang = symtab.enterPackage(symtab.java_base, state.getNames().java_lang);
+    Symbol clashingSymbol =
+        getFirst(
+            javaLang
+                .members()
+                .getSymbolsByName(
+                    simpleName,
+                    s ->
                         s instanceof ClassSymbol
                             && s.getModifiers().contains(PUBLIC)
-                            && !IGNORED.contains(s.getSimpleName().toString())))
-            .collect(toImmutableMap(s -> s.getSimpleName().toString(), s -> (ClassSymbol) s));
-      });
-
-  private Description check(Tree tree, Name simpleName, VisitorState state) {
-    ClassSymbol clashingSymbol = NAMES_TO_AVOID.get(state).get(simpleName.toString());
-    if (clashingSymbol != null) {
+                            && !s.type.isErroneous()
+                            && s.owner == javaLang),
+            null);
+    if (clashingSymbol != null && !IGNORED.contains(simpleName.toString())) {
       Symbol symbol = getSymbol(tree);
       // If the symbol isn't the java.lang class, there's a clash.
       if (symbol != null && !clashingSymbol.equals(symbol)) {

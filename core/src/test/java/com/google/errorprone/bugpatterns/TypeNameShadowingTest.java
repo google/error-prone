@@ -18,13 +18,20 @@ package com.google.errorprone.bugpatterns;
 
 import com.google.errorprone.BugCheckerRefactoringTestHelper;
 import com.google.errorprone.CompilationTestHelper;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
 
 /// Unit tests for [TypeNameShadowing]
 @RunWith(JUnit4.class)
 public class TypeNameShadowingTest {
+
+  @Rule public final TemporaryFolder tempFolder = new TemporaryFolder();
 
   private final CompilationTestHelper compilationHelper =
       CompilationTestHelper.newInstance(TypeNameShadowing.class, getClass());
@@ -400,6 +407,90 @@ public class TypeNameShadowingTest {
               <T> void doIt(T t) {}
             }
             """)
+        .doTest();
+  }
+
+  @Test
+  public void negative_nestedJavaLangTypeUnderRelease() {
+    compilationHelper
+        .addSourceLines(
+            "Foo.java",
+            """
+            class Foo<Info, UnicodeScript, LoggerFinder, StackFrame, State, ProcessHandle$Info> {}
+            """)
+        .setArgs("--release", Integer.toString(Runtime.version().feature()))
+        .doTest();
+  }
+
+  @Test
+  public void negative_nonPublicJavaLangType() {
+    compilationHelper
+        .addSourceLines(
+            "Foo.java",
+            """
+            class Foo<AbstractStringBuilder> {}
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void negative_nonPublicJavaLangTypeUnderRelease() {
+    compilationHelper
+        .addSourceLines(
+            "Foo.java",
+            """
+            class Foo<AbstractStringBuilder> {}
+            """)
+        .setArgs("--release", Integer.toString(Runtime.version().feature()))
+        .doTest();
+  }
+
+  @Test
+  public void negative_nestedJavaLangTypeUnderRelease8() {
+    compilationHelper
+        .addSourceLines(
+            "Foo.java",
+            """
+            class Foo<UnicodeScript> {}
+            """)
+        .setArgs("--release", "8")
+        .doTest();
+  }
+
+  @Test
+  public void positiveJavaLangCollisionUnderRelease() {
+    compilationHelper
+        .addSourceLines(
+            "Foo.java",
+            """
+            // BUG: Diagnostic contains: Class shadows visible type java.lang.Class
+            class Foo<Class> {
+              void bar(Class c) {}
+            }
+            """)
+        .setArgs("--release", Integer.toString(Runtime.version().feature()))
+        .doTest();
+  }
+
+  @Test
+  public void negative_uncompletableSiblingClass() throws IOException {
+    Path classesDir = tempFolder.newFolder().toPath();
+    Path pkgDir = classesDir.resolve("foo/bar");
+    Files.createDirectories(pkgDir);
+    Files.write(pkgDir.resolve("Bad.class"), new byte[] {0, 1, 2, 3});
+    compilationHelper
+        .addSourceLines(
+            "Foo.java",
+            """
+            package foo.bar;
+
+            class Foo {
+              <Bad> void f(Bad b) {}
+
+              <Bad> void g(Bad b) {}
+            }
+            """)
+        .setArgs("-cp", classesDir.toString())
         .doTest();
   }
 }

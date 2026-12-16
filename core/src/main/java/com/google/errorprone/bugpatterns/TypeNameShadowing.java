@@ -16,12 +16,16 @@
 
 package com.google.errorprone.bugpatterns;
 
+import static com.google.common.collect.ImmutableList.toImmutableList;
+import static com.google.common.collect.ImmutableSet.toImmutableSet;
+import static com.google.common.collect.Iterables.getFirst;
+import static com.google.common.collect.Streams.stream;
 import static com.google.errorprone.BugPattern.SeverityLevel.WARNING;
+import static javax.lang.model.element.Modifier.PUBLIC;
 
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Iterables;
-import com.google.common.collect.Streams;
 import com.google.errorprone.BugPattern;
 import com.google.errorprone.BugPattern.StandardTags;
 import com.google.errorprone.VisitorState;
@@ -37,6 +41,8 @@ import com.sun.source.tree.MethodTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.TypeParameterTree;
 import com.sun.tools.javac.code.Symbol;
+import com.sun.tools.javac.code.Symbol.ClassSymbol;
+import com.sun.tools.javac.code.Symbol.CompletionFailure;
 import com.sun.tools.javac.code.Symbol.PackageSymbol;
 import com.sun.tools.javac.code.Symbol.TypeSymbol;
 import com.sun.tools.javac.code.Symbol.TypeVariableSymbol;
@@ -45,9 +51,11 @@ import com.sun.tools.javac.comp.AttrContext;
 import com.sun.tools.javac.comp.Enter;
 import com.sun.tools.javac.comp.Env;
 import com.sun.tools.javac.tree.JCTree.Tag;
+import com.sun.tools.javac.util.Name;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
 
 /// Warns when a type parameter shadows another type name in scope.
 ///
@@ -74,32 +82,70 @@ public class TypeNameShadowing extends BugChecker implements MethodTreeMatcher, 
     return findShadowedTypes(tree, tree.getTypeParameters(), state);
   }
 
-  /// Returns a list of type symbols in the scope enclosing `env` guaranteeing that, when two
-  /// symbols share a simple name, the shadower precedes the shadow-ee
-  private static Iterable<Symbol> typesInEnclosingScope(
-      Env<AttrContext> env, PackageSymbol javaLang) {
+  private static ImmutableList<Symbol> localSymbolsInScope(Env<AttrContext> env) {
     // Collect all visible type names declared in this source file by ascending lexical scopes,
     // collecting all members, filtering to keep type symbols and exclude TypeVariableSymbols
     // (otherwise, every type parameter spuriously shadows itself)
-    ImmutableList<Symbol> localSymbolsInScope =
-        Streams.stream(env)
-            .map(ctx ->
-                ctx.tree.getTag() == Tag.CLASSDEF
-                    ? ASTHelpers.getSymbol(ctx.tree).members().getSymbols()
-                    : ctx.info.getLocalElements())
-            .flatMap(symbols ->
-                Streams.stream(symbols)
-                    .filter(
-                        sym -> sym instanceof TypeSymbol && !(sym instanceof TypeVariableSymbol)))
-            .collect(ImmutableList.toImmutableList());
+    return stream(env)
+        .map(ctx ->
+            ctx.tree.getTag() == Tag.CLASSDEF
+                ? ASTHelpers.getSymbol(ctx.tree).members().getSymbols()
+                : ctx.info.getLocalElements())
+        .flatMap(symbols ->
+            stream(symbols)
+                .filter(sym -> sym instanceof TypeSymbol && !(sym instanceof TypeVariableSymbol)))
+        .collect(toImmutableList());
+  }
 
-    // Concatenate with all visible type names declared in other source files:
+  /// Returns the highest-precedence visible type symbol shadowed by `name` in `env`, or `null`.
+  private static @Nullable Symbol findShadowedType(
+      Name name,
+      ImmutableList<Symbol> localSymbolsInScope,
+      Env<AttrContext> env,
+      PackageSymbol javaLang) {
+    for (Symbol sym : localSymbolsInScope) {
+      if (sym.getSimpleName().equals(name)) {
+        return sym;
+      }
+    }
     // Ignore wildcard imports here since we don't use them and they can cause issues (b/109867096)
-    return Iterables.concat(
-        localSymbolsInScope, // Local symbols
-        env.toplevel.namedImportScope.getSymbols(), // Explicitly named imports
-        javaLang.members().getSymbols(), // implicitly imported java.lang.* symbols
-        env.toplevel.packge.members().getSymbols()); // Siblings in class hierarchy
+    Symbol namedImport = getFirst(env.toplevel.namedImportScope.getSymbolsByName(name), null);
+    if (namedImport != null) {
+      return namedImport;
+    }
+    PackageSymbol packge = env.toplevel.packge;
+    Symbol packageSymbol =
+        getFirst(
+            packge
+                .members()
+                .getSymbolsByName(
+                    name,
+                    s -> {
+                      if (!(s instanceof ClassSymbol)) {
+                        return false;
+                      }
+                      try {
+                        s.complete();
+                      } catch (CompletionFailure e) {
+                        return false;
+                      }
+                      return !s.type.isErroneous() && s.owner == packge;
+                    }),
+            null);
+    if (packageSymbol != null) {
+      return packageSymbol;
+    }
+    return getFirst(
+        javaLang
+            .members()
+            .getSymbolsByName(
+                name,
+                s ->
+                    s instanceof ClassSymbol
+                        && s.getModifiers().contains(PUBLIC)
+                        && !s.type.isErroneous()
+                        && s.owner == javaLang),
+        null);
   }
 
   /// Iterate through a list of type parameters, looking for type names shadowed by any of them.
@@ -113,19 +159,18 @@ public class TypeNameShadowing extends BugChecker implements MethodTreeMatcher, 
     Symtab symtab = state.getSymtab();
     PackageSymbol javaLang = symtab.enterPackage(symtab.java_base, state.getNames().java_lang);
 
-    Iterable<Symbol> enclosingTypes = typesInEnclosingScope(env, javaLang);
+    ImmutableList<Symbol> localSymbolsInScope = localSymbolsInScope(env);
 
     ImmutableList<Symbol> shadowedTypes =
         typeParameters.stream()
             .map(param ->
-                Iterables.tryFind(
-                        enclosingTypes,
-                        sym ->
-                            sym.getSimpleName()
-                                .equals(ASTHelpers.getType(param).tsym.getSimpleName()))
-                    .orNull())
+                findShadowedType(
+                    ASTHelpers.getType(param).tsym.getSimpleName(),
+                    localSymbolsInScope,
+                    env,
+                    javaLang))
             .filter(Objects::nonNull)
-            .collect(ImmutableList.toImmutableList());
+            .collect(toImmutableList());
 
     if (shadowedTypes.isEmpty()) {
       return Description.NO_MATCH;
@@ -136,9 +181,15 @@ public class TypeNameShadowing extends BugChecker implements MethodTreeMatcher, 
     descBuilder.setMessage(buildMessage(shadowedTypes));
 
     ImmutableSet<String> visibleNames =
-        Streams.stream(Iterables.concat(env.info.getLocalElements(), enclosingTypes))
+        stream(
+                Iterables.concat(
+                    env.info.getLocalElements(),
+                    localSymbolsInScope,
+                    env.toplevel.namedImportScope.getSymbols(),
+                    javaLang.members().getSymbols(),
+                    env.toplevel.packge.members().getSymbols()))
             .map(sym -> sym.getSimpleName().toString())
-            .collect(ImmutableSet.toImmutableSet());
+            .collect(toImmutableSet());
 
     SuggestedFix.Builder fixBuilder = SuggestedFix.builder();
     shadowedTypes.stream()
