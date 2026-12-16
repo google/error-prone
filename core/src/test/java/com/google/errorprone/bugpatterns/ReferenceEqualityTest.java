@@ -585,10 +585,41 @@ public class ReferenceEqualityTest {
         .addSourceLines(
             "Test.java",
             """
+            import java.io.Serializable;
+            import java.util.List;
+
             class Test {
-              boolean f(int[] a, int[] b) {
-                // BUG: Diagnostic contains: ReferenceEquality
+              boolean primitiveArrays(int[] a, int[] b) {
+                return a == b || a != b;
+              }
+
+              boolean objectArrays(String[] a, String[] b) {
                 return a == b;
+              }
+
+              boolean arrayAndObject(int[] a, Object b) {
+                return a == b || b == a;
+              }
+
+              boolean multidimensionalArrays(int[][] a, int[][] b) {
+                return a == b;
+              }
+
+              <T> boolean genericArrays(T[] a, T[] b) {
+                return a == b;
+              }
+
+              boolean wildcardArrayBound(List<? extends int[]> list) {
+                return list.get(0) == list.get(1);
+              }
+
+              boolean arraySupertypesStillFlagged(
+                  Cloneable c1, Cloneable c2, Serializable s1, Serializable s2) {
+                // BUG: Diagnostic contains: ReferenceEquality
+                boolean b1 = c1 == c2;
+                // BUG: Diagnostic contains: ReferenceEquality
+                boolean b2 = s1 == s2;
+                return b1 || b2;
               }
             }
             """)
@@ -1269,6 +1300,23 @@ public class ReferenceEqualityTest {
             """
             class Test {
               private static final Object SENTINEL = new Object();
+
+              boolean f(Object o) {
+                return o == SENTINEL;
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void sentinel_object_newArray() {
+    compilationHelper
+        .addSourceLines(
+            "Test.java",
+            """
+            class Test {
+              private static final Object SENTINEL = new Object[0];
 
               boolean f(Object o) {
                 return o == SENTINEL;

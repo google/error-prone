@@ -51,6 +51,7 @@ import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.LambdaExpressionTree;
 import com.sun.source.tree.MethodTree;
+import com.sun.source.tree.NewArrayTree;
 import com.sun.source.tree.NewClassTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.VariableTree;
@@ -200,8 +201,8 @@ public class ReferenceEquality extends AbstractReferenceEquality
   }
 
   /// True if this operand is a sentinel value (a static final field declared in the same file
-  /// initialized inline to a new class instance that doesn't override equals, or initialized to an
-  /// enum constant).
+  /// initialized inline to a new array or a new class instance that doesn't override equals, or
+  /// initialized to an enum constant).
   private static boolean isSentinelComparison(
       ExpressionTree tree,
       VisitorState state,
@@ -222,6 +223,9 @@ public class ReferenceEquality extends AbstractReferenceEquality
       return false;
     }
     initializer = ASTHelpers.stripParentheses(initializer);
+    if (initializer instanceof NewArrayTree) {
+      return true;
+    }
     if (initializer instanceof NewClassTree newClassTree) {
       Type instantiatedType = ASTHelpers.getType(newClassTree);
       if (instantiatedType != null
@@ -283,6 +287,7 @@ public class ReferenceEquality extends AbstractReferenceEquality
   ///
   /// We can guarantee this for:
   ///
+  /// - array types
   /// - enum classes
   /// - `final` identity classes that inherit [Object#equals] instead of having a more specific
   ///   implementation
@@ -320,6 +325,9 @@ public class ReferenceEquality extends AbstractReferenceEquality
       previous = type;
       type = getUpperBound(type, state.getTypes());
     } while (!state.getTypes().isSameType(type, previous));
+    if (state.getTypes().isArray(type)) {
+      return true;
+    }
     if (type.tsym == null) {
       return false;
     }
