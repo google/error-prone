@@ -445,4 +445,198 @@ class Test {
             """)
         .doTest();
   }
+
+  @Test
+  public void typeUseAnnotationOnArray() {
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            import java.lang.annotation.ElementType;
+            import java.lang.annotation.Target;
+
+            class Test<V> {
+              @Target(ElementType.TYPE_USE)
+              @interface Nullable {}
+
+              @SuppressWarnings("unchecked")
+              public void t() {
+                @Nullable V[] oldValue = (V[]) new Object[1];
+              }
+            }
+            """)
+        .expectUnchanged()
+        .doTest();
+  }
+
+  @Test
+  public void typeUseAnnotationOnTypeArgument() {
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            import java.lang.annotation.ElementType;
+            import java.lang.annotation.Target;
+            import java.util.List;
+
+            class Test {
+              @Target(ElementType.TYPE_USE)
+              @interface Nullable {}
+
+              public void t() {
+                List<@Nullable String> xs = List.of("a");
+              }
+            }
+            """)
+        .expectUnchanged()
+        .doTest();
+  }
+
+  @Test
+  public void typeUseAnnotationOnArrayDimension() {
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            import java.lang.annotation.ElementType;
+            import java.lang.annotation.Target;
+
+            class Test {
+              @Target(ElementType.TYPE_USE)
+              @interface Nullable {}
+
+              public void t(Object o) {
+                String @Nullable [] xs = (String[]) o;
+              }
+            }
+            """)
+        .expectUnchanged()
+        .doTest();
+  }
+
+  @Test
+  public void declarationAnnotationAllowed() {
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            import java.util.List;
+
+            class Test {
+              public void t(Object o) {
+                @SuppressWarnings("unchecked")
+                List<String> xs = (List<String>) o;
+              }
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            import java.util.List;
+
+            class Test {
+              public void t(Object o) {
+                @SuppressWarnings("unchecked")
+                var xs = (List<String>) o;
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void factoryMethodWithLambda() {
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            import java.util.List;
+            import java.util.function.UnaryOperator;
+
+            class Test {
+              public void t() {
+                List<UnaryOperator<String>> extractors = List.of(s -> s.trim(), String::toLowerCase);
+              }
+            }
+            """)
+        .expectUnchanged()
+        .doTest();
+  }
+
+  @Test
+  public void factoryMethodWithLambdaAndTypeWitness() {
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            import java.util.List;
+            import java.util.function.UnaryOperator;
+
+            class Test {
+              public void t() {
+                List<UnaryOperator<String>> extractors =
+                    List.<UnaryOperator<String>>of(s -> s.trim(), String::toLowerCase);
+              }
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            import java.util.List;
+            import java.util.function.UnaryOperator;
+
+            class Test {
+              public void t() {
+                var extractors = List.<UnaryOperator<String>>of(s -> s.trim(), String::toLowerCase);
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void builderWithLambda() {
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            import java.util.function.Function;
+
+            class Test {
+              static class Cache<K, V> {
+                static Builder<Object, Object> newBuilder() {
+                  return new Builder<>();
+                }
+
+                static class Builder<K, V> {
+                  <K1 extends K, V1 extends V> Cache<K1, V1> build(Function<K1, V1> loader) {
+                    return new Cache<>();
+                  }
+                }
+              }
+
+              public void t() {
+                Cache<Integer, Integer> cache = Cache.newBuilder().build(k -> -k);
+              }
+            }
+            """)
+        .expectUnchanged()
+        .doTest();
+  }
+
+  @Test
+  public void unusedWithLambda() {
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            class Test {
+              public void t() {
+                Runnable unused = () -> {};
+              }
+            }
+            """)
+        .expectUnchanged()
+        .doTest();
+  }
 }

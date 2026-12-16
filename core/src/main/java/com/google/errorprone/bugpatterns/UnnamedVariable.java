@@ -198,7 +198,7 @@ public final class UnnamedVariable extends BugChecker implements CompilationUnit
   /// For generic method invocations without explicit type arguments and non-anonymous diamond class
   /// instance creations, only the arguments are scanned, conservatively keeping the explicit type
   /// when an argument contains one of the constructs above (e.g., `List.of(() -> {})`).
-  private static boolean hasValidVarInitializer(ExpressionTree initializer) {
+  static boolean hasValidVarInitializer(ExpressionTree initializer) {
     if (getType(initializer).hasTag(TypeTag.BOT)) {
       return false;
     }
