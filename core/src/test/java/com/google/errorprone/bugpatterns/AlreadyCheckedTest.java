@@ -715,4 +715,28 @@ public final class AlreadyCheckedTest {
             """)
         .doTest();
   }
+
+  @Test
+  public void i6506() {
+    helper
+        .addSourceLines(
+            "Test.java",
+            """
+            class Test {
+              String test(String someArg, Result result) {
+                if (someArg.isEmpty()) {
+                  return "some-reply";
+                }
+                return switch (result) {
+                  case Result.Nah(final var reason) -> reason;
+                };
+              }
+
+              sealed interface Result {
+                record Nah(String reason) implements Result {}
+              }
+            }
+            """)
+        .doTest();
+  }
 }
