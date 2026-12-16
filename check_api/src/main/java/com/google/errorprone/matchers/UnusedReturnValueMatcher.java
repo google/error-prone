@@ -189,8 +189,11 @@ public final class UnusedReturnValueMatcher implements Matcher<ExpressionTree> {
               .onDescendantOf("com.google.common.truth.StandardSubjectBuilder")
               .named("fail"),
           staticMethod().onClass("org.junit.Assert").named("fail"),
+          staticMethod().onClass("org.junit.jupiter.api.Assertions").named("fail"),
           staticMethod().onClass("junit.framework.Assert").named("fail"),
-          staticMethod().onClass("junit.framework.TestCase").named("fail"));
+          staticMethod().onClass("junit.framework.TestCase").named("fail"),
+          staticMethod().onClass("org.testng.Assert").named("fail"),
+          staticMethod().onClass("org.testng.AssertJUnit").named("fail"));
 
   private static final Matcher<StatementTree> EXPECTED_EXCEPTION_MATCHER =
       anyOf(

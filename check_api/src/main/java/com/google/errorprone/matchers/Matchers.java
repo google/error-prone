@@ -1336,6 +1336,7 @@ public final class Matchers {
       ImmutableList.of(
           ClassName.of("org.junit.function.ThrowingRunnable"),
           ClassName.of("org.junit.jupiter.api.function.Executable"),
+          ClassName.of("org.testng.Assert$ThrowingRunnable"),
           ClassName.of("org.assertj.core.api.ThrowableAssert$ThrowingCallable"),
           ClassName.of("com.google.common.truth.ExpectFailure.AssertionCallback"),
           ClassName.of("com.google.common.truth.ExpectFailure.DelegatedAssertionCallback"),

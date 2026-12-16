@@ -273,6 +273,227 @@ class Test {
   }
 
   @Test
+  public void ignoreInTestNg() {
+    compilationHelper
+        .addSourceLines(
+            "org/testng/Assert.java",
+            """
+            package org.testng;
+
+            public class Assert {
+              public interface ThrowingRunnable {
+                void run() throws Throwable;
+              }
+
+              public static void fail() {}
+
+              public static void fail(String message) {}
+
+              public static void assertThrows(ThrowingRunnable runnable) {}
+
+              public static <T extends Throwable> void assertThrows(
+                  Class<T> throwableClass, ThrowingRunnable runnable) {}
+
+              public static <T extends Throwable> T expectThrows(
+                  Class<T> throwableClass, ThrowingRunnable runnable) {
+                return null;
+              }
+            }
+            """)
+        .addSourceLines(
+            "org/testng/AssertJUnit.java",
+            """
+            package org.testng;
+
+            public class AssertJUnit {
+              public static void fail() {}
+
+              public static void fail(String message) {}
+            }
+            """)
+        .addSourceLines(
+            "Foo.java",
+            """
+            import com.google.errorprone.annotations.CheckReturnValue;
+
+            @CheckReturnValue
+            public class Foo {
+              public int f() {
+                return 42;
+              }
+            }
+            """)
+        .addSourceLines(
+            "Test.java",
+            """
+            import static org.testng.Assert.assertThrows;
+            import static org.testng.Assert.expectThrows;
+
+            import org.testng.Assert;
+            import org.testng.Assert.ThrowingRunnable;
+            import org.testng.AssertJUnit;
+
+            class Test {
+              void f(Foo foo) {
+                try {
+                  foo.f();
+                  Assert.fail();
+                } catch (Exception expected) {
+                }
+                try {
+                  foo.f();
+                  Assert.fail("message");
+                } catch (Exception expected) {
+                }
+                try {
+                  foo.f();
+                  AssertJUnit.fail();
+                } catch (Exception expected) {
+                }
+                try {
+                  foo.f();
+                  AssertJUnit.fail("message");
+                } catch (Exception expected) {
+                }
+                // BUG: Diagnostic contains: CheckReturnValue
+                foo.f();
+                Assert.fail();
+                // BUG: Diagnostic contains: CheckReturnValue
+                foo.f();
+                AssertJUnit.fail();
+
+                assertThrows(
+                    IllegalStateException.class,
+                    new ThrowingRunnable() {
+                      @Override
+                      public void run() throws Throwable {
+                        foo.f();
+                      }
+                    });
+                assertThrows(() -> foo.f());
+                assertThrows(IllegalStateException.class, () -> foo.f());
+                assertThrows(IllegalStateException.class, foo::f);
+                expectThrows(IllegalStateException.class, () -> foo.f());
+                assertThrows(
+                    IllegalStateException.class,
+                    () -> {
+                      int bah = foo.f();
+                      foo.f();
+                    });
+                assertThrows(
+                    IllegalStateException.class,
+                    () -> {
+                      // BUG: Diagnostic contains: CheckReturnValue
+                      foo.f();
+                      foo.f();
+                    });
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void ignoreInJUnit5() {
+    compilationHelper
+        .addSourceLines(
+            "org/junit/jupiter/api/function/Executable.java",
+            """
+            package org.junit.jupiter.api.function;
+
+            @FunctionalInterface
+            public interface Executable {
+              void execute() throws Throwable;
+            }
+            """)
+        .addSourceLines(
+            "org/junit/jupiter/api/Assertions.java",
+            """
+            package org.junit.jupiter.api;
+
+            import org.junit.jupiter.api.function.Executable;
+
+            public class Assertions {
+              public static <V> V fail() {
+                return null;
+              }
+
+              public static <V> V fail(String message) {
+                return null;
+              }
+
+              public static <T extends Throwable> T assertThrows(
+                  Class<T> expectedType, Executable executable) {
+                return null;
+              }
+            }
+            """)
+        .addSourceLines(
+            "Foo.java",
+            """
+            import com.google.errorprone.annotations.CheckReturnValue;
+
+            @CheckReturnValue
+            public class Foo {
+              public int f() {
+                return 42;
+              }
+            }
+            """)
+        .addSourceLines(
+            "Test.java",
+            """
+            import static org.junit.jupiter.api.Assertions.assertThrows;
+            import static org.junit.jupiter.api.Assertions.fail;
+
+            import org.junit.jupiter.api.function.Executable;
+
+            class Test {
+              void f(Foo foo) {
+                try {
+                  foo.f();
+                  fail();
+                } catch (Exception expected) {
+                }
+                try {
+                  foo.f();
+                  fail("message");
+                } catch (Exception expected) {
+                }
+                // BUG: Diagnostic contains: CheckReturnValue
+                foo.f();
+                fail();
+
+                assertThrows(
+                    IllegalStateException.class,
+                    new Executable() {
+                      @Override
+                      public void execute() throws Throwable {
+                        foo.f();
+                      }
+                    });
+                assertThrows(IllegalStateException.class, () -> foo.f());
+                assertThrows(IllegalStateException.class, foo::f);
+                assertThrows(
+                    IllegalStateException.class,
+                    () -> {
+                      int bah = foo.f();
+                      foo.f();
+                    });
+                assertThrows(
+                    IllegalStateException.class,
+                    () -> {
+                      // BUG: Diagnostic contains: CheckReturnValue
+                      foo.f();
+                      foo.f();
+                    });
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
   public void ignoreTruthFailure() {
     compilationHelper
         .addSourceLines(
