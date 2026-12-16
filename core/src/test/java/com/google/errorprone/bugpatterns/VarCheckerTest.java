@@ -539,9 +539,9 @@ public class VarCheckerTest {
   }
 
   @Test
-  public void recordCanonicalConstructor() {
-    refactoringHelper
-        .addInputLines(
+  public void recordCompactConstructor() {
+    compilationHelper
+        .addSourceLines(
             "Test.java",
             """
             public record Test(String x) {
@@ -550,14 +550,61 @@ public class VarCheckerTest {
               }
             }
             """)
+        .doTest();
+  }
+
+  @Test
+  public void recordCompactConstructorLocalVariable() {
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            public record Test(String x) {
+              public Test {
+                int y = 0;
+                y++;
+                x = x.replace('_', ' ') + y;
+              }
+            }
+            """)
         .addOutputLines(
             "Test.java",
             """
             import com.google.errorprone.annotations.Var;
 
-            public record Test(@Var String x) {
+            public record Test(String x) {
               public Test {
+                @Var int y = 0;
+                y++;
+                x = x.replace('_', ' ') + y;
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void recordExplicitCanonicalConstructor() {
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            public record Test(String x) {
+              public Test(String x) {
                 x = x.replace('_', ' ');
+                this.x = x;
+              }
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            import com.google.errorprone.annotations.Var;
+
+            public record Test(String x) {
+              public Test(@Var String x) {
+                x = x.replace('_', ' ');
+                this.x = x;
               }
             }
             """)

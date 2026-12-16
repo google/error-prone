@@ -72,6 +72,11 @@ public class VarChecker extends BugChecker implements VariableTreeMatcher {
     if (TreeInfo.isReceiverParam((JCTree) tree)) {
       return Description.NO_MATCH;
     }
+    if ((sym.flags() & Flags.MANDATED) != 0) {
+      // Compact record constructor parameters are implicit; annotating the record component with
+      // @Var also annotates the final backing field and triggers IncompatibleModifiers.
+      return Description.NO_MATCH;
+    }
     if (forLoopVariable(tree, state.getPath())) {
       // for loop indices are implicitly @Var
       // TODO(cushon): consider requiring @Var if the index is modified in the body of the loop
