@@ -38,7 +38,6 @@ import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.ForLoopTree;
 import com.sun.source.tree.IdentifierTree;
 import com.sun.source.tree.LiteralTree;
-import com.sun.source.tree.MemberSelectTree;
 import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.ParenthesizedTree;
 import com.sun.source.tree.Tree;
@@ -100,7 +99,7 @@ public class LoopConditionChecker extends BugChecker
         .build();
   }
 
-  /// Scan for loop conditions that are determined entirely by the state of local variables.
+  /// Scan for loop conditions determined entirely by local variables and compile-time constants.
   private static class LoopConditionVisitor extends SimpleTreeVisitor<Boolean, Void> {
 
     static ImmutableSet<Symbol.VarSymbol> scan(Tree tree, boolean parenthesizedConditions) {
@@ -124,6 +123,9 @@ public class LoopConditionChecker extends BugChecker
 
     @Override
     public Boolean visitIdentifier(IdentifierTree tree, Void unused) {
+      if (ASTHelpers.constValue(tree) != null) {
+        return true;
+      }
       Symbol sym = ASTHelpers.getSymbol(tree);
       if (sym instanceof Symbol.VarSymbol varSymbol) {
         switch (sym.getKind()) {
@@ -134,12 +136,12 @@ public class LoopConditionChecker extends BugChecker
           default -> {}
         }
       }
-      return ASTHelpers.constValue(tree) != null;
+      return false;
     }
 
     @Override
-    public Boolean visitMemberSelect(MemberSelectTree tree, Void unused) {
-      return ASTHelpers.constValue(tree) != null;
+    protected Boolean defaultAction(Tree node, Void unused) {
+      return ASTHelpers.constValue(node) != null;
     }
 
     @Override
