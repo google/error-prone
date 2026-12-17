@@ -22,7 +22,6 @@ import static com.google.errorprone.util.ASTHelpers.getSymbol;
 import static com.sun.tools.javac.code.Flags.DEPRECATED;
 
 import com.google.errorprone.BugPattern;
-import com.google.errorprone.ErrorProneFlags;
 import com.google.errorprone.VisitorState;
 import com.google.errorprone.bugpatterns.BugChecker.ClassTreeMatcher;
 import com.google.errorprone.bugpatterns.BugChecker.MethodTreeMatcher;
@@ -42,7 +41,6 @@ import com.sun.tools.javac.parser.Tokens.Comment;
 import com.sun.tools.javac.tree.DocCommentTable;
 import com.sun.tools.javac.tree.JCTree;
 import com.sun.tools.javac.tree.JCTree.JCCompilationUnit;
-import javax.inject.Inject;
 
 /// Matches the behaviour of the javac dep-ann Xlint warning.
 ///
@@ -53,13 +51,6 @@ import javax.inject.Inject;
     severity = ERROR)
 public class DepAnn extends BugChecker
     implements MethodTreeMatcher, ClassTreeMatcher, VariableTreeMatcher {
-
-  private final boolean checkMarkdownJavadoc;
-
-  @Inject
-  DepAnn(ErrorProneFlags flags) {
-    this.checkMarkdownJavadoc = flags.getBoolean("DepAnn:CheckMarkdownJavadoc").orElse(true);
-  }
 
   @Override
   public Description matchMethod(MethodTree methodTree, VisitorState state) {
@@ -85,8 +76,7 @@ public class DepAnn extends BugChecker
 
     // javac sets the DEPRECATED flag for `/** @deprecated */` comments, but not for Markdown
     // (`///`) doc comments.
-    if ((symbol.flags() & DEPRECATED) == 0
-        && !(checkMarkdownJavadoc && hasMarkdownDeprecatedTag(tree, state))) {
+    if ((symbol.flags() & DEPRECATED) == 0 && !hasMarkdownDeprecatedTag(tree, state)) {
       return NO_MATCH;
     }
 

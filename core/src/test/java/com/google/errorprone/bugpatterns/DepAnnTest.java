@@ -343,27 +343,4 @@ public class DepAnnTest {
             """)
         .doTest();
   }
-
-  @Test
-  public void markdownCheckDisabledByFlag() {
-    assume().that(Runtime.version().feature()).isAtLeast(23);
-    compilationHelper
-        .setArgs(ImmutableList.of("-Xlint:-dep-ann", "-XepOpt:DepAnn:CheckMarkdownJavadoc=false"))
-        .addSourceLines(
-            "Test.java",
-            """
-            public class Test {
-
-              /// @deprecated
-              public void markdownDeprecated() {}
-
-              /**
-               * @deprecated
-               */
-              // BUG: Diagnostic contains: DepAnn
-              public void traditionalDeprecated() {}
-            }
-            """)
-        .doTest();
-  }
 }
