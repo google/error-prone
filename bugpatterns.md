@@ -1617,9 +1617,6 @@ Mockito cannot mock final classes
 __[CannotMockMethod](bugpattern/CannotMockMethod)__<br>
 Mockito cannot mock final or static methods, and can&#39;t detect this at runtime
 
-__[CatchingUnchecked](bugpattern/CatchingUnchecked)__<br>
-This catch block catches &#96;Exception&#96;, but can only catch unchecked exceptions. Consider catching RuntimeException (or something more specific) instead so it is more apparent that no checked exceptions are being handled.
-
 __[CheckedExceptionNotThrown](bugpattern/CheckedExceptionNotThrown)__<br>
 This method cannot throw a checked exception that it claims to. This may cause consumers of the API to incorrectly attempt to handle, or propagate, this exception.
 
