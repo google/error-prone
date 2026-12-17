@@ -76,6 +76,44 @@ public final class InvalidSnippetTest {
   }
 
   @Test
+  public void snippetWithoutBody_butWithClass() {
+    helper
+        .addSourceLines(
+            "Test.java",
+            """
+            /**
+             * {@snippet class=HelloWorld}
+             *
+             * {@snippet class="HelloWorld"}
+             *
+             * {@snippet class='HelloWorld'}
+             *
+             * {@snippet class=com.example.Snippets region=builder lang=java}
+             */
+            interface Test {}
+            """)
+        .doTest();
+  }
+
+  @Test
+  @SuppressWarnings("MisformattedTestData") // sadly intentional, so the BUG line precedes the issue
+  public void snippetWithoutColon_startingWithClassKeyword() {
+    helper
+        .addSourceLines(
+            "Test.java",
+            """
+            /**
+             * // BUG: Diagnostic contains:
+             * {@snippet
+             *    class Foo
+             *  }
+             */
+            interface Test {}
+            """)
+        .doTest();
+  }
+
+  @Test
   public void snippetWithColon() {
     helper
         .addSourceLines(

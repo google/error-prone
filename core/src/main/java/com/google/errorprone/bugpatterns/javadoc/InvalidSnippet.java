@@ -27,6 +27,7 @@ import com.google.errorprone.bugpatterns.BugChecker.MethodTreeMatcher;
 import com.google.errorprone.bugpatterns.BugChecker.VariableTreeMatcher;
 import com.google.errorprone.matchers.Description;
 import com.sun.source.doctree.AttributeTree;
+import com.sun.source.doctree.AttributeTree.ValueKind;
 import com.sun.source.doctree.DocTree;
 import com.sun.source.doctree.ErroneousTree;
 import com.sun.source.doctree.SnippetTree;
@@ -97,8 +98,11 @@ public final class InvalidSnippet extends BugChecker
     public Void visitSnippet(SnippetTree snippetTree, Void unused) {
       if (snippetTree.getBody() == null) {
         if (snippetTree.getAttributes().stream()
-            .anyMatch(
-                a -> a instanceof AttributeTree attr && attr.getName().contentEquals("file"))) {
+            .anyMatch(a ->
+                a instanceof AttributeTree attr
+                    && attr.getValueKind() != ValueKind.EMPTY
+                    && (attr.getName().contentEquals("file")
+                        || attr.getName().contentEquals("class")))) {
           return super.visitSnippet(snippetTree, null);
         }
         String message =
