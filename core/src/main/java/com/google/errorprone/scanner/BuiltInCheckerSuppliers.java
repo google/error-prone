@@ -75,7 +75,6 @@ import com.google.errorprone.bugpatterns.CannotMockMethod;
 import com.google.errorprone.bugpatterns.CanonicalDuration;
 import com.google.errorprone.bugpatterns.CatchAndPrintStackTrace;
 import com.google.errorprone.bugpatterns.CatchFail;
-import com.google.errorprone.bugpatterns.CatchingUnchecked;
 import com.google.errorprone.bugpatterns.ChainedAssertionLosesContext;
 import com.google.errorprone.bugpatterns.ChainingConstructorIgnoresParameter;
 import com.google.errorprone.bugpatterns.CharacterGetNumericValue;
@@ -1250,7 +1249,6 @@ public final class BuiltInCheckerSuppliers {
           CanIgnoreReturnValueSuggester.class,
           CannotMockFinalClass.class,
           CannotMockMethod.class,
-          CatchingUnchecked.class,
           CheckedExceptionNotThrown.class,
           ClassName.class,
           ClassNamedLikeTypeParameter.class,
