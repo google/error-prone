@@ -4268,4 +4268,258 @@ abstract class Test {
             """)
         .doTest();
   }
+
+  @Test
+  public void jdkImmutableCollectionFields() {
+    compilationHelper
+        .setArgs("-XepOpt:Immutable:AllowJdkImmutableCollections=true")
+        .addSourceLines(
+            "Test.java",
+            """
+            import com.google.common.collect.ImmutableList;
+            import com.google.errorprone.annotations.Immutable;
+            import java.util.Collections;
+            import java.util.List;
+            import java.util.Map;
+            import java.util.Set;
+            import java.util.stream.Collectors;
+            import java.util.stream.Stream;
+
+            @Immutable(containerOf = "T")
+            final class Test<T> {
+              final List<String> xs = List.of("a");
+              final Set<Integer> ys;
+              final Map<String, Integer> zs = Collections.emptyMap();
+              final Map<String, Integer> mapOfEntries = Map.ofEntries(Map.entry("a", 1));
+              final Set<String> singleton = Collections.singleton("a");
+              final List<String> streamed = Stream.of("a").toList();
+              final Set<String> collected = Stream.of("a").collect(Collectors.toUnmodifiableSet());
+              final List<String> guavaAssignedToList = ImmutableList.of("a");
+              final List<T> ts;
+
+              Test(Set<Integer> ys, List<T> ts) {
+                this.ys = ys == null ? Set.of() : Set.copyOf(ys);
+                this.ts = List.copyOf(ts);
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void jdkImmutableCollectionFields_record() {
+    compilationHelper
+        .setArgs("-XepOpt:Immutable:AllowJdkImmutableCollections=true")
+        .addSourceLines(
+            "Test.java",
+            """
+            import com.google.errorprone.annotations.Immutable;
+            import java.util.List;
+
+            class Test {
+              @Immutable
+              record Bad(
+                  // BUG: Diagnostic contains: 'List' is mutable
+                  List<String> xs) {}
+
+              @Immutable
+              record Good(List<String> xs) {
+                Good(List<String> xs) {
+                  this.xs = List.copyOf(xs);
+                }
+              }
+
+              @Immutable
+              record GoodCompact(List<String> xs) {
+                GoodCompact {
+                  xs = xs == null ? List.of() : List.copyOf(xs);
+                }
+
+                GoodCompact() {
+                  this(List.of());
+                }
+              }
+
+              @Immutable
+              record BadCompactConditional(
+                  // BUG: Diagnostic contains: 'List' is mutable
+                  List<String> xs,
+                  boolean cond) {
+                BadCompactConditional {
+                  if (cond) {
+                    xs = List.copyOf(xs);
+                  }
+                }
+              }
+
+              @Immutable
+              record BadCompactReassigned(
+                  // BUG: Diagnostic contains: 'List' is mutable
+                  List<String> xs,
+                  boolean cond) {
+                BadCompactReassigned {
+                  xs = List.copyOf(xs);
+                  if (cond) {
+                    xs = new java.util.ArrayList<>();
+                  }
+                }
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void jdkImmutableCollectionFields_disabledByFlag() {
+    compilationHelper
+        .setArgs("-XepOpt:Immutable:AllowJdkImmutableCollections=false")
+        .addSourceLines(
+            "Test.java",
+            """
+            import com.google.errorprone.annotations.Immutable;
+            import java.util.List;
+
+            @Immutable
+            final class Test {
+              // BUG: Diagnostic contains: 'List' is mutable
+              final List<String> xs = List.of("a");
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void jdkImmutableCollectionFields_negativeCases() {
+    compilationHelper
+        .setArgs("-XepOpt:Immutable:AllowJdkImmutableCollections=true")
+        .addSourceLines(
+            "Test.java",
+            """
+            import com.google.errorprone.annotations.Immutable;
+            import com.google.errorprone.annotations.concurrent.LazyInit;
+            import java.util.Arrays;
+            import java.util.Collections;
+            import java.util.List;
+
+            @Immutable
+            final class Test {
+              // BUG: Diagnostic contains: 'List' was instantiated with mutable type for 'E',
+              // the declaration of type 'java.lang.StringBuilder' is not annotated with
+              // @com.google.errorprone.annotations.Immutable
+              final List<StringBuilder> mutableElem = List.of(new StringBuilder());
+
+              // BUG: Diagnostic contains: 'List' required instantiation of 'E' with type
+              // parameters, but was raw
+              final List raw = List.of("a");
+
+              // BUG: Diagnostic contains: 'List' is mutable
+              final List<String> unmodifiableView;
+
+              // BUG: Diagnostic contains: 'List' is mutable
+              final List<String> asList = Arrays.asList("a", "b");
+
+              // BUG: Diagnostic contains: 'List' is mutable
+              final List<String> mixedConstructors;
+
+              // BUG: Diagnostic contains: 'List' is mutable
+              @LazyInit List<String> lazy = List.of("a");
+
+              Test(List<String> xs) {
+                this.unmodifiableView = Collections.unmodifiableList(xs);
+                this.mixedConstructors = List.copyOf(xs);
+              }
+
+              Test(List<String> xs, int unused) {
+                this.unmodifiableView = List.of();
+                (this.mixedConstructors) = xs;
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void jdkImmutableCollectionFields_capturedByImmutableLambda() {
+    compilationHelper
+        .setArgs("-XepOpt:Immutable:AllowJdkImmutableCollections=true")
+        .addSourceLines(
+            "Test.java",
+            """
+            import com.google.errorprone.annotations.Immutable;
+            import java.util.List;
+
+            class Test {
+              @Immutable
+              interface ImmutableSupplier<T> {
+                T get();
+              }
+
+              final List<String> direct = List.of("a", "b");
+              final List<String> copied;
+
+              Test(List<String> xs) {
+                this.copied = List.copyOf(xs);
+              }
+
+              ImmutableSupplier<Integer> size() {
+                return () -> direct.size() + copied.size();
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void jdkImmutableCollectionFields_inheritedFromSuperclass() {
+    compilationHelper
+        .setArgs("-XepOpt:Immutable:AllowJdkImmutableCollections=true")
+        .addSourceLines(
+            "Test.java",
+            """
+            import com.google.errorprone.annotations.Immutable;
+            import java.util.List;
+
+            class Test {
+              static class Base {
+                final List<String> xs = List.of("a");
+              }
+
+              @Immutable
+              static final class Sub extends Base {}
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void jdkImmutableCollectionFields_customStreamSubtypeRejected() {
+    compilationHelper
+        .setArgs("-XepOpt:Immutable:AllowJdkImmutableCollections=true")
+        .addSourceLines(
+            "Test.java",
+            """
+            import com.google.errorprone.annotations.Immutable;
+            import java.util.List;
+            import java.util.stream.Collectors;
+            import java.util.stream.Stream;
+
+            class Test {
+              interface CustomStream<T> extends Stream<T> {}
+
+              @Immutable
+              static final class Holder {
+                // BUG: Diagnostic contains: 'List' is mutable
+                final List<String> fromToList;
+                // BUG: Diagnostic contains: 'List' is mutable
+                final List<String> fromCollect;
+
+                Holder(CustomStream<String> stream) {
+                  this.fromToList = stream.toList();
+                  this.fromCollect = stream.collect(Collectors.toUnmodifiableList());
+                }
+              }
+            }
+            """)
+        .doTest();
+  }
 }

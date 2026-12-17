@@ -11,6 +11,7 @@ To make enums immutable, ensure:
 *   All fields are final.
 *   The types of all fields of the enum are deeply immutable. For example, use
     `ImmutableList` and `ImmutableSet` instead of `List` and `Set`.
+    Alternatively, you can assign `final` collection fields using JDK unmodifiable collection factories such as `List.of(...)` / `List.copyOf(...)`, `Set.of(...)` / `Set.copyOf(...)`, or `Map.of(...)` / `Map.copyOf(...)` (with deeply immutable element types).
 
     *   Types are considered immutable if they are primitives, in a set of types
         that are built in to Error Prone (e.g. `java.lang.String`,

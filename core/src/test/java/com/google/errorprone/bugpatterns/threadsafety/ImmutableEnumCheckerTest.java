@@ -332,4 +332,55 @@ enum Test {
             """)
         .doTest();
   }
+
+  @Test
+  public void jdkImmutableCollectionInitializers() {
+    compilationHelper
+        .setArgs("-XepOpt:Immutable:AllowJdkImmutableCollections=true")
+        .addSourceLines(
+            "Test.java",
+            """
+            import java.util.List;
+            import java.util.Map;
+            import java.util.Set;
+
+            enum Test {
+              ONE;
+
+              final List<String> listOf = List.of("a", "b");
+              final Set<Integer> setOf = Set.of(1, 2);
+              final Map<String, Integer> mapOf = Map.of("a", 1);
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void jdkImmutableCollectionConstructorDefensiveCopy() {
+    compilationHelper
+        .setArgs("-XepOpt:Immutable:AllowJdkImmutableCollections=true")
+        .addSourceLines(
+            "Test.java",
+            """
+            import java.util.List;
+            import java.util.Map;
+            import java.util.Set;
+
+            enum Test {
+              ONE(List.of("a"), Set.of(1), Map.of("k", "v")),
+              TWO(null, Set.of(), Map.of());
+
+              final List<String> xs;
+              final Set<Integer> ys;
+              final Map<String, String> zs;
+
+              Test(List<String> xs, Set<Integer> ys, Map<String, String> zs) {
+                this.xs = xs == null ? List.of() : List.copyOf(xs);
+                this.ys = Set.copyOf(ys);
+                this.zs = Map.copyOf(zs);
+              }
+            }
+            """)
+        .doTest();
+  }
 }

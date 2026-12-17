@@ -16,12 +16,21 @@
 
 package com.google.errorprone.bugpatterns.threadsafety;
 
+import static com.google.errorprone.matchers.Matchers.anyOf;
+import static com.google.errorprone.matchers.method.MethodMatchers.instanceMethod;
+import static com.google.errorprone.matchers.method.MethodMatchers.staticMethod;
+import static com.google.errorprone.util.ASTHelpers.findClass;
+import static com.google.errorprone.util.ASTHelpers.getSymbol;
+import static com.google.errorprone.util.ASTHelpers.getType;
 import static com.google.errorprone.util.ASTHelpers.hasAnnotation;
 import static com.google.errorprone.util.ASTHelpers.isStatic;
+import static com.google.errorprone.util.ASTHelpers.stripParentheses;
 import static com.google.errorprone.util.AnnotationNames.LAZY_INIT_ANNOTATION;
 
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
+import com.google.errorprone.ClassName;
+import com.google.errorprone.ErrorProneFlags;
 import com.google.errorprone.VisitorState;
 import com.google.errorprone.annotations.CheckReturnValue;
 import com.google.errorprone.annotations.ImmutableTypeParameter;
@@ -30,11 +39,24 @@ import com.google.errorprone.bugpatterns.threadsafety.ThreadSafety.Violation;
 import com.google.errorprone.fixes.SuggestedFix;
 import com.google.errorprone.fixes.SuggestedFixes;
 import com.google.errorprone.matchers.Description;
-import com.google.errorprone.util.ASTHelpers;
+import com.google.errorprone.matchers.Matcher;
+import com.sun.source.tree.AssignmentTree;
+import com.sun.source.tree.BlockTree;
 import com.sun.source.tree.ClassTree;
+import com.sun.source.tree.ConditionalExpressionTree;
+import com.sun.source.tree.ExpressionStatementTree;
+import com.sun.source.tree.ExpressionTree;
+import com.sun.source.tree.LambdaExpressionTree;
+import com.sun.source.tree.MethodInvocationTree;
+import com.sun.source.tree.MethodTree;
+import com.sun.source.tree.StatementTree;
 import com.sun.source.tree.Tree;
+import com.sun.source.tree.VariableTree;
+import com.sun.source.util.TreeScanner;
+import com.sun.tools.javac.code.Flags;
 import com.sun.tools.javac.code.Symbol;
 import com.sun.tools.javac.code.Symbol.ClassSymbol;
+import com.sun.tools.javac.code.Symbol.MethodSymbol;
 import com.sun.tools.javac.code.Symbol.TypeVariableSymbol;
 import com.sun.tools.javac.code.Symbol.VarSymbol;
 import com.sun.tools.javac.code.Type;
@@ -55,13 +77,66 @@ import org.jspecify.annotations.Nullable;
 /// Analyzes types for deep immutability.
 public final class ImmutableAnalysis {
 
+  private static final ImmutableSet<ClassName> IMMUTABLE_COLLECTION_INTERFACES =
+      ImmutableSet.of(
+          ClassName.of("java.lang.Iterable"),
+          ClassName.of("java.util.Collection"),
+          ClassName.of("java.util.List"),
+          ClassName.of("java.util.Set"),
+          ClassName.of("java.util.SequencedCollection"),
+          ClassName.of("java.util.SequencedSet"),
+          ClassName.of("java.util.SortedSet"),
+          ClassName.of("java.util.NavigableSet"),
+          ClassName.of("java.util.Map"),
+          ClassName.of("java.util.SequencedMap"),
+          ClassName.of("java.util.SortedMap"),
+          ClassName.of("java.util.NavigableMap"));
+
+  private static final Matcher<ExpressionTree> IMMUTABLE_COLLECTION_FACTORY =
+      anyOf(
+          staticMethod().onClass("java.util.List").namedAnyOf("of", "copyOf"),
+          staticMethod().onClass("java.util.Set").namedAnyOf("of", "copyOf"),
+          staticMethod().onClass("java.util.Map").namedAnyOf("of", "ofEntries", "copyOf"),
+          staticMethod()
+              .onClass("java.util.Collections")
+              .namedAnyOf(
+                  "emptyList",
+                  "emptyMap",
+                  "emptyNavigableMap",
+                  "emptyNavigableSet",
+                  "emptySet",
+                  "emptySortedMap",
+                  "emptySortedSet",
+                  "nCopies",
+                  "singleton",
+                  "singletonList",
+                  "singletonMap"),
+          instanceMethod()
+              .onExactClass("java.util.stream.Stream")
+              .named("toList")
+              .withNoParameters());
+
+  private static final Matcher<ExpressionTree> STREAM_COLLECT_UNMODIFIABLE =
+      instanceMethod()
+          .onExactClass("java.util.stream.Stream")
+          .named("collect")
+          .withParameters("java.util.stream.Collector");
+
+  private static final Matcher<ExpressionTree> TO_UNMODIFIABLE_COLLECTOR =
+      staticMethod()
+          .onClass("java.util.stream.Collectors")
+          .namedAnyOf("toUnmodifiableList", "toUnmodifiableSet", "toUnmodifiableMap");
+
   /// Factory for [ImmutableAnalysis].
   public static final class Factory {
     private final WellKnownMutability wellKnownMutability;
+    private final boolean allowJdkImmutableCollections;
 
     @Inject
-    Factory(WellKnownMutability wellKnownMutability) {
+    Factory(WellKnownMutability wellKnownMutability, ErrorProneFlags flags) {
       this.wellKnownMutability = wellKnownMutability;
+      this.allowJdkImmutableCollections =
+          flags.getBoolean("Immutable:AllowJdkImmutableCollections").orElse(true);
     }
 
     public ImmutableAnalysis create(
@@ -69,7 +144,11 @@ public final class ImmutableAnalysis {
         VisitorState state,
         ImmutableSet<String> immutableAnnotations) {
       return new ImmutableAnalysis(
-          suppressionChecker, state, wellKnownMutability, immutableAnnotations);
+          suppressionChecker,
+          state,
+          wellKnownMutability,
+          immutableAnnotations,
+          allowJdkImmutableCollections);
     }
   }
 
@@ -77,15 +156,18 @@ public final class ImmutableAnalysis {
   private final VisitorState state;
   private final WellKnownMutability wellKnownMutability;
   private final ThreadSafety threadSafety;
+  private final boolean allowJdkImmutableCollections;
 
   private ImmutableAnalysis(
       BiPredicate<Symbol, VisitorState> suppressionChecker,
       VisitorState state,
       WellKnownMutability wellKnownMutability,
-      ImmutableSet<String> immutableAnnotations) {
+      ImmutableSet<String> immutableAnnotations,
+      boolean allowJdkImmutableCollections) {
     this.suppressionChecker = suppressionChecker;
     this.state = state;
     this.wellKnownMutability = wellKnownMutability;
+    this.allowJdkImmutableCollections = allowJdkImmutableCollections;
     this.threadSafety =
         ThreadSafety.builder()
             .purpose(Purpose.FOR_IMMUTABLE_CHECKER)
@@ -236,7 +318,7 @@ public final class ImmutableAnalysis {
     Map<Symbol, Tree> declarations = new HashMap<>();
     if (tree.isPresent()) {
       for (Tree member : tree.get().getMembers()) {
-        Symbol sym = ASTHelpers.getSymbol(member);
+        Symbol sym = getSymbol(member);
         if (sym != null) {
           declarations.put(sym, member);
         }
@@ -250,7 +332,13 @@ public final class ImmutableAnalysis {
       Optional<Tree> memberTree = Optional.ofNullable(declarations.get(member));
       Violation info =
           isFieldImmutable(
-              memberTree, immutableTyParams, classSym, classType, (VarSymbol) member, reporter);
+              tree,
+              memberTree,
+              immutableTyParams,
+              classSym,
+              classType,
+              (VarSymbol) member,
+              reporter);
       if (info.isPresent()) {
         return info;
       }
@@ -260,6 +348,18 @@ public final class ImmutableAnalysis {
 
   /// Check a single field for immutability.
   Violation isFieldImmutable(
+      Optional<Tree> tree,
+      ImmutableSet<String> immutableTyParams,
+      ClassSymbol classSym,
+      ClassType classType,
+      VarSymbol var,
+      ViolationReporter reporter) {
+    return isFieldImmutable(
+        Optional.empty(), tree, immutableTyParams, classSym, classType, var, reporter);
+  }
+
+  private Violation isFieldImmutable(
+      Optional<ClassTree> classTree,
       Optional<Tree> tree,
       ImmutableSet<String> immutableTyParams,
       ClassSymbol classSym,
@@ -291,6 +391,18 @@ public final class ImmutableAnalysis {
     Violation info =
         threadSafety.isThreadSafeType(
             /* allowContainerTypeParameters= */ true, immutableTyParams, varType);
+    if (info.isPresent()
+        && allowJdkImmutableCollections
+        && var.getModifiers().contains(Modifier.FINAL)
+        && varType instanceof ClassType fieldClassType
+        && isKnownCollectionInterface(fieldClassType)) {
+      ClassTree resolvedClassTree = classTree.orElseGet(() -> findClass(classSym, state));
+      if (resolvedClassTree != null
+          && allAssignmentsAreImmutableCollections(
+              resolvedClassTree, tree, var, immutableTyParams)) {
+        info = checkCollectionTypeArguments(fieldClassType, immutableTyParams);
+      }
+    }
     if (info.isPresent()) {
       info =
           info.plus(
@@ -308,6 +420,165 @@ public final class ImmutableAnalysis {
     return Violation.absent();
   }
 
+  private boolean isKnownCollectionInterface(ClassType type) {
+    return IMMUTABLE_COLLECTION_INTERFACES.stream()
+        .anyMatch(name -> type.tsym.flatName().equals(name.binaryName(state)));
+  }
+
+  private Violation checkCollectionTypeArguments(
+      ClassType type, ImmutableSet<String> immutableTyParams) {
+    for (int i = 0; i < type.tsym.getTypeParameters().size(); i++) {
+      TypeVariableSymbol typaram = type.tsym.getTypeParameters().get(i);
+      if (type.getTypeArguments().isEmpty()) {
+        return Violation.of(
+            String.format(
+                "'%s' required instantiation of '%s' with type parameters, but was raw",
+                threadSafety.getPrettyName(type.tsym), typaram));
+      }
+      Type tyarg = type.getTypeArguments().get(i);
+      Violation info =
+          threadSafety.isThreadSafeType(
+              /* allowContainerTypeParameters= */ true, immutableTyParams, tyarg);
+      if (info.isPresent()) {
+        return info.plus(
+            String.format(
+                "'%s' was instantiated with mutable type for '%s'",
+                threadSafety.getPrettyName(type.tsym), typaram.getSimpleName()));
+      }
+    }
+    return Violation.absent();
+  }
+
+  private boolean allAssignmentsAreImmutableCollections(
+      ClassTree classTree,
+      Optional<Tree> fieldTree,
+      VarSymbol var,
+      ImmutableSet<String> immutableTyParams) {
+    VariableTree varTree =
+        fieldTree.orElse(null) instanceof VariableTree vt
+            ? vt
+            : findFieldDeclaration(classTree, var);
+    if (varTree != null && varTree.getInitializer() != null) {
+      return isImmutableCollectionExpression(varTree.getInitializer(), immutableTyParams);
+    }
+    boolean foundAssignment = false;
+    for (Tree member : classTree.getMembers()) {
+      if (member instanceof MethodTree method
+          && method.getReturnType() == null
+          && method.getBody() != null) {
+        MethodSymbol methodSym = getSymbol(method);
+        if (methodSym != null && (methodSym.flags() & Flags.COMPACT_RECORD_CONSTRUCTOR) != 0) {
+          if (!isCompactConstructorAssigningImmutableCollection(method, var, immutableTyParams)) {
+            return false;
+          }
+          foundAssignment = true;
+          continue;
+        }
+        AssignmentScanResult result = scanAssignments(method.getBody(), var, immutableTyParams);
+        if (!result.allImmutable()) {
+          return false;
+        }
+        foundAssignment |= result.foundAssignment();
+      } else if (member instanceof BlockTree block && !block.isStatic()) {
+        AssignmentScanResult result = scanAssignments(block, var, immutableTyParams);
+        if (!result.allImmutable()) {
+          return false;
+        }
+        foundAssignment |= result.foundAssignment();
+      }
+    }
+    return foundAssignment;
+  }
+
+  private boolean isCompactConstructorAssigningImmutableCollection(
+      MethodTree method, VarSymbol var, ImmutableSet<String> immutableTyParams) {
+    VarSymbol paramSym = null;
+    for (VariableTree param : method.getParameters()) {
+      VarSymbol sym = getSymbol(param);
+      if (sym != null && sym.getSimpleName().equals(var.getSimpleName())) {
+        paramSym = sym;
+        break;
+      }
+    }
+    if (paramSym == null) {
+      return false;
+    }
+    boolean hasUnconditionalAssignment = false;
+    for (StatementTree stmt : method.getBody().getStatements()) {
+      if (stmt instanceof ExpressionStatementTree exprStmt
+          && exprStmt.getExpression() instanceof AssignmentTree assignment
+          && paramSym.equals(getSymbol(stripParentheses(assignment.getVariable())))) {
+        hasUnconditionalAssignment = true;
+      }
+    }
+    if (!hasUnconditionalAssignment) {
+      return false;
+    }
+    return scanAssignments(method.getBody(), paramSym, immutableTyParams).allImmutable();
+  }
+
+  private record AssignmentScanResult(boolean foundAssignment, boolean allImmutable) {}
+
+  private AssignmentScanResult scanAssignments(
+      Tree tree, VarSymbol target, ImmutableSet<String> immutableTyParams) {
+    boolean[] foundAssignment = {false};
+    boolean[] allImmutable = {true};
+    new TreeScanner<Void, Void>() {
+      @Override
+      public Void visitClass(ClassTree node, Void unused) {
+        return null;
+      }
+
+      @Override
+      public Void visitLambdaExpression(LambdaExpressionTree node, Void unused) {
+        return null;
+      }
+
+      @Override
+      public Void visitAssignment(AssignmentTree assignment, Void unused) {
+        if (target.equals(getSymbol(stripParentheses(assignment.getVariable())))) {
+          foundAssignment[0] = true;
+          if (!isImmutableCollectionExpression(assignment.getExpression(), immutableTyParams)) {
+            allImmutable[0] = false;
+          }
+        }
+        return super.visitAssignment(assignment, unused);
+      }
+    }.scan(tree, null);
+    return new AssignmentScanResult(foundAssignment[0], allImmutable[0]);
+  }
+
+  private static @Nullable VariableTree findFieldDeclaration(ClassTree classTree, VarSymbol var) {
+    for (Tree member : classTree.getMembers()) {
+      if (member instanceof VariableTree vt && var.equals(getSymbol(vt))) {
+        return vt;
+      }
+    }
+    return null;
+  }
+
+  private boolean isImmutableCollectionExpression(
+      ExpressionTree expr, ImmutableSet<String> immutableTyParams) {
+    expr = stripParentheses(expr);
+    if (expr instanceof ConditionalExpressionTree conditional) {
+      return isImmutableCollectionExpression(conditional.getTrueExpression(), immutableTyParams)
+          && isImmutableCollectionExpression(conditional.getFalseExpression(), immutableTyParams);
+    }
+    if (IMMUTABLE_COLLECTION_FACTORY.matches(expr, state)) {
+      return true;
+    }
+    if (expr instanceof MethodInvocationTree mit
+        && STREAM_COLLECT_UNMODIFIABLE.matches(mit, state)
+        && TO_UNMODIFIABLE_COLLECTOR.matches(mit.getArguments().get(0), state)) {
+      return true;
+    }
+    Type exprType = getType(expr);
+    return exprType instanceof ClassType
+        && !threadSafety
+            .isThreadSafeType(/* allowContainerTypeParameters= */ true, immutableTyParams, exprType)
+            .isPresent();
+  }
+
   /// Gets the [Symbol]'s `@Immutable` annotation info, either from an annotation on the symbol or
   /// from the list of well-known immutable types.
   AnnotationInfo getImmutableAnnotation(Symbol sym, VisitorState state) {
@@ -322,7 +593,7 @@ public final class ImmutableAnalysis {
   /// Gets the [Tree]'s `@Immutable` annotation info, either from an annotation on the symbol or
   /// from the list of well-known immutable types.
   @Nullable AnnotationInfo getImmutableAnnotation(Tree tree, VisitorState state) {
-    Symbol sym = ASTHelpers.getSymbol(tree);
+    Symbol sym = getSymbol(tree);
     return sym == null ? null : threadSafety.getMarkerOrAcceptedAnnotation(sym, state);
   }
 }
