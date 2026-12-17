@@ -37,6 +37,9 @@ public abstract class AbstractCollectionIncompatibleTypeMatcher {
   /// might match [Collection#remove(Object)] or [Map#containsKey(Object)].
   abstract Matcher<ExpressionTree> methodMatcher();
 
+  /// Returns the simple name of the method matched by this matcher.
+  abstract String methodName();
+
   /// Extracts the source type that must be castable to the target type. For example, in this code
   /// sample:
   ///

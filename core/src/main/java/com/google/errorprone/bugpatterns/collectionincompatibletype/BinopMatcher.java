@@ -31,16 +31,23 @@ import org.jspecify.annotations.Nullable;
 final class BinopMatcher extends AbstractCollectionIncompatibleTypeMatcher {
 
   private final Matcher<ExpressionTree> matcher;
+  private final String methodName;
   private final String collectionType;
 
   BinopMatcher(String collectionType, String className, String methodName) {
     this.collectionType = collectionType;
+    this.methodName = methodName;
     matcher = Matchers.staticMethod().onClass(className).named(methodName);
   }
 
   @Override
   Matcher<ExpressionTree> methodMatcher() {
     return matcher;
+  }
+
+  @Override
+  String methodName() {
+    return methodName;
   }
 
   @Override

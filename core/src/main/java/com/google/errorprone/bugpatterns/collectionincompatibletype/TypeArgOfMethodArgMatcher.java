@@ -41,6 +41,7 @@ import org.jspecify.annotations.Nullable;
 class TypeArgOfMethodArgMatcher extends AbstractCollectionIncompatibleTypeMatcher {
 
   private final Matcher<ExpressionTree> methodMatcher;
+  private final String methodName;
   private final String receiverTypeName;
   private final int receiverTypeArgIndex;
   private final int methodArgIndex;
@@ -73,6 +74,7 @@ class TypeArgOfMethodArgMatcher extends AbstractCollectionIncompatibleTypeMatche
             .onDescendantOf(receiverTypeName)
             .named(name)
             .withParameters(firstParam, otherParams);
+    this.methodName = name;
     this.receiverTypeName = receiverTypeName;
     this.receiverTypeArgIndex = receiverTypeArgIndex;
     this.methodArgIndex = methodArgIndex;
@@ -83,6 +85,11 @@ class TypeArgOfMethodArgMatcher extends AbstractCollectionIncompatibleTypeMatche
   @Override
   Matcher<ExpressionTree> methodMatcher() {
     return methodMatcher;
+  }
+
+  @Override
+  String methodName() {
+    return methodName;
   }
 
   @Override
