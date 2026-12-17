@@ -21,7 +21,6 @@ import static com.google.errorprone.BugPattern.SeverityLevel.ERROR;
 import static com.google.errorprone.matchers.Matchers.anyOf;
 import static com.google.errorprone.matchers.Matchers.instanceMethod;
 import static com.google.errorprone.matchers.Matchers.staticMethod;
-import static com.google.errorprone.matchers.ProtobufMatchers.GENERATED_MESSAGE;
 import static com.google.errorprone.matchers.ProtobufMatchers.MESSAGE_LITE_OR_BUILDER;
 import static com.google.errorprone.util.ASTHelpers.getReceiver;
 import static com.google.errorprone.util.ASTHelpers.getSymbol;
@@ -33,7 +32,6 @@ import com.google.common.collect.Iterables;
 import com.google.common.collect.Streams;
 import com.google.common.collect.Table.Cell;
 import com.google.errorprone.BugPattern;
-import com.google.errorprone.ErrorProneFlags;
 import com.google.errorprone.VisitorState;
 import com.google.errorprone.bugpatterns.BugChecker.BinaryTreeMatcher;
 import com.google.errorprone.fixes.SuggestedFix;
@@ -49,7 +47,6 @@ import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.Tree.Kind;
 import com.sun.tools.javac.code.Scope;
 import com.sun.tools.javac.code.Symbol.MethodSymbol;
-import javax.inject.Inject;
 import org.safere.Pattern;
 
 /// Finds instances where one uses `Collection#size() >= 0` or `T[].length > 0`. Those comparisons
@@ -115,27 +112,11 @@ public class SizeGreaterThanOrEqualsZero extends BugChecker implements BinaryTre
           instanceMethod()
               .onDescendantOfAny(CLASSES.column(MethodName.LENGTH).keySet())
               .named("length"));
-  private final boolean checkLiteProtos;
-
-  @Inject
-  public SizeGreaterThanOrEqualsZero(ErrorProneFlags flags) {
-    this.checkLiteProtos =
-        flags.getBoolean("SizeGreaterThanOrEqualsZero:CheckLiteProtos").orElse(true);
-  }
-
-  public SizeGreaterThanOrEqualsZero() {
-    this(ErrorProneFlags.empty());
-  }
 
   private static final Pattern PROTO_COUNT_METHOD_PATTERN = Pattern.compile("get(.+)Count");
   private static final Matcher<ExpressionTree> PROTO_REPEATED_COUNT =
       instanceMethod()
           .onDescendantOf(MESSAGE_LITE_OR_BUILDER)
-          .withNameMatching(PROTO_COUNT_METHOD_PATTERN)
-          .withNoParameters();
-  private static final Matcher<ExpressionTree> PROTO_METHOD_NAMED_GET_COUNT =
-      instanceMethod()
-          .onDescendantOf(GENERATED_MESSAGE)
           .withNameMatching(PROTO_COUNT_METHOD_PATTERN)
           .withNoParameters();
   private static final Matcher<ExpressionTree> SIZE_OR_LENGTH_STATIC_METHOD =
@@ -182,11 +163,9 @@ public class SizeGreaterThanOrEqualsZero extends BugChecker implements BinaryTre
     return Description.NO_MATCH;
   }
 
-  private boolean isProtoRepeatedFieldCountMethod(ExpressionTree tree, VisitorState state) {
+  private static boolean isProtoRepeatedFieldCountMethod(ExpressionTree tree, VisitorState state) {
     // Instance method, on proto class, named `get<Field>Count`.
-    Matcher<ExpressionTree> countMatcher =
-        checkLiteProtos ? PROTO_REPEATED_COUNT : PROTO_METHOD_NAMED_GET_COUNT;
-    if (!countMatcher.matches(tree, state)) {
+    if (!PROTO_REPEATED_COUNT.matches(tree, state)) {
       return false;
     }
     // Make sure it's the count method for a repeated field, not the get method for a non-repeated

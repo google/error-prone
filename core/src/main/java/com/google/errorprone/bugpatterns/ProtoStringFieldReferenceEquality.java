@@ -26,7 +26,6 @@ import static com.google.errorprone.matchers.ProtobufMatchers.GENERATED_MESSAGE_
 import static com.google.errorprone.matchers.ProtobufMatchers.MESSAGE_LITE_OR_BUILDER;
 
 import com.google.errorprone.BugPattern;
-import com.google.errorprone.ErrorProneFlags;
 import com.google.errorprone.VisitorState;
 import com.google.errorprone.bugpatterns.BugChecker.BinaryTreeMatcher;
 import com.google.errorprone.fixes.SuggestedFix;
@@ -36,31 +35,13 @@ import com.google.errorprone.suppliers.Suppliers;
 import com.sun.source.tree.BinaryTree;
 import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.Tree.Kind;
-import javax.inject.Inject;
 
 @BugPattern(
     severity = ERROR,
     summary = "Comparing protobuf fields of type String using reference equality")
 public class ProtoStringFieldReferenceEquality extends BugChecker implements BinaryTreeMatcher {
 
-  private final boolean checkOrBuilder;
-
-  @Inject
-  public ProtoStringFieldReferenceEquality(ErrorProneFlags flags) {
-    this.checkOrBuilder =
-        flags.getBoolean("ProtoStringFieldReferenceEquality:CheckOrBuilder").orElse(true);
-  }
-
-  public ProtoStringFieldReferenceEquality() {
-    this(ErrorProneFlags.empty());
-  }
-
-  private static final Matcher<ExpressionTree> PROTO_STRING_METHOD_LEGACY =
-      allOf(
-          instanceMethod().onDescendantOfAny(GENERATED_MESSAGE, GENERATED_MESSAGE_LITE),
-          isSameType(Suppliers.STRING_TYPE));
-
-  private static final Matcher<ExpressionTree> PROTO_STRING_METHOD_OR_BUILDER =
+  private static final Matcher<ExpressionTree> PROTO_STRING_METHOD =
       allOf(
           instanceMethod()
               .onDescendantOfAny(
@@ -88,9 +69,7 @@ public class ProtoStringFieldReferenceEquality extends BugChecker implements Bin
     return NO_MATCH;
   }
 
-  private boolean match(ExpressionTree a, ExpressionTree b, VisitorState state) {
-    Matcher<ExpressionTree> matcher =
-        checkOrBuilder ? PROTO_STRING_METHOD_OR_BUILDER : PROTO_STRING_METHOD_LEGACY;
-    return matcher.matches(a, state) && b.getKind() != Kind.NULL_LITERAL;
+  private static boolean match(ExpressionTree a, ExpressionTree b, VisitorState state) {
+    return PROTO_STRING_METHOD.matches(a, state) && b.getKind() != Kind.NULL_LITERAL;
   }
 }
