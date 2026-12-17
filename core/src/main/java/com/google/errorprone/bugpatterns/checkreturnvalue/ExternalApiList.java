@@ -142,6 +142,11 @@ public final class ExternalApiList extends ErrorProneMethodRule {
     try (Stream<String> lines = file.lines()) {
       apis = lines.collect(toImmutableSet());
     }
+    // Avoid full Api.parse here: AS_STRINGS skips full parameter/identifier parsing for
+    // compile-time performance, only validating the basic class#method(...) structure.
+    for (String api : apis) {
+      var unused = Api.parseMethodName(api);
+    }
     return new MethodPredicate() {
       @Override
       public boolean methodMatches(MethodSymbol methodSymbol, VisitorState state) {

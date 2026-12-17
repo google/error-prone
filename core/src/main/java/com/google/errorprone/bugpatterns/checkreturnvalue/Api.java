@@ -65,6 +65,17 @@ public record Api(String className, String methodName, ImmutableList<String> par
     return parse(api, false);
   }
 
+  /// Extracts the method name from an API string without full parsing, throwing if the basic
+  /// `class#method(...)` structure is missing.
+  ///
+  /// @throws IllegalArgumentException when `api` does not match `class#method(...)`
+  static String parseMethodName(String api) {
+    int hash = api.indexOf('#');
+    int paren = hash >= 0 ? api.indexOf('(', hash + 1) : -1;
+    checkArgument(hash > 0 && paren > hash + 1 && api.endsWith(")"), "Invalid API entry: %s", api);
+    return api.substring(hash + 1, paren);
+  }
+
   /// Parses an API string that was already known to not include any leading, trailing, or inner
   /// whitespace.
   ///
