@@ -2625,6 +2625,201 @@ public final class IfChainToSwitchTest {
   }
 
   @Test
+  public void ifChain_guardConstantFalseExpression_noError() {
+    // A guard cannot be a non-literal constant expression with value `false`.
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            class Test {
+              private static final boolean FALSE_FLAG = false;
+
+              public void foo(Object o) {
+                if (o instanceof String s && FALSE_FLAG) {
+                  System.out.println("string");
+                } else if (o instanceof Integer i) {
+                  System.out.println("integer");
+                } else if (o instanceof Double d) {
+                  System.out.println("double");
+                } else {
+                  System.out.println("default");
+                }
+              }
+
+              public void bar(Object o) {
+                if (o instanceof String s && !true) {
+                  System.out.println("string");
+                } else if (o instanceof Integer i) {
+                  System.out.println("integer");
+                } else if (o instanceof Double d) {
+                  System.out.println("double");
+                } else {
+                  System.out.println("default");
+                }
+              }
+            }
+            """)
+        .expectUnchanged()
+        .setArgs(ENABLE_MAIN, DISABLE_SAFE, MIN_CHAIN_LENGTH_3)
+        .doTest();
+  }
+
+  @Test
+  public void ifChain_guardConstantTrueExpressionDominance_noError() {
+    // A guard that is a constant expression with value `true` makes the pattern unguarded,
+    // so it dominates a subsequent pattern of the same type.
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            class Test {
+              private static final boolean TRUE_FLAG = true;
+
+              public void foo(Object o) {
+                if (o instanceof String s && TRUE_FLAG) {
+                  System.out.println("first");
+                } else if (o instanceof String s2) {
+                  System.out.println("second");
+                } else if (o instanceof Integer i) {
+                  System.out.println("integer");
+                } else {
+                  System.out.println("default");
+                }
+              }
+
+              public void bar(Object o) {
+                if (o instanceof String s && !false) {
+                  System.out.println("first");
+                } else if (o instanceof String s2) {
+                  System.out.println("second");
+                } else if (o instanceof Integer i) {
+                  System.out.println("integer");
+                } else {
+                  System.out.println("default");
+                }
+              }
+            }
+            """)
+        .expectUnchanged()
+        .setArgs(ENABLE_MAIN, DISABLE_SAFE, MIN_CHAIN_LENGTH_3)
+        .doTest();
+  }
+
+  @Test
+  public void ifChain_guardConstantTrueExpressionUnconditionalWithDefault_noError() {
+    // An unconditional pattern with a constant `true` guard conflicts with `default`.
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            class Test {
+              private static final boolean TRUE_FLAG = true;
+
+              public void foo(Object o) {
+                if (o instanceof String s) {
+                  System.out.println("string");
+                } else if (o instanceof Integer i) {
+                  System.out.println("integer");
+                } else if (o instanceof Object obj && TRUE_FLAG) {
+                  System.out.println("object");
+                } else {
+                  System.out.println("default");
+                }
+              }
+            }
+            """)
+        .expectUnchanged()
+        .setArgs(ENABLE_MAIN, DISABLE_SAFE, MIN_CHAIN_LENGTH_3)
+        .doTest();
+  }
+
+  @Test
+  public void ifChain_guardConstantTrueExpressionReorderable_error() {
+    // With reordering enabled, a more-specific pattern is moved before an unguarded supertype
+    // pattern with a constant `true` guard.
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            class Test {
+              private static final boolean TRUE_FLAG = true;
+
+              public void foo(Object o) {
+                if (o instanceof CharSequence cs && TRUE_FLAG) {
+                  System.out.println("charseq");
+                } else if (o instanceof String s) {
+                  System.out.println("string");
+                } else if (o instanceof Integer i) {
+                  System.out.println("integer");
+                } else {
+                  System.out.println("default");
+                }
+              }
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            class Test {
+              private static final boolean TRUE_FLAG = true;
+
+              public void foo(Object o) {
+                switch (o) {
+                  case String s -> System.out.println("string");
+                  case CharSequence cs when TRUE_FLAG -> System.out.println("charseq");
+                  case Integer i -> System.out.println("integer");
+                  default -> System.out.println("default");
+                }
+              }
+            }
+            """)
+        .setArgs(ENABLE_MAIN, DISABLE_SAFE, MIN_CHAIN_LENGTH_3)
+        .setFixChooser(IfChainToSwitchTest::assertOneFixAndChoose)
+        .doTest();
+  }
+
+  @Test
+  public void ifChain_guardBoxedBooleanConstant_error() {
+    // Boxed `Boolean.FALSE` is not a compile-time constant expression in JLS §15.29, so it is a
+    // valid guard expression and does not make the pattern unguarded.
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            class Test {
+              public void foo(Object o) {
+                if (o instanceof String s && Boolean.FALSE) {
+                  System.out.println("first");
+                } else if (o instanceof String s2) {
+                  System.out.println("second");
+                } else if (o instanceof Integer i) {
+                  System.out.println("integer");
+                } else {
+                  System.out.println("default");
+                }
+              }
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            class Test {
+              public void foo(Object o) {
+                switch (o) {
+                  case String s when Boolean.FALSE -> System.out.println("first");
+                  case String s2 -> System.out.println("second");
+                  case Integer i -> System.out.println("integer");
+                  default -> System.out.println("default");
+                }
+              }
+            }
+            """)
+        .setArgs(ENABLE_MAIN, DISABLE_SAFE, MIN_CHAIN_LENGTH_3)
+        .setFixChooser(IfChainToSwitchTest::assertOneFixAndChoose)
+        .doTest();
+  }
+
+  @Test
   public void ifChain_guardEffectivelyFinal_noError() {
     // Local variables referenced in a guard must be effectively final.
     helper
@@ -5179,6 +5374,72 @@ class Test {
             """)
         .expectUnchanged()
         .setArgs(ENABLE_MAIN, DISABLE_SAFE, MIN_CHAIN_LENGTH_3)
+        .doTest();
+  }
+
+  @Test
+  public void ifChain_stringConstantOnObjectSubjectFirstBranch_noError() {
+    // Non-null constants are disallowed on Object switch expressions even on the first branch.
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            class Test {
+              public void foo(Object o) {
+                if (o == "a") {
+                  System.out.println("a");
+                } else if (o instanceof Integer i) {
+                  System.out.println("integer");
+                } else if (o instanceof Double d) {
+                  System.out.println("double");
+                } else {
+                  System.out.println("default");
+                }
+              }
+            }
+            """)
+        .expectUnchanged()
+        .setArgs(ENABLE_MAIN, DISABLE_SAFE, MIN_CHAIN_LENGTH_3)
+        .doTest();
+  }
+
+  @Test
+  public void ifChain_nullConstantOnObjectSubjectFirstBranch_error() {
+    // `null` is still allowed as a constant on the first branch for an Object switch expression.
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            class Test {
+              public void foo(Object o) {
+                if (o == null) {
+                  System.out.println("null");
+                } else if (o instanceof Integer i) {
+                  System.out.println("integer");
+                } else if (o instanceof Double d) {
+                  System.out.println("double");
+                } else {
+                  System.out.println("default");
+                }
+              }
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            class Test {
+              public void foo(Object o) {
+                switch (o) {
+                  case Integer i -> System.out.println("integer");
+                  case Double d -> System.out.println("double");
+                  case null -> System.out.println("null");
+                  default -> System.out.println("default");
+                }
+              }
+            }
+            """)
+        .setArgs(ENABLE_MAIN, DISABLE_SAFE, MIN_CHAIN_LENGTH_3)
+        .setFixChooser(IfChainToSwitchTest::assertOneFixAndChoose)
         .doTest();
   }
 
