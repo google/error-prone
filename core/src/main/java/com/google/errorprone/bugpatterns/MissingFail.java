@@ -43,6 +43,8 @@ import static com.google.errorprone.matchers.method.MethodMatchers.anyMethod;
 import static com.google.errorprone.matchers.method.MethodMatchers.instanceMethod;
 import static com.google.errorprone.matchers.method.MethodMatchers.staticMethod;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import com.google.errorprone.BugPattern;
 import com.google.errorprone.VisitorState;
 import com.google.errorprone.bugpatterns.BugChecker.MethodTreeMatcher;
@@ -56,6 +58,7 @@ import com.google.errorprone.matchers.JUnitMatchers;
 import com.google.errorprone.matchers.Matcher;
 import com.google.errorprone.matchers.Matchers;
 import com.google.errorprone.matchers.MultiMatcher;
+import com.google.errorprone.suppliers.Supplier;
 import com.google.errorprone.util.ASTHelpers;
 import com.sun.source.tree.AssignmentTree;
 import com.sun.source.tree.CatchTree;
@@ -72,6 +75,7 @@ import com.sun.source.tree.Tree;
 import com.sun.source.tree.TryTree;
 import com.sun.source.tree.VariableTree;
 import com.sun.source.tree.WhileLoopTree;
+import com.sun.source.util.TreePath;
 import com.sun.tools.javac.code.Symbol;
 import com.sun.tools.javac.code.Type;
 import java.util.HashSet;
@@ -225,8 +229,15 @@ public class MissingFail extends BugChecker implements MethodTreeMatcher {
   private static final Matcher<ClassTree> TEST_CLASS =
       Matchers.anyOf(isTestCaseDescendant, hasJUnit4TestRunner, hasJUnit4TestCases);
 
+  private static final Supplier<Cache<ClassTree, Boolean>> TEST_CLASS_CACHE =
+      VisitorState.memoize(
+          unusedState -> Caffeine.newBuilder().weakKeys().maximumSize(1000).build());
+
   @Override
   public Description matchMethod(MethodTree tree, VisitorState state) {
+    if (!isInTestClass(state)) {
+      return Description.NO_MATCH;
+    }
     new SuppressibleTreePathScanner<Void, Void>(state) {
       private @Nullable VariableNamer namer;
 
@@ -290,10 +301,6 @@ public class MissingFail extends BugChecker implements MethodTreeMatcher {
   }
 
   private static boolean tryTreeMatches(TryTree tree, VisitorState state) {
-    if (!isInClass(tree, state, TEST_CLASS)) {
-      return false;
-    }
-
     if (hasToleratedException(tree)) {
       return false;
     }
@@ -333,8 +340,19 @@ public class MissingFail extends BugChecker implements MethodTreeMatcher {
     return WHILE_TRUE_IN_BLOCK.matches(tree, state);
   }
 
-  private static boolean isInClass(TryTree tree, VisitorState state, Matcher<ClassTree> classTree) {
-    return Matchers.enclosingNode(toType(ClassTree.class, classTree)).matches(tree, state);
+  private static boolean isInTestClass(VisitorState state) {
+    Cache<ClassTree, Boolean> cache = TEST_CLASS_CACHE.get(state);
+    for (TreePath path = state.getPath().getParentPath();
+        path != null;
+        path = path.getParentPath()) {
+      if (path.getLeaf() instanceof ClassTree classTree) {
+        TreePath classPath = path;
+        if (cache.get(classTree, c -> TEST_CLASS.matches(c, state.withPath(classPath)))) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   private static boolean hasBooleanAssertVariableInCatch(TryTree tree, VisitorState state) {
