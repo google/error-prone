@@ -2627,9 +2627,6 @@ public final class IfChainToSwitchTest {
   @Test
   public void ifChain_guardConstantFalseExpression_noError() {
     // A guard cannot be a non-literal constant expression with value `false`.
-    // TODO(b/381096427): IfChainToSwitch only rejects literal `false` guards, so it emits an
-    // invalid `switch` with constant-`false` guards (`FALSE_FLAG` and `!true`). This should be
-    // expectUnchanged().
     refactoringHelper
         .addInputLines(
             "Test.java",
@@ -2662,35 +2659,8 @@ public final class IfChainToSwitchTest {
               }
             }
             """)
-        .addOutputLines(
-            "Test.java",
-            """
-            class Test {
-              private static final boolean FALSE_FLAG = false;
-
-              public void foo(Object o) {
-                switch (o) {
-                  case String s when FALSE_FLAG -> System.out.println("string");
-                  case Integer i -> System.out.println("integer");
-                  case Double d -> System.out.println("double");
-                  default -> System.out.println("default");
-                }
-              }
-
-              public void bar(Object o) {
-                switch (o) {
-                  case String s when !true -> System.out.println("string");
-                  case Integer i -> System.out.println("integer");
-                  case Double d -> System.out.println("double");
-                  default -> System.out.println("default");
-                }
-              }
-            }
-            """)
-        // The output does not compile; see above.
-        .allowBreakingChanges()
+        .expectUnchanged()
         .setArgs(ENABLE_MAIN, DISABLE_SAFE, MIN_CHAIN_LENGTH_3)
-        .setFixChooser(IfChainToSwitchTest::assertOneFixAndChoose)
         .doTest();
   }
 
@@ -2698,8 +2668,6 @@ public final class IfChainToSwitchTest {
   public void ifChain_guardConstantTrueExpressionDominance_noError() {
     // A guard that is a constant expression with value `true` makes the pattern unguarded,
     // so it dominates a subsequent pattern of the same type.
-    // TODO(b/381096427): IfChainToSwitch only treats literal `true` guards as unguarded, so it
-    // emits a `switch` where `String s` dominates `String s2`. This should be expectUnchanged().
     refactoringHelper
         .addInputLines(
             "Test.java",
@@ -2732,44 +2700,14 @@ public final class IfChainToSwitchTest {
               }
             }
             """)
-        .addOutputLines(
-            "Test.java",
-            """
-            class Test {
-              private static final boolean TRUE_FLAG = true;
-
-              public void foo(Object o) {
-                switch (o) {
-                  case String s when TRUE_FLAG -> System.out.println("first");
-                  case String s2 -> System.out.println("second");
-                  case Integer i -> System.out.println("integer");
-                  default -> System.out.println("default");
-                }
-              }
-
-              public void bar(Object o) {
-                switch (o) {
-                  case String s when !false -> System.out.println("first");
-                  case String s2 -> System.out.println("second");
-                  case Integer i -> System.out.println("integer");
-                  default -> System.out.println("default");
-                }
-              }
-            }
-            """)
-        // The output does not compile; see above.
-        .allowBreakingChanges()
+        .expectUnchanged()
         .setArgs(ENABLE_MAIN, DISABLE_SAFE, MIN_CHAIN_LENGTH_3)
-        .setFixChooser(IfChainToSwitchTest::assertOneFixAndChoose)
         .doTest();
   }
 
   @Test
   public void ifChain_guardConstantTrueExpressionUnconditionalWithDefault_noError() {
     // An unconditional pattern with a constant `true` guard conflicts with `default`.
-    // TODO(b/381096427): IfChainToSwitch only treats literal `true` guards as unguarded, so it
-    // emits a `switch` with both an unconditional pattern and `default`. This should be
-    // expectUnchanged().
     refactoringHelper
         .addInputLines(
             "Test.java",
@@ -2790,26 +2728,8 @@ public final class IfChainToSwitchTest {
               }
             }
             """)
-        .addOutputLines(
-            "Test.java",
-            """
-            class Test {
-              private static final boolean TRUE_FLAG = true;
-
-              public void foo(Object o) {
-                switch (o) {
-                  case String s -> System.out.println("string");
-                  case Integer i -> System.out.println("integer");
-                  case Object obj when TRUE_FLAG -> System.out.println("object");
-                  default -> System.out.println("default");
-                }
-              }
-            }
-            """)
-        // The output does not compile; see above.
-        .allowBreakingChanges()
+        .expectUnchanged()
         .setArgs(ENABLE_MAIN, DISABLE_SAFE, MIN_CHAIN_LENGTH_3)
-        .setFixChooser(IfChainToSwitchTest::assertOneFixAndChoose)
         .doTest();
   }
 
@@ -2817,9 +2737,6 @@ public final class IfChainToSwitchTest {
   public void ifChain_guardConstantTrueExpressionReorderable_error() {
     // With reordering enabled, a more-specific pattern is moved before an unguarded supertype
     // pattern with a constant `true` guard.
-    // TODO(b/381096427): IfChainToSwitch treats `when TRUE_FLAG` as guarded, so it leaves
-    // `CharSequence` ahead of `String`, where `CharSequence` dominates `String`. `case String s`
-    // should be reordered before `case CharSequence cs when TRUE_FLAG`.
     refactoringHelper
         .addInputLines(
             "Test.java",
@@ -2848,16 +2765,55 @@ public final class IfChainToSwitchTest {
 
               public void foo(Object o) {
                 switch (o) {
-                  case CharSequence cs when TRUE_FLAG -> System.out.println("charseq");
                   case String s -> System.out.println("string");
+                  case CharSequence cs when TRUE_FLAG -> System.out.println("charseq");
                   case Integer i -> System.out.println("integer");
                   default -> System.out.println("default");
                 }
               }
             }
             """)
-        // The output does not compile; see above.
-        .allowBreakingChanges()
+        .setArgs(ENABLE_MAIN, DISABLE_SAFE, MIN_CHAIN_LENGTH_3)
+        .setFixChooser(IfChainToSwitchTest::assertOneFixAndChoose)
+        .doTest();
+  }
+
+  @Test
+  public void ifChain_guardBoxedBooleanConstant_error() {
+    // Boxed `Boolean.FALSE` is not a compile-time constant expression in JLS §15.29, so it is a
+    // valid guard expression and does not make the pattern unguarded.
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            class Test {
+              public void foo(Object o) {
+                if (o instanceof String s && Boolean.FALSE) {
+                  System.out.println("first");
+                } else if (o instanceof String s2) {
+                  System.out.println("second");
+                } else if (o instanceof Integer i) {
+                  System.out.println("integer");
+                } else {
+                  System.out.println("default");
+                }
+              }
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            class Test {
+              public void foo(Object o) {
+                switch (o) {
+                  case String s when Boolean.FALSE -> System.out.println("first");
+                  case String s2 -> System.out.println("second");
+                  case Integer i -> System.out.println("integer");
+                  default -> System.out.println("default");
+                }
+              }
+            }
+            """)
         .setArgs(ENABLE_MAIN, DISABLE_SAFE, MIN_CHAIN_LENGTH_3)
         .setFixChooser(IfChainToSwitchTest::assertOneFixAndChoose)
         .doTest();
@@ -5424,8 +5380,6 @@ class Test {
   @Test
   public void ifChain_stringConstantOnObjectSubjectFirstBranch_noError() {
     // Non-null constants are disallowed on Object switch expressions even on the first branch.
-    // TODO(b/381096427): IfChainToSwitch skips checking the switch subject type on the first
-    // branch, so it emits `case "a"` on an `Object` switch. This should be expectUnchanged().
     refactoringHelper
         .addInputLines(
             "Test.java",
@@ -5444,22 +5398,46 @@ class Test {
               }
             }
             """)
+        .expectUnchanged()
+        .setArgs(ENABLE_MAIN, DISABLE_SAFE, MIN_CHAIN_LENGTH_3)
+        .doTest();
+  }
+
+  @Test
+  public void ifChain_nullConstantOnObjectSubjectFirstBranch_error() {
+    // `null` is still allowed as a constant on the first branch for an Object switch expression.
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            class Test {
+              public void foo(Object o) {
+                if (o == null) {
+                  System.out.println("null");
+                } else if (o instanceof Integer i) {
+                  System.out.println("integer");
+                } else if (o instanceof Double d) {
+                  System.out.println("double");
+                } else {
+                  System.out.println("default");
+                }
+              }
+            }
+            """)
         .addOutputLines(
             "Test.java",
             """
             class Test {
               public void foo(Object o) {
                 switch (o) {
-                  case "a" -> System.out.println("a");
                   case Integer i -> System.out.println("integer");
                   case Double d -> System.out.println("double");
+                  case null -> System.out.println("null");
                   default -> System.out.println("default");
                 }
               }
             }
             """)
-        // The output does not compile; see above.
-        .allowBreakingChanges()
         .setArgs(ENABLE_MAIN, DISABLE_SAFE, MIN_CHAIN_LENGTH_3)
         .setFixChooser(IfChainToSwitchTest::assertOneFixAndChoose)
         .doTest();
