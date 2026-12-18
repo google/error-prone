@@ -711,4 +711,552 @@ public class TemplateIntegrationTest extends CompilerBasedTest {
     assertThat(transformedInput.getCharContent(false).toString())
         .isEqualTo(expectedOutput.getCharContent(false).toString());
   }
+
+  @Test
+  public void receiverPrecedence() throws IOException {
+    CodeTransformer transformer =
+        extractRefasterRule(
+            forSourceString(
+                "StringFormatTemplate",
+                """
+                import com.google.errorprone.refaster.annotation.AfterTemplate;
+                import com.google.errorprone.refaster.annotation.BeforeTemplate;
+                import com.google.errorprone.refaster.annotation.Repeated;
+
+                public class StringFormatTemplate {
+                  @BeforeTemplate
+                  String before(String format, @Repeated Object more) {
+                    return String.format(format, more);
+                  }
+
+                  @AfterTemplate
+                  String after(String format, @Repeated Object more) {
+                    return format.formatted(more);
+                  }
+                }
+                """));
+
+    JavaFileObject input =
+        forSourceString(
+            "Example",
+            """
+            class Example {
+              String field = "%s";
+
+              String getFormat() {
+                return "%s";
+              }
+
+              void test(String a, String b, Object o, boolean cond, int n, String[] arr) {
+                System.out.println(String.format("%s " + "another string", "test"));
+                System.out.println(String.format(a + "%s " + "another string", "test"));
+                System.out.println(String.format(a + b, "test"));
+                System.out.println(String.format(cond ? "%s" : "%S", "test"));
+                System.out.println(String.format((String) o, "test"));
+                System.out.println(String.format(a = "%s", "test"));
+                System.out.println(String.format(switch (n) { default -> "%s"; }, "test"));
+                System.out.println(String.format("%s + %s", "a", "b"));
+                System.out.println(String.format((a + b), "test"));
+                System.out.println(String.format(a, "test"));
+                System.out.println(String.format(this.field, "test"));
+                System.out.println(String.format(getFormat(), "test"));
+                System.out.println(String.format(arr[0], "test"));
+                System.out.println(String.format(new String("%s"), "test"));
+              }
+            }
+            """);
+
+    // TODO(kak): Parenthesize lower-precedence bound receivers (`"%s " + "another string"`,
+    // `a + "%s " + "another string"`, `a = "%s"`, `switch (...)`) and switch to expectTransforms
+    // (see https://github.com/google/error-prone/issues/4866).
+    JavaFileObject expectedOutput =
+        forSourceString(
+            "Example",
+            """
+            class Example {
+              String field = "%s";
+
+              String getFormat() {
+                return "%s";
+              }
+
+              void test(String a, String b, Object o, boolean cond, int n, String[] arr) {
+                System.out.println("%s " + "another string".formatted("test"));
+                System.out.println(a + "%s " + "another string".formatted("test"));
+                System.out.println((a + b).formatted("test"));
+                System.out.println((cond ? "%s" : "%S").formatted("test"));
+                System.out.println(((String)o).formatted("test"));
+                System.out.println(a = "%s".formatted("test"));
+                System.out.println(switch (n) { default -> "%s"; }.formatted("test"));
+                System.out.println("%s + %s".formatted("a", "b"));
+                System.out.println((a + b).formatted("test"));
+                System.out.println(a.formatted("test"));
+                System.out.println(this.field.formatted("test"));
+                System.out.println(getFormat().formatted("test"));
+                System.out.println(arr[0].formatted("test"));
+                System.out.println(new String("%s").formatted("test"));
+              }
+            }
+            """);
+
+    JavaFileObject transformedInput =
+        CodeTransformerTestHelper.create(transformer).transform(input);
+    assertThat(transformedInput.getCharContent(false).toString())
+        .isEqualTo(expectedOutput.getCharContent(false).toString());
+  }
+
+  @Test
+  public void postfixIncrementAsReceiver() throws IOException {
+    CodeTransformer transformer =
+        extractRefasterRule(
+            forSourceString(
+                "ToStringTemplate",
+                """
+                import com.google.errorprone.refaster.annotation.AfterTemplate;
+                import com.google.errorprone.refaster.annotation.BeforeTemplate;
+
+                public class ToStringTemplate {
+                  @BeforeTemplate
+                  String before(Integer i) {
+                    return String.valueOf(i);
+                  }
+
+                  @AfterTemplate
+                  String after(Integer i) {
+                    return i.toString();
+                  }
+                }
+                """));
+
+    JavaFileObject input =
+        forSourceString(
+            "Example",
+            """
+            class Example {
+              String test(Integer i) {
+                return String.valueOf(i++);
+              }
+            }
+            """);
+
+    // TODO(kak): Emit `(i++).toString()` and switch to expectTransforms
+    // (see https://github.com/google/error-prone/issues/4866).
+    JavaFileObject expectedOutput =
+        forSourceString(
+            "Example",
+            """
+            class Example {
+              String test(Integer i) {
+                return i++.toString();
+              }
+            }
+            """);
+
+    JavaFileObject transformedInput =
+        CodeTransformerTestHelper.create(transformer).transform(input);
+    assertThat(transformedInput.getCharContent(false).toString())
+        .isEqualTo(expectedOutput.getCharContent(false).toString());
+  }
+
+  @Test
+  public void boundExpressionPrecedenceInOperatorsAndCasts() throws IOException {
+    CodeTransformer transformer =
+        extractRefasterRule(
+            forSourceString(
+                "OperatorPrecedenceTemplate",
+                """
+                import com.google.errorprone.refaster.annotation.AfterTemplate;
+                import com.google.errorprone.refaster.annotation.BeforeTemplate;
+
+                public class OperatorPrecedenceTemplate {
+                  @BeforeTemplate
+                  int before(int a, int b) {
+                    return Math.multiplyExact(a, b);
+                  }
+
+                  @AfterTemplate
+                  int after(int a, int b) {
+                    return a * b;
+                  }
+                }
+                """));
+
+    JavaFileObject input =
+        forSourceString(
+            "Example",
+            """
+            class Example {
+              void test(int a, int b, int c) {
+                int r1 = Math.multiplyExact(a + b, c);
+                int r2 = Math.multiplyExact(a, b + c);
+                int r3 = Math.multiplyExact(a * b, c);
+                int r4 = Math.multiplyExact(a, b * c);
+                int r5 = Math.multiplyExact(a = b, c);
+              }
+            }
+            """);
+
+    // TODO(kak): Parenthesize `(a = b) * c` (see
+    // https://github.com/google/error-prone/issues/4866).
+    JavaFileObject expectedOutput =
+        forSourceString(
+            "Example",
+            """
+            class Example {
+              void test(int a, int b, int c) {
+                int r1 = (a + b) * c;
+                int r2 = a * (b + c);
+                int r3 = a * b * c;
+                int r4 = a * (b * c);
+                int r5 = a = b * c;
+              }
+            }
+            """);
+
+    expectTransforms(transformer, input, expectedOutput);
+  }
+
+  @Test
+  public void boundExpressionPrecedenceInUnaryAndReferenceCast() throws IOException {
+    CodeTransformer negTransformer =
+        extractRefasterRule(
+            forSourceString(
+                "NegateTemplate",
+                """
+                import com.google.errorprone.refaster.annotation.AfterTemplate;
+                import com.google.errorprone.refaster.annotation.BeforeTemplate;
+
+                public class NegateTemplate {
+                  @BeforeTemplate
+                  int before(int x) {
+                    return Math.negateExact(x);
+                  }
+
+                  @AfterTemplate
+                  int after(int x) {
+                    return -x;
+                  }
+                }
+                """));
+
+    // TODO(kak): Parenthesize `-(-5)`, `-(-x)`, `-(--x)` and switch to expectTransforms
+    // (see https://github.com/google/error-prone/issues/4866).
+    JavaFileObject negTransformed =
+        CodeTransformerTestHelper.create(negTransformer)
+            .transform(
+                forSourceString(
+                    "Example",
+                    """
+                    class Example {
+                      void test(int x, int y) {
+                        int a = Math.negateExact(x + y);
+                        int b = Math.negateExact(-5);
+                        int c = Math.negateExact(-x);
+                        int d = Math.negateExact(--x);
+                        int e = Math.negateExact(x);
+                      }
+                    }
+                    """));
+    assertThat(negTransformed.getCharContent(false).toString())
+        .isEqualTo(
+            """
+            class Example {
+              void test(int x, int y) {
+                int a = -(x + y);
+                int b = --5;
+                int c = --x;
+                int d = ---x;
+                int e = -x;
+              }
+            }
+            """);
+
+    CodeTransformer castTransformer =
+        extractRefasterRule(
+            forSourceString(
+                "CastTemplate",
+                """
+                import com.google.errorprone.refaster.annotation.AfterTemplate;
+                import com.google.errorprone.refaster.annotation.BeforeTemplate;
+
+                public class CastTemplate {
+                  @BeforeTemplate
+                  Object before(int x) {
+                    return Integer.valueOf(x);
+                  }
+
+                  @AfterTemplate
+                  Object after(int x) {
+                    return (Object) x;
+                  }
+                }
+                """));
+
+    // TODO(kak): Parenthesize `(Object) (-5)`, `(Object) (-x)`, `(Object) (+x)`, `(Object) (++x)`,
+    // and `((Object) (-x)).toString()` and switch to expectTransforms
+    // (see https://github.com/google/error-prone/issues/4866).
+    JavaFileObject castTransformed =
+        CodeTransformerTestHelper.create(castTransformer)
+            .transform(
+                forSourceString(
+                    "Example",
+                    """
+                    class Example {
+                      void test(int x, int y) {
+                        Object a = Integer.valueOf(x + y);
+                        Object b = Integer.valueOf(-5);
+                        Object c = Integer.valueOf(-x);
+                        Object d = Integer.valueOf(+x);
+                        Object e = Integer.valueOf(++x);
+                        Object f = Integer.valueOf(0x80000000);
+                        Object g = Integer.valueOf(x);
+                        String s = Integer.valueOf(-x).toString();
+                      }
+                    }
+                    """));
+    assertThat(castTransformed.getCharContent(false).toString())
+        .isEqualTo(
+            """
+            class Example {
+              void test(int x, int y) {
+                Object a = (Object)(x + y);
+                Object b = (Object)-5;
+                Object c = (Object)-x;
+                Object d = (Object)+x;
+                Object e = (Object)++x;
+                Object f = (Object)0x80000000;
+                Object g = (Object)x;
+                String s = ((Object)-x).toString();
+              }
+            }
+            """);
+  }
+
+  @Test
+  public void memberReferenceAndGenericCallReceiverPrecedence() throws IOException {
+    CodeTransformer refTransformer =
+        extractRefasterRule(
+            forSourceString(
+                "MemberRefTemplate",
+                """
+                import com.google.errorprone.refaster.annotation.AfterTemplate;
+                import com.google.errorprone.refaster.annotation.BeforeTemplate;
+                import java.util.function.Predicate;
+
+                public class MemberRefTemplate {
+                  @BeforeTemplate
+                  Predicate<Object> before(String s) {
+                    return Predicate.isEqual(s);
+                  }
+
+                  @AfterTemplate
+                  Predicate<Object> after(String s) {
+                    return s::equals;
+                  }
+                }
+                """));
+
+    // TODO(kak): Parenthesize `("a" + "b")::equals` and `(a + b)::equals` and switch to
+    // expectTransforms (see https://github.com/google/error-prone/issues/4866).
+    JavaFileObject refTransformed =
+        CodeTransformerTestHelper.create(refTransformer)
+            .transform(
+                forSourceString(
+                    "Example",
+                    """
+                    import java.util.function.Predicate;
+
+                    class Example {
+                      void test(String a, String b) {
+                        Predicate<Object> p1 = Predicate.isEqual("a" + "b");
+                        Predicate<Object> p2 = Predicate.isEqual(a + b);
+                        Predicate<Object> p3 = Predicate.isEqual(a);
+                      }
+                    }
+                    """));
+    assertThat(refTransformed.getCharContent(false).toString())
+        .isEqualTo(
+            """
+            import java.util.function.Predicate;
+
+            class Example {
+              void test(String a, String b) {
+                Predicate<Object> p1 = "a" + "b"::equals;
+                Predicate<Object> p2 = a + b::equals;
+                Predicate<Object> p3 = a::equals;
+              }
+            }
+            """);
+
+    CodeTransformer genericCallTransformer =
+        extractRefasterRule(
+            forSourceString(
+                "GenericCallTemplate",
+                """
+                import com.google.errorprone.refaster.annotation.AfterTemplate;
+                import com.google.errorprone.refaster.annotation.BeforeTemplate;
+                import java.util.Objects;
+                import java.util.Optional;
+                import java.util.function.Function;
+
+                public class GenericCallTemplate {
+                  @BeforeTemplate
+                  <U> Optional<U> before(Optional<String> opt, Function<String, U> fn) {
+                    return Objects.requireNonNull(opt).map(fn);
+                  }
+
+                  @AfterTemplate
+                  <U> Optional<U> after(Optional<String> opt, Function<String, U> fn) {
+                    return opt.<U>map(fn);
+                  }
+                }
+                """));
+
+    // TODO(kak): Parenthesize `(cond ? a : b).<Integer>map(fn)` and switch to expectTransforms
+    // (see https://github.com/google/error-prone/issues/4866).
+    JavaFileObject genericCallTransformed =
+        CodeTransformerTestHelper.create(genericCallTransformer)
+            .transform(
+                forSourceString(
+                    "Example",
+                    """
+                    import java.util.Objects;
+                    import java.util.Optional;
+                    import java.util.function.Function;
+
+                    class Example {
+                      Optional<Integer> test(
+                          boolean cond, Optional<String> a, Optional<String> b, Function<String, Integer> fn) {
+                        return Objects.requireNonNull(cond ? a : b).map(fn);
+                      }
+                    }
+                    """));
+    assertThat(genericCallTransformed.getCharContent(false).toString())
+        .isEqualTo(
+            """
+            import java.util.Objects;
+            import java.util.Optional;
+            import java.util.function.Function;
+
+            class Example {
+              Optional<Integer> test(
+                  boolean cond, Optional<String> a, Optional<String> b, Function<String, Integer> fn) {
+                return cond ? a : b.<Integer>map(fn);
+              }
+            }
+            """);
+  }
+
+  @Test
+  public void bareFreeVariableAfterTemplatePreservesOuterPrecedence() throws IOException {
+    CodeTransformer transformer =
+        extractRefasterRule(
+            forSourceString(
+                "IdentityTemplate",
+                """
+                import com.google.errorprone.refaster.annotation.AfterTemplate;
+                import com.google.errorprone.refaster.annotation.BeforeTemplate;
+
+                public class IdentityTemplate {
+                  @BeforeTemplate
+                  String before(String s) {
+                    return String.valueOf(s);
+                  }
+
+                  @AfterTemplate
+                  String after(String s) {
+                    return s;
+                  }
+                }
+                """));
+
+    // TODO(kak): Parenthesize `("a" + "b").length()`, `(a + "b" + "c").length()`, and
+    // `(a + b)::length` and switch to expectTransforms
+    // (see https://github.com/google/error-prone/issues/4866).
+    JavaFileObject transformed =
+        CodeTransformerTestHelper.create(transformer)
+            .transform(
+                forSourceString(
+                    "Example",
+                    """
+                    import java.util.function.IntSupplier;
+
+                    class Example {
+                      void test(String a, String b) {
+                        int len1 = String.valueOf("a" + "b").length();
+                        int len2 = String.valueOf(a + "b" + "c").length();
+                        int len3 = String.valueOf(a + b).length();
+                        int len4 = String.valueOf(a).length();
+                        IntSupplier sup = String.valueOf(a + b)::length;
+                        String s = String.valueOf(a + b);
+                      }
+                    }
+                    """));
+    assertThat(transformed.getCharContent(false).toString())
+        .isEqualTo(
+            """
+            import java.util.function.IntSupplier;
+
+            class Example {
+              void test(String a, String b) {
+                int len1 = "a" + "b".length();
+                int len2 = a + "b" + "c".length();
+                int len3 = (a + b).length();
+                int len4 = a.length();
+                IntSupplier sup = a + b::length;
+                String s = a + b;
+              }
+            }
+            """);
+  }
+
+  @Test
+  public void lambdaInCastNotOverParenthesized() throws IOException {
+    CodeTransformer transformer =
+        extractRefasterRule(
+            forSourceString(
+                "LambdaCastTemplate",
+                """
+                import com.google.errorprone.refaster.annotation.AfterTemplate;
+                import com.google.errorprone.refaster.annotation.BeforeTemplate;
+                import java.util.Objects;
+
+                public class LambdaCastTemplate {
+                  @BeforeTemplate
+                  Object before(Runnable r) {
+                    return Objects.requireNonNull(r);
+                  }
+
+                  @AfterTemplate
+                  Object after(Runnable r) {
+                    return (Runnable) r;
+                  }
+                }
+                """));
+
+    expectTransforms(
+        transformer,
+        forSourceString(
+            "Example",
+            """
+            import java.util.Objects;
+
+            class Example {
+              Object test() {
+                return Objects.<Runnable>requireNonNull(() -> {});
+              }
+            }
+            """),
+        forSourceString(
+            "Example",
+            """
+            import java.util.Objects;
+
+            class Example {
+              Object test() {
+                return (Runnable) () -> {};
+              }
+            }
+            """));
+  }
 }
