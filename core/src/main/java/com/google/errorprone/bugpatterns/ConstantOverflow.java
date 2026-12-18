@@ -215,8 +215,8 @@ public class ConstantOverflow extends BugChecker implements BinaryTreeMatcher {
   static @Nullable Long binop(Kind kind, long lhs, long rhs) {
     return switch (kind) {
       case MULTIPLY -> LongMath.checkedMultiply(lhs, rhs);
-      case DIVIDE -> lhs / rhs;
-      case REMAINDER -> lhs % rhs;
+      case DIVIDE -> rhs == 0 ? null : lhs / rhs;
+      case REMAINDER -> rhs == 0 ? null : lhs % rhs;
       case PLUS -> LongMath.checkedAdd(lhs, rhs);
       case MINUS -> LongMath.checkedSubtract(lhs, rhs);
       case LEFT_SHIFT -> lhs << rhs;
@@ -232,8 +232,8 @@ public class ConstantOverflow extends BugChecker implements BinaryTreeMatcher {
   static @Nullable Integer binop(Kind kind, int lhs, int rhs) {
     return switch (kind) {
       case MULTIPLY -> IntMath.checkedMultiply(lhs, rhs);
-      case DIVIDE -> lhs / rhs;
-      case REMAINDER -> lhs % rhs;
+      case DIVIDE -> rhs == 0 ? null : lhs / rhs;
+      case REMAINDER -> rhs == 0 ? null : lhs % rhs;
       case PLUS -> IntMath.checkedAdd(lhs, rhs);
       case MINUS -> IntMath.checkedSubtract(lhs, rhs);
       case LEFT_SHIFT -> lhs << rhs;
