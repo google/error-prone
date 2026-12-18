@@ -47,12 +47,11 @@ class ErrorProneSignatureGenerator extends Types.SignatureGenerator {
     buffer.appendName(name);
   }
 
-  @SuppressWarnings("CatchingUnchecked") // handles InvalidUtfException on JDK 21+
   @Override
   public String toString() {
     try {
       return buffer.toName(names).toString();
-    } catch (Exception e) {
+    } catch (Exception e) { // handles InvalidUtfException on JDK 21+
       throw new AssertionError(e);
     }
   }
