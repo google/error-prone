@@ -895,4 +895,167 @@ public class IdentifierNameTest {
             """)
         .doTest();
   }
+
+  @Test
+  public void mxBeanInterfaces_allowed() {
+    helper
+        .addSourceLines(
+            "MemoryPoolMXBean.java",
+            """
+            public interface MemoryPoolMXBean {}
+            """)
+        .addSourceLines(
+            "MXBean.java",
+            """
+            public interface MXBean {}
+            """)
+        .addSourceLines(
+            "Murmur3_32MXBean.java",
+            """
+            public interface Murmur3_32MXBean {}
+            """)
+        .addSourceLines(
+            "Outer.java",
+            """
+            public interface Outer {
+              interface ImplicitlyPublicMXBean {}
+            }
+            """)
+        .addSourceLines(
+            "Holder.java",
+            """
+            class Holder {
+              public interface NestedMXBean {}
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void nonMxBeanTypes_flagged() {
+    helper
+        .addSourceLines(
+            "NonPublicMXBean.java",
+            """
+            // BUG: Diagnostic contains: NonPublicMxBean
+            interface NonPublicMXBean {}
+            """)
+        .addSourceLines(
+            "FooMXBean.java",
+            """
+            // BUG: Diagnostic contains: FooMxBean
+            public class FooMXBean {}
+            """)
+        .addSourceLines(
+            "BarMXBean.java",
+            """
+            // BUG: Diagnostic contains: BarMxBean
+            public enum BarMXBean {}
+            """)
+        .addSourceLines(
+            "BazMXBean.java",
+            """
+            // BUG: Diagnostic contains: BazMxBean
+            public record BazMXBean() {}
+            """)
+        .addSourceLines(
+            "QuxMXBean.java",
+            """
+            // BUG: Diagnostic contains: QuxMxBean
+            public @interface QuxMXBean {}
+            """)
+        .addSourceLines(
+            "FooMXBeanImpl.java",
+            """
+            // BUG: Diagnostic contains: FooMxBeanImpl
+            public interface FooMXBeanImpl {}
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void mxBeanInterface_nonConformantPrefix_flaggedPreservingSuffix() {
+    helper
+        .addSourceLines(
+            "HTTPServerMXBean.java",
+            """
+            // BUG: Diagnostic contains: HttpServerMXBean
+            public interface HTTPServerMXBean {}
+            """)
+        .addSourceLines(
+            "RPCServerMXBean.java",
+            """
+            // BUG: Diagnostic contains: acronyms
+            public interface RPCServerMXBean {}
+            """)
+        .addSourceLines(
+            "FooRPCMXBean.java",
+            """
+            // BUG: Diagnostic contains: FooRpcMXBean
+            public interface FooRPCMXBean {}
+            """)
+        .addSourceLines(
+            "Foo_BarMXBean.java",
+            """
+            // BUG: Diagnostic contains: FooBarMXBean
+            public interface Foo_BarMXBean {}
+            """)
+        .addSourceLines(
+            "fooMXBean.java",
+            """
+            // BUG: Diagnostic contains: FooMXBean
+            public interface fooMXBean {}
+            """)
+        .addSourceLines(
+            "Foo$MXBean.java",
+            """
+            // BUG: Diagnostic contains: FooMXBean
+            public interface Foo$MXBean {}
+            """)
+        .addSourceLines(
+            "$MXBean.java",
+            """
+            // BUG: Diagnostic contains: Classes should be named in UpperCamelCase
+            public interface $MXBean {}
+            """)
+        .addSourceLines(
+            "FooMXBeanMXBean.java",
+            """
+            // BUG: Diagnostic contains: FooMxBeanMXBean
+            public interface FooMXBeanMXBean {}
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void mxBeanInterface_refactoring() {
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            class Test {
+              private interface PrivateMXBean {}
+
+              private static class PrivateHolder {
+                public interface Foo_BarMXBean {}
+
+                Foo_BarMXBean bean;
+              }
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            class Test {
+              private interface PrivateMxBean {}
+
+              private static class PrivateHolder {
+                public interface FooBarMXBean {}
+
+                FooBarMXBean bean;
+              }
+            }
+            """)
+        .doTest();
+  }
 }

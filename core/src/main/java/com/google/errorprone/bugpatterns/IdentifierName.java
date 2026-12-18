@@ -111,17 +111,33 @@ public final class IdentifierName extends BugChecker
   public Description matchClass(ClassTree tree, VisitorState state) {
     ClassSymbol symbol = getSymbol(tree);
     String name = tree.getSimpleName().toString();
-    if (name.isEmpty() || identifierNames.isConformantTypeName(name)) {
+    if (name.isEmpty()) {
       // The name can be empty for enum member declarations, which are desugared early to class
       // declarations.
       return NO_MATCH;
     }
-    String renamed = suggestedRename(symbol, name);
+    // Per javax.management.JMX.isMXBeanInterface, a public interface whose name ends with "MXBean"
+    // is an MXBean interface.
+    boolean isMxBean =
+        name.endsWith("MXBean")
+            && symbol.getKind() == ElementKind.INTERFACE
+            && symbol.getModifiers().contains(Modifier.PUBLIC);
+    String nameToCheck = name;
+    if (isMxBean) {
+      nameToCheck = name.substring(0, name.length() - "MXBean".length());
+    }
+    if (nameToCheck.isEmpty() || identifierNames.isConformantTypeName(nameToCheck)) {
+      return NO_MATCH;
+    }
+    String renamed = suggestedRename(symbol, nameToCheck);
     String suggested = identifierNames.fixInitialismsIfNeeded(renamed);
     boolean fixable = canBeRemoved(symbol);
     String diagnostic =
         "Classes should be named in UpperCamelCase"
             + (suggested.equals(renamed) ? "" : INITIALISM_DETAIL);
+    if (isMxBean) {
+      suggested += "MXBean";
+    }
     return buildDescription(tree)
         .setMessage(buildMessage(diagnostic, suggested, name, fixable))
         .addFix(
