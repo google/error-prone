@@ -79,6 +79,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import javax.lang.model.element.Name;
+import org.jspecify.annotations.Nullable;
 import org.safere.Pattern;
 
 /// @author schmitt@google.com (Peter Schmitt)
@@ -226,8 +227,9 @@ public class MissingFail extends BugChecker implements MethodTreeMatcher {
 
   @Override
   public Description matchMethod(MethodTree tree, VisitorState state) {
-    VariableNamer namer = variableNamer(state);
     new SuppressibleTreePathScanner<Void, Void>(state) {
+      private @Nullable VariableNamer namer;
+
       @Override
       public Void visitClass(ClassTree tree, Void unused) {
         // Don't descend into nested classes, as MethodTreeMatcher will be called for them
@@ -239,6 +241,9 @@ public class MissingFail extends BugChecker implements MethodTreeMatcher {
       public Void visitTry(TryTree tryTree, Void unused) {
         VisitorState tryState = state.withPath(getCurrentPath());
         if (tryTreeMatches(tryTree, tryState)) {
+          if (namer == null) {
+            namer = variableNamer(state);
+          }
           List<? extends StatementTree> tryStatements = tryTree.getBlock().getStatements();
           StatementTree lastTryStatement = tryStatements.getLast();
 
