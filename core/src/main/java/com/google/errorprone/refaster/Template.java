@@ -31,6 +31,7 @@ import com.google.errorprone.fixes.SuggestedFix;
 import com.google.errorprone.refaster.PlaceholderMethod.PlaceholderExpressionKey;
 import com.google.errorprone.refaster.UTypeVar.TypeWithExpression;
 import com.google.errorprone.refaster.annotation.NoAutoboxing;
+import com.google.errorprone.util.ErrorProneTokens;
 import com.sun.source.tree.ModifiersTree;
 import com.sun.source.util.TreePath;
 import com.sun.tools.javac.code.Kinds.KindSelector;
@@ -46,18 +47,32 @@ import com.sun.tools.javac.comp.AttrContext;
 import com.sun.tools.javac.comp.Enter;
 import com.sun.tools.javac.comp.Env;
 import com.sun.tools.javac.comp.Resolve;
+import com.sun.tools.javac.parser.Tokens.TokenKind;
 import com.sun.tools.javac.tree.JCTree;
 import com.sun.tools.javac.tree.JCTree.JCAnnotation;
+import com.sun.tools.javac.tree.JCTree.JCAssign;
+import com.sun.tools.javac.tree.JCTree.JCAssignOp;
+import com.sun.tools.javac.tree.JCTree.JCBinary;
 import com.sun.tools.javac.tree.JCTree.JCCatch;
 import com.sun.tools.javac.tree.JCTree.JCCompilationUnit;
+import com.sun.tools.javac.tree.JCTree.JCConditional;
 import com.sun.tools.javac.tree.JCTree.JCExpression;
 import com.sun.tools.javac.tree.JCTree.JCExpressionStatement;
+import com.sun.tools.javac.tree.JCTree.JCFieldAccess;
+import com.sun.tools.javac.tree.JCTree.JCInstanceOf;
 import com.sun.tools.javac.tree.JCTree.JCLambda;
 import com.sun.tools.javac.tree.JCTree.JCLiteral;
+import com.sun.tools.javac.tree.JCTree.JCMemberReference;
 import com.sun.tools.javac.tree.JCTree.JCMethodInvocation;
+import com.sun.tools.javac.tree.JCTree.JCNewClass;
+import com.sun.tools.javac.tree.JCTree.JCPrimitiveTypeTree;
+import com.sun.tools.javac.tree.JCTree.JCSwitchExpression;
 import com.sun.tools.javac.tree.JCTree.JCTry;
+import com.sun.tools.javac.tree.JCTree.JCTypeCast;
+import com.sun.tools.javac.tree.JCTree.JCUnary;
 import com.sun.tools.javac.tree.JCTree.JCVariableDecl;
 import com.sun.tools.javac.tree.Pretty;
+import com.sun.tools.javac.tree.TreeInfo;
 import com.sun.tools.javac.tree.TreeMaker;
 import com.sun.tools.javac.util.Context;
 import com.sun.tools.javac.util.JCDiagnostic;
@@ -274,138 +289,284 @@ public abstract class Template<M extends TemplateMatch> implements Serializable 
     JCCompilationUnit unit = inliner.compilationUnit();
     try {
       String unitContents = unit.getSourceFile().getCharContent(false).toString();
-      return new Pretty(writer, true) {
-        {
-          // Work-around for b/22196513
-          width = 0;
-        }
-
-        @Override
-        public void visitAnnotation(JCAnnotation anno) {
-          if (anno.getArguments().isEmpty()) {
-            try {
-              print("@");
-              printExpr(anno.annotationType);
-            } catch (IOException e) {
-              // the supertype swallows exceptions too
-              throw new RuntimeException(e);
-            }
-          } else {
-            super.visitAnnotation(anno);
-          }
-        }
-
-        @Override
-        public void printExpr(JCTree tree, int prec) throws IOException {
-          // Modifiers, and specifically flags like final, appear to just need weird special
-          // handling.
-          int endPos = getEndPos(tree, unit);
-          boolean hasRealEndPosition = endPos != Position.NOPOS;
-          if (!(tree instanceof ModifiersTree) && hasRealEndPosition) {
-            writer.append(unitContents.substring(tree.getStartPosition(), endPos));
-          } else {
-            super.printExpr(tree, prec);
-          }
-        }
-
-        @Override
-        public void visitApply(JCMethodInvocation tree) {
-          JCExpression select = tree.getMethodSelect();
-          if (select != null && select.toString().equals("Refaster.emitCommentBefore")) {
-            String commentLiteral = (String) ((JCLiteral) tree.getArguments().get(0)).getValue();
-            JCExpression expr = tree.getArguments().get(1);
-            try {
-              print("/* " + commentLiteral + " */ ");
-            } catch (IOException e) {
-              throw new RuntimeException(e);
-            }
-            expr.accept(this);
-          } else {
-            super.visitApply(tree);
-          }
-        }
-
-        @Override
-        public void printStat(JCTree tree) throws IOException {
-          if (tree instanceof JCExpressionStatement jCExpressionStatement
-              && jCExpressionStatement.getExpression() instanceof JCMethodInvocation invocation) {
-            JCExpression select = invocation.getMethodSelect();
-            if (select != null && select.toString().equals("Refaster.emitComment")) {
-              String commentLiteral =
-                  (String) ((JCLiteral) invocation.getArguments().get(0)).getValue();
-              print("// " + commentLiteral);
-              return;
-            }
-          }
-          super.printStat(tree);
-        }
-
-        // Don't print parentheses around single lambda parameters without an explicit type.
-        @Override
-        public void visitLambda(JCLambda lambda) {
-          try {
-            boolean exactlyOneParamWithNoType =
-                lambda.params.size() == 1 && lambda.params.get(0).vartype == null;
-            if (!exactlyOneParamWithNoType) {
-              print("(");
-            }
-            boolean first = true;
-            for (JCVariableDecl param : lambda.params) {
-              if (!first) {
-                print(",");
-              }
-              if (param.vartype != null) {
-                if (!first) {
-                  print(" ");
-                }
-                print(param.vartype + " ");
-              }
-              print(param.name);
-              first = false;
-            }
-            if (!exactlyOneParamWithNoType) {
-              print(")");
-            }
-            print("->");
-            printExpr(lambda.body);
-          } catch (IOException e) {
-            throw new UncheckedIOException(e);
-          }
-        }
-
-        @Override
-        public void visitTry(JCTry tree) {
-          if (tree.getResources().isEmpty()) {
-            super.visitTry(tree);
-            return;
-          }
-          try {
-            print("try (");
-            boolean first = true;
-            for (JCTree resource : tree.getResources()) {
-              if (!first) {
-                print(";");
-                println();
-              }
-              printExpr(resource);
-              first = false;
-            }
-            print(")");
-            printStat(tree.body);
-            for (JCCatch catchStmt : tree.getCatches()) {
-              printStat(catchStmt);
-            }
-            if (tree.getFinallyBlock() != null) {
-              print(" finally ");
-              printStat(tree.getFinallyBlock());
-            }
-          } catch (IOException e) {
-            throw new RuntimeException(e);
-          }
-        }
-      };
+      return new RefasterPretty(inliner, unit, unitContents, writer);
     } catch (IOException e) {
-      throw new RuntimeException(e);
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  private static final class RefasterPretty extends Pretty {
+    private final Inliner inliner;
+    private final JCCompilationUnit unit;
+    private final String unitContents;
+    private final Writer writer;
+
+    RefasterPretty(Inliner inliner, JCCompilationUnit unit, String unitContents, Writer writer) {
+      super(writer, true);
+      // Work-around for b/22196513
+      this.width = 0;
+      this.inliner = inliner;
+      this.unit = unit;
+      this.unitContents = unitContents;
+      this.writer = writer;
+    }
+
+    @Override
+    public void visitAnnotation(JCAnnotation anno) {
+      if (anno.getArguments().isEmpty()) {
+        try {
+          print("@");
+          printExpr(anno.annotationType);
+        } catch (IOException e) {
+          // the supertype swallows exceptions too
+          throw new UncheckedIOException(e);
+        }
+      } else {
+        super.visitAnnotation(anno);
+      }
+    }
+
+    @Override
+    public void printExpr(JCTree tree, int prec) throws IOException {
+      // Modifiers, and specifically flags like final, appear to just need weird special handling.
+      if (tree == null || tree instanceof ModifiersTree) {
+        super.printExpr(tree, prec);
+        return;
+      }
+      int endPos = getEndPos(tree, unit);
+      boolean needsParens = prec > TreeInfo.noPrec && ownPrec(tree, endPos) < prec;
+      if (endPos != Position.NOPOS) {
+        String source = unitContents.substring(tree.getStartPosition(), endPos);
+        if (needsParens) {
+          writer.append('(').append(source).append(')');
+        } else {
+          writer.append(source);
+        }
+      } else if (needsParens) {
+        writer.append('(');
+        super.printExpr(tree, TreeInfo.noPrec);
+        writer.append(')');
+      } else {
+        super.printExpr(tree, prec);
+      }
+    }
+
+    @Override
+    public void visitApply(JCMethodInvocation tree) {
+      JCExpression select = tree.getMethodSelect();
+      if (select != null && select.toString().equals("Refaster.emitCommentBefore")) {
+        String commentLiteral = (String) ((JCLiteral) tree.getArguments().get(0)).getValue();
+        JCExpression expr = tree.getArguments().get(1);
+        try {
+          print("/* " + commentLiteral + " */ ");
+        } catch (IOException e) {
+          throw new UncheckedIOException(e);
+        }
+        expr.accept(this);
+        return;
+      }
+      if (!tree.typeargs.isEmpty()
+          && select instanceof JCFieldAccess left
+          && needsParens(left.selected, TreeInfo.postfixPrec)) {
+        // Pretty.visitApply prints left.selected without passing postfixPrec.
+        super.visitApply(
+            inliner
+                .maker()
+                .Apply(
+                    tree.typeargs,
+                    inliner.maker().Select(inliner.maker().Parens(left.selected), left.name),
+                    tree.args));
+        return;
+      }
+      super.visitApply(tree);
+    }
+
+    @Override
+    public void visitReference(JCMemberReference tree) {
+      if (needsParens(tree.expr, TreeInfo.postfixPrec)) {
+        // Pretty.visitReference prints tree.expr without passing postfixPrec.
+        super.visitReference(
+            inliner
+                .maker()
+                .Reference(
+                    tree.getMode(), tree.name, inliner.maker().Parens(tree.expr), tree.typeargs));
+      } else {
+        super.visitReference(tree);
+      }
+    }
+
+    @Override
+    public void visitNewClass(JCNewClass tree) {
+      if (tree.encl != null && needsParens(tree.encl, TreeInfo.postfixPrec)) {
+        // Pretty.visitNewClass prints tree.encl without passing postfixPrec.
+        JCNewClass copy =
+            inliner
+                .maker()
+                .NewClass(
+                    inliner.maker().Parens(tree.encl),
+                    tree.typeargs,
+                    tree.clazz,
+                    tree.args,
+                    tree.def);
+        copy.type = tree.type;
+        super.visitNewClass(copy);
+      } else {
+        super.visitNewClass(tree);
+      }
+    }
+
+    @Override
+    public void visitTypeCast(JCTypeCast tree) {
+      if (!(tree.clazz instanceof JCPrimitiveTypeTree)
+          && (startsWithMinus(tree.expr) || startsWithPlus(tree.expr))) {
+        super.visitTypeCast(
+            inliner.maker().TypeCast(tree.clazz, inliner.maker().Parens(tree.expr)));
+      } else {
+        super.visitTypeCast(tree);
+      }
+    }
+
+    @Override
+    public void visitUnary(JCUnary tree) {
+      if ((tree.getTag() == JCTree.Tag.NEG && startsWithMinus(tree.arg))
+          || (tree.getTag() == JCTree.Tag.POS && startsWithPlus(tree.arg))) {
+        super.visitUnary(inliner.maker().Unary(tree.getTag(), inliner.maker().Parens(tree.arg)));
+      } else {
+        super.visitUnary(tree);
+      }
+    }
+
+    @Override
+    public void printStat(JCTree tree) throws IOException {
+      if (tree instanceof JCExpressionStatement jCExpressionStatement
+          && jCExpressionStatement.getExpression() instanceof JCMethodInvocation invocation) {
+        JCExpression select = invocation.getMethodSelect();
+        if (select != null && select.toString().equals("Refaster.emitComment")) {
+          String commentLiteral =
+              (String) ((JCLiteral) invocation.getArguments().get(0)).getValue();
+          print("// " + commentLiteral);
+          return;
+        }
+      }
+      super.printStat(tree);
+    }
+
+    // Don't print parentheses around single lambda parameters without an explicit type.
+    @Override
+    public void visitLambda(JCLambda lambda) {
+      try {
+        boolean exactlyOneParamWithNoType =
+            lambda.params.size() == 1 && lambda.params.get(0).vartype == null;
+        if (!exactlyOneParamWithNoType) {
+          print("(");
+        }
+        boolean first = true;
+        for (JCVariableDecl param : lambda.params) {
+          if (!first) {
+            print(",");
+          }
+          if (param.vartype != null) {
+            if (!first) {
+              print(" ");
+            }
+            print(param.vartype + " ");
+          }
+          print(param.name);
+          first = false;
+        }
+        if (!exactlyOneParamWithNoType) {
+          print(")");
+        }
+        print("->");
+        printExpr(lambda.body);
+      } catch (IOException e) {
+        throw new UncheckedIOException(e);
+      }
+    }
+
+    @Override
+    public void visitTry(JCTry tree) {
+      if (tree.getResources().isEmpty()) {
+        super.visitTry(tree);
+        return;
+      }
+      try {
+        print("try (");
+        boolean first = true;
+        for (JCTree resource : tree.getResources()) {
+          if (!first) {
+            print(";");
+            println();
+          }
+          printExpr(resource);
+          first = false;
+        }
+        print(")");
+        printStat(tree.body);
+        for (JCCatch catchStmt : tree.getCatches()) {
+          printStat(catchStmt);
+        }
+        if (tree.getFinallyBlock() != null) {
+          print(" finally ");
+          printStat(tree.getFinallyBlock());
+        }
+      } catch (IOException e) {
+        throw new UncheckedIOException(e);
+      }
+    }
+
+    private boolean needsParens(JCTree tree, int prec) {
+      return prec > TreeInfo.noPrec && ownPrec(tree, getEndPos(tree, unit)) < prec;
+    }
+
+    private int ownPrec(JCTree tree, int endPos) {
+      return switch (tree) {
+        case JCAssign unused -> TreeInfo.assignPrec;
+        case JCAssignOp unused -> TreeInfo.assignopPrec;
+        case JCConditional unused -> TreeInfo.condPrec;
+        case JCBinary unused -> TreeInfo.opPrec(tree.getTag());
+        case JCInstanceOf unused -> TreeInfo.ordPrec;
+        case JCTypeCast unused -> TreeInfo.prefixPrec;
+        // Treat postfix ++/-- as prefixPrec as well so `(i++).toString()` is parenthesized under
+        // Pretty's postfixPrec while `-i++` and `a * i++` (prec <= prefixPrec) are not.
+        case JCUnary unused -> TreeInfo.prefixPrec;
+        case JCSwitchExpression unused -> TreeInfo.prefixPrec;
+        case JCLiteral literal -> {
+          if (literal.typetag == TypeTag.CLASS && endPos != Position.NOPOS) {
+            String source = unitContents.substring(tree.getStartPosition(), endPos);
+            if ((source.indexOf('+') >= 0 || source.indexOf('\\') >= 0)
+                && ErrorProneTokens.getTokens(source, inliner.getContext()).stream()
+                    .anyMatch(t -> t.kind() == TokenKind.PLUS)) {
+              // javac folds constant string concatenations like `"a" + "b"` into a single JCLiteral
+              // at parse time, so `source` still contains `+`.
+              yield TreeInfo.addPrec;
+            }
+          }
+          yield TreeInfo.precCount;
+        }
+        default -> TreeInfo.precCount;
+      };
+    }
+
+    private boolean startsWithMinus(JCTree expr) {
+      return switch (expr) {
+        case JCUnary unary ->
+            unary.getTag() == JCTree.Tag.NEG || unary.getTag() == JCTree.Tag.PREDEC;
+        case JCLiteral lit -> {
+          int endPos = getEndPos(lit, unit);
+          if (endPos != Position.NOPOS) {
+            yield lit.typetag != TypeTag.CLASS
+                && unitContents.charAt(lit.getStartPosition()) == '-';
+          }
+          yield lit.value instanceof Number && lit.value.toString().startsWith("-");
+        }
+        default -> false;
+      };
+    }
+
+    private static boolean startsWithPlus(JCTree expr) {
+      return expr instanceof JCUnary unary
+          && (unary.getTag() == JCTree.Tag.POS || unary.getTag() == JCTree.Tag.PREINC);
     }
   }
 
@@ -543,7 +704,7 @@ public abstract class Template<M extends TemplateMatch> implements Serializable 
 
   /// Reflectively invoke Resolve.checkMethod(), which despite being package-private is apparently
   /// the only useful entry-point into javac8's type inference implementation.
-  private Type.MethodType callCheckMethod(
+  private static Type.MethodType callCheckMethod(
       Warner warner,
       Inliner inliner,
       Object resultInfo,

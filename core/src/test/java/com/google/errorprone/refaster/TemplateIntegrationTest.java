@@ -766,9 +766,6 @@ public class TemplateIntegrationTest extends CompilerBasedTest {
             }
             """);
 
-    // TODO(kak): Parenthesize lower-precedence bound receivers (`"%s " + "another string"`,
-    // `a + "%s " + "another string"`, `a = "%s"`, `switch (...)`) and switch to expectTransforms
-    // (see https://github.com/google/error-prone/issues/4866).
     JavaFileObject expectedOutput =
         forSourceString(
             "Example",
@@ -781,13 +778,13 @@ public class TemplateIntegrationTest extends CompilerBasedTest {
               }
 
               void test(String a, String b, Object o, boolean cond, int n, String[] arr) {
-                System.out.println("%s " + "another string".formatted("test"));
-                System.out.println(a + "%s " + "another string".formatted("test"));
+                System.out.println(("%s " + "another string").formatted("test"));
+                System.out.println((a + "%s " + "another string").formatted("test"));
                 System.out.println((a + b).formatted("test"));
                 System.out.println((cond ? "%s" : "%S").formatted("test"));
-                System.out.println(((String)o).formatted("test"));
-                System.out.println(a = "%s".formatted("test"));
-                System.out.println(switch (n) { default -> "%s"; }.formatted("test"));
+                System.out.println(((String) o).formatted("test"));
+                System.out.println((a = "%s").formatted("test"));
+                System.out.println((switch (n) { default -> "%s"; }).formatted("test"));
                 System.out.println("%s + %s".formatted("a", "b"));
                 System.out.println((a + b).formatted("test"));
                 System.out.println(a.formatted("test"));
@@ -799,10 +796,7 @@ public class TemplateIntegrationTest extends CompilerBasedTest {
             }
             """);
 
-    JavaFileObject transformedInput =
-        CodeTransformerTestHelper.create(transformer).transform(input);
-    assertThat(transformedInput.getCharContent(false).toString())
-        .isEqualTo(expectedOutput.getCharContent(false).toString());
+    expectTransforms(transformer, input, expectedOutput);
   }
 
   @Test
@@ -839,23 +833,18 @@ public class TemplateIntegrationTest extends CompilerBasedTest {
             }
             """);
 
-    // TODO(kak): Emit `(i++).toString()` and switch to expectTransforms
-    // (see https://github.com/google/error-prone/issues/4866).
     JavaFileObject expectedOutput =
         forSourceString(
             "Example",
             """
             class Example {
               String test(Integer i) {
-                return i++.toString();
+                return (i++).toString();
               }
             }
             """);
 
-    JavaFileObject transformedInput =
-        CodeTransformerTestHelper.create(transformer).transform(input);
-    assertThat(transformedInput.getCharContent(false).toString())
-        .isEqualTo(expectedOutput.getCharContent(false).toString());
+    expectTransforms(transformer, input, expectedOutput);
   }
 
   @Test
@@ -896,8 +885,6 @@ public class TemplateIntegrationTest extends CompilerBasedTest {
             }
             """);
 
-    // TODO(kak): Parenthesize `(a = b) * c` (see
-    // https://github.com/google/error-prone/issues/4866).
     JavaFileObject expectedOutput =
         forSourceString(
             "Example",
@@ -908,7 +895,7 @@ public class TemplateIntegrationTest extends CompilerBasedTest {
                 int r2 = a * (b + c);
                 int r3 = a * b * c;
                 int r4 = a * (b * c);
-                int r5 = a = b * c;
+                int r5 = (a = b) * c;
               }
             }
             """);
@@ -939,37 +926,34 @@ public class TemplateIntegrationTest extends CompilerBasedTest {
                 }
                 """));
 
-    // TODO(kak): Parenthesize `-(-5)`, `-(-x)`, `-(--x)` and switch to expectTransforms
-    // (see https://github.com/google/error-prone/issues/4866).
-    JavaFileObject negTransformed =
-        CodeTransformerTestHelper.create(negTransformer)
-            .transform(
-                forSourceString(
-                    "Example",
-                    """
-                    class Example {
-                      void test(int x, int y) {
-                        int a = Math.negateExact(x + y);
-                        int b = Math.negateExact(-5);
-                        int c = Math.negateExact(-x);
-                        int d = Math.negateExact(--x);
-                        int e = Math.negateExact(x);
-                      }
-                    }
-                    """));
-    assertThat(negTransformed.getCharContent(false).toString())
-        .isEqualTo(
+    expectTransforms(
+        negTransformer,
+        forSourceString(
+            "Example",
+            """
+            class Example {
+              void test(int x, int y) {
+                int a = Math.negateExact(x + y);
+                int b = Math.negateExact(-5);
+                int c = Math.negateExact(-x);
+                int d = Math.negateExact(--x);
+                int e = Math.negateExact(x);
+              }
+            }
+            """),
+        forSourceString(
+            "Example",
             """
             class Example {
               void test(int x, int y) {
                 int a = -(x + y);
-                int b = --5;
-                int c = --x;
-                int d = ---x;
+                int b = -(-5);
+                int c = -(-x);
+                int d = -(--x);
                 int e = -x;
               }
             }
-            """);
+            """));
 
     CodeTransformer castTransformer =
         extractRefasterRule(
@@ -992,44 +976,40 @@ public class TemplateIntegrationTest extends CompilerBasedTest {
                 }
                 """));
 
-    // TODO(kak): Parenthesize `(Object) (-5)`, `(Object) (-x)`, `(Object) (+x)`, `(Object) (++x)`,
-    // and `((Object) (-x)).toString()` and switch to expectTransforms
-    // (see https://github.com/google/error-prone/issues/4866).
-    JavaFileObject castTransformed =
-        CodeTransformerTestHelper.create(castTransformer)
-            .transform(
-                forSourceString(
-                    "Example",
-                    """
-                    class Example {
-                      void test(int x, int y) {
-                        Object a = Integer.valueOf(x + y);
-                        Object b = Integer.valueOf(-5);
-                        Object c = Integer.valueOf(-x);
-                        Object d = Integer.valueOf(+x);
-                        Object e = Integer.valueOf(++x);
-                        Object f = Integer.valueOf(0x80000000);
-                        Object g = Integer.valueOf(x);
-                        String s = Integer.valueOf(-x).toString();
-                      }
-                    }
-                    """));
-    assertThat(castTransformed.getCharContent(false).toString())
-        .isEqualTo(
+    expectTransforms(
+        castTransformer,
+        forSourceString(
+            "Example",
             """
             class Example {
               void test(int x, int y) {
-                Object a = (Object)(x + y);
-                Object b = (Object)-5;
-                Object c = (Object)-x;
-                Object d = (Object)+x;
-                Object e = (Object)++x;
-                Object f = (Object)0x80000000;
-                Object g = (Object)x;
-                String s = ((Object)-x).toString();
+                Object a = Integer.valueOf(x + y);
+                Object b = Integer.valueOf(-5);
+                Object c = Integer.valueOf(-x);
+                Object d = Integer.valueOf(+x);
+                Object e = Integer.valueOf(++x);
+                Object f = Integer.valueOf(0x80000000);
+                Object g = Integer.valueOf(x);
+                String s = Integer.valueOf(-x).toString();
               }
             }
-            """);
+            """),
+        forSourceString(
+            "Example",
+            """
+            class Example {
+              void test(int x, int y) {
+                Object a = (Object) (x + y);
+                Object b = (Object) (-5);
+                Object c = (Object) (-x);
+                Object d = (Object) (+x);
+                Object e = (Object) (++x);
+                Object f = (Object) 0x80000000;
+                Object g = (Object) x;
+                String s = ((Object) (-x)).toString();
+              }
+            }
+            """));
   }
 
   @Test
@@ -1056,37 +1036,34 @@ public class TemplateIntegrationTest extends CompilerBasedTest {
                 }
                 """));
 
-    // TODO(kak): Parenthesize `("a" + "b")::equals` and `(a + b)::equals` and switch to
-    // expectTransforms (see https://github.com/google/error-prone/issues/4866).
-    JavaFileObject refTransformed =
-        CodeTransformerTestHelper.create(refTransformer)
-            .transform(
-                forSourceString(
-                    "Example",
-                    """
-                    import java.util.function.Predicate;
-
-                    class Example {
-                      void test(String a, String b) {
-                        Predicate<Object> p1 = Predicate.isEqual("a" + "b");
-                        Predicate<Object> p2 = Predicate.isEqual(a + b);
-                        Predicate<Object> p3 = Predicate.isEqual(a);
-                      }
-                    }
-                    """));
-    assertThat(refTransformed.getCharContent(false).toString())
-        .isEqualTo(
+    expectTransforms(
+        refTransformer,
+        forSourceString(
+            "Example",
             """
             import java.util.function.Predicate;
 
             class Example {
               void test(String a, String b) {
-                Predicate<Object> p1 = "a" + "b"::equals;
-                Predicate<Object> p2 = a + b::equals;
+                Predicate<Object> p1 = Predicate.isEqual("a" + "b");
+                Predicate<Object> p2 = Predicate.isEqual(a + b);
+                Predicate<Object> p3 = Predicate.isEqual(a);
+              }
+            }
+            """),
+        forSourceString(
+            "Example",
+            """
+            import java.util.function.Predicate;
+
+            class Example {
+              void test(String a, String b) {
+                Predicate<Object> p1 = ("a" + "b")::equals;
+                Predicate<Object> p2 = (a + b)::equals;
                 Predicate<Object> p3 = a::equals;
               }
             }
-            """);
+            """));
 
     CodeTransformer genericCallTransformer =
         extractRefasterRule(
@@ -1112,27 +1089,10 @@ public class TemplateIntegrationTest extends CompilerBasedTest {
                 }
                 """));
 
-    // TODO(kak): Parenthesize `(cond ? a : b).<Integer>map(fn)` and switch to expectTransforms
-    // (see https://github.com/google/error-prone/issues/4866).
-    JavaFileObject genericCallTransformed =
-        CodeTransformerTestHelper.create(genericCallTransformer)
-            .transform(
-                forSourceString(
-                    "Example",
-                    """
-                    import java.util.Objects;
-                    import java.util.Optional;
-                    import java.util.function.Function;
-
-                    class Example {
-                      Optional<Integer> test(
-                          boolean cond, Optional<String> a, Optional<String> b, Function<String, Integer> fn) {
-                        return Objects.requireNonNull(cond ? a : b).map(fn);
-                      }
-                    }
-                    """));
-    assertThat(genericCallTransformed.getCharContent(false).toString())
-        .isEqualTo(
+    expectTransforms(
+        genericCallTransformer,
+        forSourceString(
+            "Example",
             """
             import java.util.Objects;
             import java.util.Optional;
@@ -1141,10 +1101,24 @@ public class TemplateIntegrationTest extends CompilerBasedTest {
             class Example {
               Optional<Integer> test(
                   boolean cond, Optional<String> a, Optional<String> b, Function<String, Integer> fn) {
-                return cond ? a : b.<Integer>map(fn);
+                return Objects.requireNonNull(cond ? a : b).map(fn);
               }
             }
-            """);
+            """),
+        forSourceString(
+            "Example",
+            """
+            import java.util.Objects;
+            import java.util.Optional;
+            import java.util.function.Function;
+
+            class Example {
+              Optional<Integer> test(
+                  boolean cond, Optional<String> a, Optional<String> b, Function<String, Integer> fn) {
+                return (cond ? a : b).<Integer>map(fn);
+              }
+            }
+            """));
   }
 
   @Test
@@ -1170,44 +1144,40 @@ public class TemplateIntegrationTest extends CompilerBasedTest {
                 }
                 """));
 
-    // TODO(kak): Parenthesize `("a" + "b").length()`, `(a + "b" + "c").length()`, and
-    // `(a + b)::length` and switch to expectTransforms
-    // (see https://github.com/google/error-prone/issues/4866).
-    JavaFileObject transformed =
-        CodeTransformerTestHelper.create(transformer)
-            .transform(
-                forSourceString(
-                    "Example",
-                    """
-                    import java.util.function.IntSupplier;
-
-                    class Example {
-                      void test(String a, String b) {
-                        int len1 = String.valueOf("a" + "b").length();
-                        int len2 = String.valueOf(a + "b" + "c").length();
-                        int len3 = String.valueOf(a + b).length();
-                        int len4 = String.valueOf(a).length();
-                        IntSupplier sup = String.valueOf(a + b)::length;
-                        String s = String.valueOf(a + b);
-                      }
-                    }
-                    """));
-    assertThat(transformed.getCharContent(false).toString())
-        .isEqualTo(
+    expectTransforms(
+        transformer,
+        forSourceString(
+            "Example",
             """
             import java.util.function.IntSupplier;
 
             class Example {
               void test(String a, String b) {
-                int len1 = "a" + "b".length();
-                int len2 = a + "b" + "c".length();
+                int len1 = String.valueOf("a" + "b").length();
+                int len2 = String.valueOf(a + "b" + "c").length();
+                int len3 = String.valueOf(a + b).length();
+                int len4 = String.valueOf(a).length();
+                IntSupplier sup = String.valueOf(a + b)::length;
+                String s = String.valueOf(a + b);
+              }
+            }
+            """),
+        forSourceString(
+            "Example",
+            """
+            import java.util.function.IntSupplier;
+
+            class Example {
+              void test(String a, String b) {
+                int len1 = ("a" + "b").length();
+                int len2 = (a + "b" + "c").length();
                 int len3 = (a + b).length();
                 int len4 = a.length();
-                IntSupplier sup = a + b::length;
+                IntSupplier sup = (a + b)::length;
                 String s = a + b;
               }
             }
-            """);
+            """));
   }
 
   @Test
@@ -1255,6 +1225,226 @@ public class TemplateIntegrationTest extends CompilerBasedTest {
             class Example {
               Object test() {
                 return (Runnable) () -> {};
+              }
+            }
+            """));
+  }
+
+  @Test
+  public void enclosingUnaryAndReferenceCastParenthesizeLeadingSign() throws IOException {
+    CodeTransformer negTransformer =
+        extractRefasterRule(
+            forSourceString(
+                "NegateTemplate",
+                """
+                import com.google.errorprone.refaster.annotation.AfterTemplate;
+                import com.google.errorprone.refaster.annotation.BeforeTemplate;
+
+                public class NegateTemplate {
+                  @BeforeTemplate
+                  int before(int x) {
+                    return Math.negateExact(x);
+                  }
+
+                  @AfterTemplate
+                  int after(int x) {
+                    return -x;
+                  }
+                }
+                """));
+
+    expectTransforms(
+        negTransformer,
+        forSourceString(
+            "Example",
+            """
+            class Example {
+              void test(int x, int y) {
+                int a = -Math.negateExact(x);
+                Object b = (Object) Math.negateExact(x);
+                int c = (int) Math.negateExact(x);
+                int d = y-Math.negateExact(x);
+                int e = y - Math.negateExact(x);
+              }
+            }
+            """),
+        forSourceString(
+            "Example",
+            """
+            class Example {
+              void test(int x, int y) {
+                int a = -(-x);
+                Object b = (Object) (-x);
+                int c = (int) -x;
+                int d = y - (-x);
+                int e = y - -x;
+              }
+            }
+            """));
+
+    CodeTransformer identityTransformer =
+        extractRefasterRule(
+            forSourceString(
+                "IntIdentityTemplate",
+                """
+                import com.google.errorprone.refaster.annotation.AfterTemplate;
+                import com.google.errorprone.refaster.annotation.BeforeTemplate;
+
+                public class IntIdentityTemplate {
+                  @BeforeTemplate
+                  int before(int x) {
+                    return Integer.valueOf(x);
+                  }
+
+                  @AfterTemplate
+                  int after(int x) {
+                    return x;
+                  }
+                }
+                """));
+
+    expectTransforms(
+        identityTransformer,
+        forSourceString(
+            "Example",
+            """
+            class Example {
+              void test(int x, int y) {
+                int a = -Integer.valueOf(-5);
+                Object b = (Object) Integer.valueOf(-5);
+                Object c = (Object) Integer.valueOf(++x);
+                Object d = (Object) Integer.valueOf(x + y);
+                int e = (int) Integer.valueOf(-5);
+                int f = +Integer.valueOf(+x);
+                int g = y+Integer.valueOf(+x);
+                int h = y+Integer.valueOf(++x);
+                int i = y + Integer.valueOf(+x);
+              }
+            }
+            """),
+        forSourceString(
+            "Example",
+            """
+            class Example {
+              void test(int x, int y) {
+                int a = -(-5);
+                Object b = (Object) (-5);
+                Object c = (Object) (++x);
+                Object d = (Object) (x + y);
+                int e = (int) -5;
+                int f = +(+x);
+                int g = y + (+x);
+                int h = y + (++x);
+                int i = y + +x;
+              }
+            }
+            """));
+  }
+
+  @Test
+  public void qualifiedNewClassEnclosingPrecedence() throws IOException {
+    CodeTransformer templateNewClass =
+        extractRefasterRule(
+            forSourceString(
+                "QualifiedNewClassTemplate",
+                """
+                import com.google.errorprone.refaster.annotation.AfterTemplate;
+                import com.google.errorprone.refaster.annotation.BeforeTemplate;
+                import java.util.Objects;
+                import java.util.concurrent.locks.AbstractQueuedSynchronizer;
+
+                public class QualifiedNewClassTemplate {
+                  @BeforeTemplate
+                  AbstractQueuedSynchronizer.ConditionObject before(AbstractQueuedSynchronizer sync) {
+                    return Objects.requireNonNull(sync).new ConditionObject();
+                  }
+
+                  @AfterTemplate
+                  AbstractQueuedSynchronizer.ConditionObject after(AbstractQueuedSynchronizer sync) {
+                    return sync.new ConditionObject();
+                  }
+                }
+                """));
+
+    expectTransforms(
+        templateNewClass,
+        forSourceString(
+            "Example",
+            """
+            import java.util.Objects;
+            import java.util.concurrent.locks.AbstractQueuedSynchronizer;
+            import java.util.concurrent.locks.AbstractQueuedSynchronizer.ConditionObject;
+
+            class Example {
+              ConditionObject test(
+                  boolean cond, AbstractQueuedSynchronizer a, AbstractQueuedSynchronizer b) {
+                return Objects.requireNonNull(cond ? a : b).new ConditionObject();
+              }
+            }
+            """),
+        forSourceString(
+            "Example",
+            """
+            import java.util.Objects;
+            import java.util.concurrent.locks.AbstractQueuedSynchronizer;
+            import java.util.concurrent.locks.AbstractQueuedSynchronizer.ConditionObject;
+
+            class Example {
+              ConditionObject test(
+                  boolean cond, AbstractQueuedSynchronizer a, AbstractQueuedSynchronizer b) {
+                return (cond ? a : b).new ConditionObject();
+              }
+            }
+            """));
+
+    CodeTransformer enclosingNewClass =
+        extractRefasterRule(
+            forSourceString(
+                "UnwrapRequireNonNullTemplate",
+                """
+                import com.google.errorprone.refaster.annotation.AfterTemplate;
+                import com.google.errorprone.refaster.annotation.BeforeTemplate;
+                import java.util.Objects;
+                import java.util.concurrent.locks.AbstractQueuedSynchronizer;
+
+                public class UnwrapRequireNonNullTemplate {
+                  @BeforeTemplate
+                  AbstractQueuedSynchronizer before(AbstractQueuedSynchronizer sync) {
+                    return Objects.requireNonNull(sync);
+                  }
+
+                  @AfterTemplate
+                  AbstractQueuedSynchronizer after(AbstractQueuedSynchronizer sync) {
+                    return sync;
+                  }
+                }
+                """));
+
+    expectTransforms(
+        enclosingNewClass,
+        forSourceString(
+            "Example",
+            """
+            import java.util.Objects;
+            import java.util.concurrent.locks.AbstractQueuedSynchronizer;
+
+            class Example {
+              AbstractQueuedSynchronizer.ConditionObject test(
+                  boolean cond, AbstractQueuedSynchronizer a, AbstractQueuedSynchronizer b) {
+                return Objects.requireNonNull(cond ? a : b).new ConditionObject();
+              }
+            }
+            """),
+        forSourceString(
+            "Example",
+            """
+            import java.util.Objects;
+            import java.util.concurrent.locks.AbstractQueuedSynchronizer;
+
+            class Example {
+              AbstractQueuedSynchronizer.ConditionObject test(
+                  boolean cond, AbstractQueuedSynchronizer a, AbstractQueuedSynchronizer b) {
+                return (cond ? a : b).new ConditionObject();
               }
             }
             """));
