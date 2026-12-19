@@ -19,7 +19,6 @@ package com.google.errorprone.bugpatterns;
 import static com.google.common.collect.ImmutableList.toImmutableList;
 import static com.google.errorprone.BugPattern.SeverityLevel.WARNING;
 import static com.google.errorprone.matchers.Description.NO_MATCH;
-import static com.google.errorprone.matchers.method.MethodMatchers.staticMethod;
 import static com.google.errorprone.util.ASTHelpers.getStartPosition;
 import static java.util.stream.Collectors.joining;
 
@@ -29,7 +28,6 @@ import com.google.errorprone.VisitorState;
 import com.google.errorprone.bugpatterns.BugChecker.MethodInvocationTreeMatcher;
 import com.google.errorprone.fixes.SuggestedFix;
 import com.google.errorprone.matchers.Description;
-import com.google.errorprone.matchers.Matcher;
 import com.google.errorprone.util.ErrorProneComment;
 import com.sun.source.tree.AssignmentTree;
 import com.sun.source.tree.BlockTree;
@@ -52,16 +50,12 @@ import java.util.List;
 public class AssertThrowsBlockToExpression extends BugChecker
     implements MethodInvocationTreeMatcher {
 
-  private static final Matcher<ExpressionTree> MATCHER =
-      staticMethod().onClass("org.junit.Assert").named("assertThrows");
-
   @Override
   public Description matchMethodInvocation(MethodInvocationTree tree, VisitorState state) {
-    if (!MATCHER.matches(tree, state)) {
-      return NO_MATCH;
-    }
-    if (!(tree.getArguments().getLast() instanceof LambdaExpressionTree lambdaExpressionTree
-        && lambdaExpressionTree.getBody() instanceof BlockTree blockTree)) {
+    LambdaExpressionTree lambdaExpressionTree =
+        AssertThrowsUtils.getAssertThrowsLambda(tree, state);
+    if (lambdaExpressionTree == null
+        || !(lambdaExpressionTree.getBody() instanceof BlockTree blockTree)) {
       return NO_MATCH;
     }
     List<? extends StatementTree> statements = blockTree.getStatements();
