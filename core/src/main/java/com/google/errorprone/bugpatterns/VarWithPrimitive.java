@@ -40,6 +40,9 @@ public final class VarWithPrimitive extends BugChecker implements VariableTreeMa
 
   @Override
   public Description matchVariable(VariableTree tree, VisitorState state) {
+    if (tree.getName().isEmpty()) {
+      return NO_MATCH;
+    }
     if (hasImplicitType(tree, state)) {
       Type type = getType(tree);
       if (type != null && type.isPrimitive()) {
