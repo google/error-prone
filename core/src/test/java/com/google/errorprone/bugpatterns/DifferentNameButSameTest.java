@@ -449,4 +449,366 @@ public final class DifferentNameButSameTest {
         .expectUnchanged()
         .doTest();
   }
+
+  @Test
+  public void recordComponent_implicitConstructor() {
+    helper
+        .addInputLines(
+            "Test.java",
+            """
+            package pkg;
+
+            import pkg.A.B;
+
+            record Test(A.B b) {
+              B current() {
+                return b;
+              }
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            package pkg;
+
+            import pkg.A.B;
+
+            record Test(B b) {
+              B current() {
+                return b;
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void recordComponent_compactConstructor() {
+    helper
+        .addInputLines(
+            "Test.java",
+            """
+            package pkg;
+
+            import java.util.Objects;
+            import pkg.A.B;
+
+            record Test(A.B b) {
+              Test {
+                Objects.requireNonNull(b);
+                A.B unused = b;
+              }
+
+              B current() {
+                return b;
+              }
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            package pkg;
+
+            import java.util.Objects;
+            import pkg.A.B;
+
+            record Test(B b) {
+              Test {
+                Objects.requireNonNull(b);
+                B unused = b;
+              }
+
+              B current() {
+                return b;
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void recordComponent_compactConstructor_annotated() {
+    helper
+        .addInputLines(
+            "Test.java",
+            """
+            package pkg;
+
+            import pkg.A.B;
+
+            record Test(@ClassAnnotation(A.B.class) B b) {
+              @ClassAnnotation(A.B.class)
+              Test {}
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            package pkg;
+
+            import pkg.A.B;
+
+            record Test(@ClassAnnotation(B.class) B b) {
+              @ClassAnnotation(B.class)
+              Test {}
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void recordComponent_explicitAccessor() {
+    helper
+        .addInputLines(
+            "Test.java",
+            """
+            package pkg;
+
+            import pkg.A.B;
+
+            record Test(A.B b) {
+              public B b() {
+                return b;
+              }
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            package pkg;
+
+            import pkg.A.B;
+
+            record Test(B b) {
+              public B b() {
+                return b;
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void recordComponent_typeArgument() {
+    helper
+        .addInputLines(
+            "Test.java",
+            """
+            package pkg;
+
+            import java.util.function.Supplier;
+            import pkg.A.B;
+
+            record Test(Supplier<A.B> b) {
+              B current() {
+                return b.get();
+              }
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            package pkg;
+
+            import java.util.function.Supplier;
+            import pkg.A.B;
+
+            record Test(Supplier<B> b) {
+              B current() {
+                return b.get();
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void recordComponent_typeUseAnnotation() {
+    helper
+        .addInputLines(
+            "Test.java",
+            """
+            package pkg;
+
+            import pkg.A.B;
+
+            record Test(A.@TypeUseAnnotation B b) {
+              Test {}
+
+              B current() {
+                return b;
+              }
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            package pkg;
+
+            import pkg.A.B;
+
+            record Test(@TypeUseAnnotation B b) {
+              Test {}
+
+              B current() {
+                return b;
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void recordComponent_typeUseAnnotation_implicitConstructor() {
+    helper
+        .addInputLines(
+            "Test.java",
+            """
+            package pkg;
+
+            import pkg.A.B;
+
+            record Test(A.@TypeUseAnnotation B b) {
+              B current() {
+                return b;
+              }
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            package pkg;
+
+            import pkg.A.B;
+
+            record Test(@TypeUseAnnotation B b) {
+              B current() {
+                return b;
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void recordComponent_typeUseAnnotation_kept() {
+    helper
+        .addInputLines(
+            "Test.java",
+            """
+            package pkg;
+
+            import pkg.A.B;
+
+            record Test(@TypeUseAnnotation B b) {
+              A.B current() {
+                return b;
+              }
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            package pkg;
+
+            import pkg.A.B;
+
+            record Test(@TypeUseAnnotation B b) {
+              B current() {
+                return b;
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void recordComponent_explicitCanonicalConstructor() {
+    helper
+        .addInputLines(
+            "Test.java",
+            """
+            package pkg;
+
+            import pkg.A.B;
+
+            record Test(A.B b) {
+              Test(B b) {
+                this.b = b;
+              }
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            package pkg;
+
+            import pkg.A.B;
+
+            record Test(B b) {
+              Test(B b) {
+                this.b = b;
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void recordComponent_explicitCanonicalConstructor_bothQualified() {
+    helper
+        .addInputLines(
+            "Test.java",
+            """
+            package pkg;
+
+            import pkg.A.B;
+
+            record Test(A.B b) {
+              Test(A.B b) {
+                this.b = b;
+              }
+
+              B current() {
+                return b;
+              }
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            package pkg;
+
+            import pkg.A.B;
+
+            record Test(B b) {
+              Test(B b) {
+                this.b = b;
+              }
+
+              B current() {
+                return b;
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void recordComponent_onlyQualified_noMatch() {
+    helper
+        .addInputLines(
+            "Test.java",
+            """
+            package pkg;
+
+            record Test(A.B b) {
+              A.B current() {
+                return b;
+              }
+            }
+            """)
+        .expectUnchanged()
+        .doTest();
+  }
 }
