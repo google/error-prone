@@ -53,6 +53,7 @@ import com.sun.source.tree.Tree;
 import com.sun.source.tree.VariableTree;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.TreePathScanner;
+import com.sun.tools.javac.code.Flags;
 import com.sun.tools.javac.code.Kinds.KindSelector;
 import com.sun.tools.javac.code.Symbol;
 import com.sun.tools.javac.code.Symbol.ClassSymbol;
@@ -86,6 +87,19 @@ public final class DifferentNameButSame extends BugChecker implements Compilatio
       @Override
       public Void visitCase(CaseTree caseTree, Void unused) {
         return null;
+      }
+
+      @Override
+      public Void visitVariable(VariableTree tree, Void unused) {
+        // javac copies record component types onto implicit and compact constructor parameters.
+        // Only the component itself has a source range we can replace.
+        var symbol = getSymbol(tree);
+        if (symbol != null
+            && (symbol.flags() & Flags.PARAMETER) != 0
+            && (symbol.flags() & Flags.GENERATED_MEMBER) != 0) {
+          return null;
+        }
+        return super.visitVariable(tree, null);
       }
 
       @Override

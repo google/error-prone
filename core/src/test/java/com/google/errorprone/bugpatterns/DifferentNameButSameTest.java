@@ -64,6 +64,70 @@ public final class DifferentNameButSameTest {
           .expectUnchanged();
 
   @Test
+  public void recordComponent() {
+    helper
+        .addInputLines(
+            "Test.java",
+            """
+            package pkg;
+
+            import java.lang.Thread.State;
+
+            record Test(Thread.State state) {
+              State current() {
+                return state;
+              }
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            package pkg;
+
+            import java.lang.Thread.State;
+
+            record Test(State state) {
+              State current() {
+                return state;
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void compactConstructor() {
+    helper
+        .addInputLines(
+            "Test.java",
+            """
+            package pkg;
+
+            import java.lang.Thread.State;
+
+            record Test(Thread.State state) {
+              Test {
+                State other = Thread.State.NEW;
+              }
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            package pkg;
+
+            import java.lang.Thread.State;
+
+            record Test(State state) {
+              Test {
+                State other = State.NEW;
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
   public void classReferredToInTwoWays_usesShorterName() {
     helper
         .addInputLines(
