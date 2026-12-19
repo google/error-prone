@@ -471,4 +471,39 @@ public final class VarWithPrimitiveTest {
         .expectUnchanged()
         .doTest();
   }
+
+  // TODO(kak): Stop flagging unnamed variables (see
+  // https://github.com/google/error-prone/issues/6524).
+  @Test
+  public void unnamedVariables() {
+    assume().that(Runtime.version().feature()).isAtLeast(22);
+    compilationHelper
+        .addSourceLines(
+            "Test.java",
+            """
+            import java.util.function.IntUnaryOperator;
+
+            class Test {
+              record Point(int x, int y) {}
+
+              int t(int[] values, Object o) {
+                // BUG: Diagnostic contains: VarWithPrimitive
+                var _ = Thread.interrupted();
+                // BUG: Diagnostic contains: VarWithPrimitive
+                IntUnaryOperator op = (var _) -> 0;
+                int n = op.applyAsInt(1);
+                // BUG: Diagnostic contains: VarWithPrimitive
+                for (var _ : values) {
+                  n++;
+                }
+                // BUG: Diagnostic contains: VarWithPrimitive
+                if (o instanceof Point(var _, int y)) {
+                  return n + y;
+                }
+                return n;
+              }
+            }
+            """)
+        .doTest();
+  }
 }
