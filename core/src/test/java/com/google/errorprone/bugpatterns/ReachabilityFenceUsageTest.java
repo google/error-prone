@@ -86,4 +86,84 @@ public final class ReachabilityFenceUsageTest {
             """)
         .doTest();
   }
+
+  @Test
+  public void positive_customStatic() {
+    compilationTestHelper
+        .addSourceLines(
+            "Test.java",
+            """
+            class Test {
+              static void reachabilityFence(Object o) {}
+
+              public void run() {
+                // BUG: Diagnostic contains:
+                reachabilityFence(this);
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void positive_customInstance() {
+    compilationTestHelper
+        .addSourceLines(
+            "Test.java",
+            """
+            class Test {
+              void reachabilityFence() {}
+
+              public void run() {
+                // BUG: Diagnostic contains:
+                reachabilityFence();
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void negative_customInFinally() {
+    compilationTestHelper
+        .addSourceLines(
+            "Test.java",
+            """
+            class Test {
+              static void reachabilityFence(Object o) {}
+
+              void reachabilityFence() {}
+
+              public void run() {
+                try {
+                } finally {
+                  reachabilityFence(this);
+                  reachabilityFence();
+                }
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void negative_insideReachabilityFenceMethod() {
+    compilationTestHelper
+        .addSourceLines(
+            "Test.java",
+            """
+            import java.lang.ref.Reference;
+
+            class Test {
+              static void reachabilityFence(Object o) {
+                Reference.reachabilityFence(o);
+              }
+
+              void reachabilityFence() {
+                reachabilityFence(this);
+              }
+            }
+            """)
+        .doTest();
+  }
 }

@@ -18,7 +18,7 @@ package com.google.errorprone.bugpatterns;
 
 import static com.google.errorprone.BugPattern.SeverityLevel.WARNING;
 import static com.google.errorprone.matchers.Description.NO_MATCH;
-import static com.google.errorprone.matchers.method.MethodMatchers.staticMethod;
+import static com.google.errorprone.matchers.method.MethodMatchers.anyMethod;
 
 import com.google.errorprone.BugPattern;
 import com.google.errorprone.VisitorState;
@@ -41,7 +41,7 @@ import java.util.Objects;
 public class ReachabilityFenceUsage extends BugChecker implements MethodInvocationTreeMatcher {
 
   private static final Matcher<ExpressionTree> FENCE_MATCHER =
-      staticMethod().onClass("java.lang.ref.Reference").named("reachabilityFence");
+      anyMethod().anyClass().named("reachabilityFence");
 
   @Override
   public Description matchMethodInvocation(MethodInvocationTree tree, VisitorState state) {
@@ -61,6 +61,9 @@ public class ReachabilityFenceUsage extends BugChecker implements MethodInvocati
           break OUTER;
         }
         case MethodTree methodTree -> {
+          if (methodTree.getName().contentEquals("reachabilityFence")) {
+            return NO_MATCH;
+          }
           break OUTER;
         }
         case LambdaExpressionTree lambdaExpressionTree -> {
