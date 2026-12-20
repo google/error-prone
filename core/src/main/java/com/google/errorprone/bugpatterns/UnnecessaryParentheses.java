@@ -64,6 +64,9 @@ public class UnnecessaryParentheses extends BugChecker
       }
       default -> {}
     }
+    if (!hasExplicitSource(tree, state)) {
+      return NO_MATCH;
+    }
     if (ASTHelpers.requiresParentheses(expression, state)) {
       return NO_MATCH;
     }
