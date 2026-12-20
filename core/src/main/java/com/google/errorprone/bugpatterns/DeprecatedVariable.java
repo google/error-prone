@@ -20,6 +20,7 @@ import static com.google.errorprone.BugPattern.SeverityLevel.WARNING;
 import static com.google.errorprone.matchers.Description.NO_MATCH;
 import static com.google.errorprone.util.ASTHelpers.getAnnotationWithSimpleName;
 import static com.google.errorprone.util.ASTHelpers.hasAnnotation;
+import static com.google.errorprone.util.ASTHelpers.isMandated;
 import static com.google.errorprone.util.AnnotationNames.DEPRECATED_ANNOTATION;
 
 import com.google.errorprone.BugPattern;
@@ -29,7 +30,6 @@ import com.google.errorprone.fixes.SuggestedFix;
 import com.google.errorprone.matchers.Description;
 import com.google.errorprone.util.ASTHelpers;
 import com.sun.source.tree.VariableTree;
-import com.sun.tools.javac.code.Flags;
 import com.sun.tools.javac.code.Symbol;
 import java.util.Optional;
 
@@ -50,7 +50,7 @@ public class DeprecatedVariable extends BugChecker implements VariableTreeMatche
         return NO_MATCH;
       }
     }
-    if ((sym.flags() & Flags.MANDATED) == Flags.MANDATED) {
+    if (isMandated(sym)) {
       // Don't match on synthetic variable declarations for record components
       return NO_MATCH;
     }

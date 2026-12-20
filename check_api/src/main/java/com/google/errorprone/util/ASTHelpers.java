@@ -771,18 +771,25 @@ public final class ASTHelpers {
     return (symbol.flags() & Flags.FINAL) == Flags.FINAL;
   }
 
-  /// Flag for record types, canonical record constructors and type members that are part of a
-  /// record's state vector. Can be replaced by `com.sun.tools.javac.code.Flags.RECORD` once the
-  /// minimum JDK version is 14.
-  private static final long RECORD_FLAG = 1L << 61;
-
   /// Returns whether the given [Symbol] is a record, a record's canonical constructor or a member
   /// that is part of a record's state vector.
   ///
   /// Health warning: some things are flagged within a compilation, but won't be flagged across
   /// compilation boundaries, like canonical constructors.
   public static boolean isRecord(Symbol symbol) {
-    return (symbol.flags() & RECORD_FLAG) == RECORD_FLAG;
+    return (symbol.flags() & Flags.RECORD) == Flags.RECORD;
+  }
+
+  /// Returns true if the given tree is a compact record constructor.
+  public static boolean isCompactRecordConstructor(MethodTree tree) {
+    return tree instanceof JCMethodDecl jcMethodDecl
+        && (jcMethodDecl.mods.flags & Flags.COMPACT_RECORD_CONSTRUCTOR) != 0;
+  }
+
+  /// Returns true if the given symbol is mandated (JLS §13.1), such as an implicit parameter of a
+  /// compact record constructor.
+  public static boolean isMandated(Symbol symbol) {
+    return (symbol.flags() & Flags.MANDATED) != 0;
   }
 
   /// Finds the canonical constructor on a record.

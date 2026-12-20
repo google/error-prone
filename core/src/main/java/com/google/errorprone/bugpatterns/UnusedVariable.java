@@ -38,6 +38,7 @@ import static com.google.errorprone.util.ASTHelpers.getType;
 import static com.google.errorprone.util.ASTHelpers.hasAnnotation;
 import static com.google.errorprone.util.ASTHelpers.hasExplicitSource;
 import static com.google.errorprone.util.ASTHelpers.isAbstract;
+import static com.google.errorprone.util.ASTHelpers.isRecord;
 import static com.google.errorprone.util.ASTHelpers.isStatic;
 import static com.google.errorprone.util.ASTHelpers.isSubtype;
 import static com.google.errorprone.util.AnnotationNames.AFTER_TEMPLATE_ANNOTATION;
@@ -753,7 +754,7 @@ public final class UnusedVariable extends BugChecker implements CompilationUnitT
           // to contain usage in that case, but parameter is always used implicitly
           // For compact canonical constructor parameters don't have record flag so need to
           // check constructor flags (`symbol.owner`) instead
-          if (hasRecordFlag(symbol.owner)) {
+          if (isRecord(symbol.owner)) {
             return;
           }
           unusedElements.put(symbol, getCurrentPath());
@@ -787,16 +788,10 @@ public final class UnusedVariable extends BugChecker implements CompilationUnitT
           && ASTHelpers.hasDirectAnnotationWithSimpleName(variableTree, "Inject")) {
         return true;
       }
-      if (hasRecordFlag(symbol)) {
+      if (isRecord(symbol)) {
         return false;
       }
       return canBeRemoved(symbol) && !SPECIAL_FIELDS.contains(symbol.getSimpleName().toString());
-    }
-
-    private static final long RECORD_FLAG = 1L << 61;
-
-    private boolean hasRecordFlag(Symbol symbol) {
-      return (symbol.flags() & RECORD_FLAG) == RECORD_FLAG;
     }
 
     /// Returns whether `sym` can be removed without updating call sites in other files.

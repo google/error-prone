@@ -17,6 +17,7 @@
 package com.google.errorprone.bugpatterns;
 
 import static com.google.errorprone.BugPattern.SeverityLevel.ERROR;
+import static com.google.errorprone.util.ASTHelpers.isCompactRecordConstructor;
 
 import com.google.errorprone.BugPattern;
 import com.google.errorprone.VisitorState;
@@ -29,7 +30,6 @@ import com.sun.source.tree.IdentifierTree;
 import com.sun.source.tree.LambdaExpressionTree;
 import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.MethodTree;
-import com.sun.tools.javac.code.Flags;
 import com.sun.tools.javac.code.Symbol.ClassSymbol;
 import com.sun.tools.javac.code.Symbol.MethodSymbol;
 import com.sun.tools.javac.code.Symbol.RecordComponent;
@@ -57,12 +57,12 @@ public final class RecordAccessorInCompactConstructor extends BugChecker
   @Override
   public Description matchMethodInvocation(MethodInvocationTree tree, VisitorState state) {
     MethodTree enclosingMethod = ASTHelpers.findEnclosingNode(state.getPath(), MethodTree.class);
-    if (enclosingMethod == null) {
+    if (enclosingMethod == null || !isCompactRecordConstructor(enclosingMethod)) {
       return Description.NO_MATCH;
     }
 
     MethodSymbol methodSym = ASTHelpers.getSymbol(enclosingMethod);
-    if (methodSym == null || (methodSym.flags() & Flags.COMPACT_RECORD_CONSTRUCTOR) == 0) {
+    if (methodSym == null) {
       return Description.NO_MATCH;
     }
 

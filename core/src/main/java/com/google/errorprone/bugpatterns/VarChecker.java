@@ -20,6 +20,7 @@ import static com.google.errorprone.BugPattern.SeverityLevel.WARNING;
 import static com.google.errorprone.util.ASTHelpers.getAnnotationWithSimpleName;
 import static com.google.errorprone.util.ASTHelpers.hasAnnotation;
 import static com.google.errorprone.util.ASTHelpers.isConsideredFinal;
+import static com.google.errorprone.util.ASTHelpers.isMandated;
 import static com.google.errorprone.util.AnnotationNames.VAR_ANNOTATION;
 
 import com.google.errorprone.BugPattern;
@@ -72,7 +73,7 @@ public class VarChecker extends BugChecker implements VariableTreeMatcher {
     if (TreeInfo.isReceiverParam((JCTree) tree)) {
       return Description.NO_MATCH;
     }
-    if ((sym.flags() & Flags.MANDATED) != 0) {
+    if (isMandated(sym)) {
       // Compact record constructor parameters are implicit; annotating the record component with
       // @Var also annotates the final backing field and triggers IncompatibleModifiers.
       return Description.NO_MATCH;

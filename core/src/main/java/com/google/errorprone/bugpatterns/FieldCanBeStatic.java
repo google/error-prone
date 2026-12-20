@@ -28,6 +28,7 @@ import static com.google.errorprone.util.ASTHelpers.enclosingClass;
 import static com.google.errorprone.util.ASTHelpers.getStartPosition;
 import static com.google.errorprone.util.ASTHelpers.getSymbol;
 import static com.google.errorprone.util.ASTHelpers.getType;
+import static com.google.errorprone.util.ASTHelpers.isRecord;
 import static javax.lang.model.element.ElementKind.FIELD;
 import static javax.lang.model.element.Modifier.FINAL;
 import static javax.lang.model.element.Modifier.STATIC;
@@ -97,7 +98,7 @@ public final class FieldCanBeStatic extends BugChecker implements VariableTreeMa
         || !tree.getModifiers().getFlags().contains(FINAL)
         || symbol.isStatic()
         || !symbol.getKind().equals(FIELD)
-        || (symbol.flags() & RECORD_FLAG) == RECORD_FLAG) {
+        || isRecord(symbol)) {
       return NO_MATCH;
     }
     ClassSymbol enclClass = enclosingClass(symbol);
@@ -127,8 +128,6 @@ public final class FieldCanBeStatic extends BugChecker implements VariableTreeMa
             addModifiers(tree, state, STATIC).orElse(SuggestedFix.emptyFix()));
     return describeMatch(tree, fix);
   }
-
-  private static final long RECORD_FLAG = 1L << 61;
 
   /// Renames the variable, clobbering any qualifying (like `this.`). This is a tad unsafe, but we
   /// need to somehow remove any qualification with an instance.

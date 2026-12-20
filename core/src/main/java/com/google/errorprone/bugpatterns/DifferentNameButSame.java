@@ -24,6 +24,7 @@ import static com.google.errorprone.matchers.Matchers.annotations;
 import static com.google.errorprone.util.ASTHelpers.getStartPosition;
 import static com.google.errorprone.util.ASTHelpers.getSymbol;
 import static com.google.errorprone.util.ASTHelpers.hasExplicitSource;
+import static com.google.errorprone.util.ASTHelpers.isCompactRecordConstructor;
 import static com.google.errorprone.util.ASTHelpers.isGeneratedConstructor;
 import static com.google.errorprone.util.FindIdentifiers.findIdent;
 import static com.google.errorprone.util.MoreAnnotations.isTypeAnnotation;
@@ -54,7 +55,6 @@ import com.sun.source.tree.Tree;
 import com.sun.source.tree.VariableTree;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.TreePathScanner;
-import com.sun.tools.javac.code.Flags;
 import com.sun.tools.javac.code.Kinds.KindSelector;
 import com.sun.tools.javac.code.Symbol;
 import com.sun.tools.javac.code.Symbol.ClassSymbol;
@@ -95,7 +95,7 @@ public final class DifferentNameButSame extends BugChecker implements Compilatio
         if (isGeneratedConstructor(methodTree)) {
           return null;
         }
-        if ((getSymbol(methodTree).flags() & Flags.COMPACT_RECORD_CONSTRUCTOR) != 0) {
+        if (isCompactRecordConstructor(methodTree)) {
           // Compact constructor parameters are synthesized from the record header; skip them so
           // their copied type trees aren't treated as separate occurrences.
           scan(methodTree.getModifiers(), null);

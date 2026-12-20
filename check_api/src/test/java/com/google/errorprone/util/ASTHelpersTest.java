@@ -27,6 +27,9 @@ import static com.google.errorprone.util.ASTHelpers.getStartPosition;
 import static com.google.errorprone.util.ASTHelpers.getSymbol;
 import static com.google.errorprone.util.ASTHelpers.hasAnnotation;
 import static com.google.errorprone.util.ASTHelpers.isCanonicalRecordConstructor;
+import static com.google.errorprone.util.ASTHelpers.isCompactRecordConstructor;
+import static com.google.errorprone.util.ASTHelpers.isGeneratedConstructor;
+import static com.google.errorprone.util.ASTHelpers.isMandated;
 import static java.lang.annotation.ElementType.FIELD;
 import static java.lang.annotation.ElementType.LOCAL_VARIABLE;
 import static java.lang.annotation.ElementType.METHOD;
@@ -2558,5 +2561,71 @@ class Test {
         };
     tests.add(scanner);
     assertCompiles(scanner);
+  }
+
+  @Test
+  public void recordConstructorAndParameterPredicates() {
+    writeFile(
+        "Test.java",
+        """
+        class Test {
+          record Implicit(int a) {}
+
+          record Compact(int b) {
+            Compact {
+              int local = b;
+            }
+
+            Compact(String s) {
+              this(s.length());
+            }
+          }
+
+          record Explicit(int c) {
+            Explicit(int c) {
+              this.c = c;
+            }
+          }
+
+          void method(int d) {}
+        }
+        """);
+
+    List<String> compactConstructors = new ArrayList<>();
+    List<String> mandatedVars = new ArrayList<>();
+    TestScanner scanner =
+        new TestScanner() {
+          @Override
+          public Void visitMethod(MethodTree tree, VisitorState state) {
+            MethodSymbol sym = getSymbol(tree);
+            String label =
+                sym.owner.getSimpleName()
+                    + "."
+                    + sym.getSimpleName()
+                    + "("
+                    + tree.getParameters().size()
+                    + (isGeneratedConstructor(tree) ? ":generated" : "")
+                    + ")";
+            if (isCompactRecordConstructor(tree)) {
+              compactConstructors.add(label);
+            }
+            return super.visitMethod(tree, state);
+          }
+
+          @Override
+          public Void visitVariable(VariableTree tree, VisitorState state) {
+            Symbol sym = getSymbol(tree);
+            String label = sym.owner.getSimpleName() + "." + sym.getKind() + ":" + tree.getName();
+            if (isMandated(sym)) {
+              mandatedVars.add(label);
+            }
+            setAssertionsComplete();
+            return super.visitVariable(tree, state);
+          }
+        };
+    tests.add(scanner);
+    assertCompiles(scanner);
+    assertThat(compactConstructors).containsExactly("Compact.<init>(1)");
+    assertThat(mandatedVars).containsExactly("<init>.PARAMETER:b");
   }
 }

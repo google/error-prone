@@ -23,6 +23,7 @@ import static com.google.errorprone.util.ASTHelpers.findClass;
 import static com.google.errorprone.util.ASTHelpers.getSymbol;
 import static com.google.errorprone.util.ASTHelpers.getType;
 import static com.google.errorprone.util.ASTHelpers.hasAnnotation;
+import static com.google.errorprone.util.ASTHelpers.isCompactRecordConstructor;
 import static com.google.errorprone.util.ASTHelpers.isStatic;
 import static com.google.errorprone.util.ASTHelpers.stripParentheses;
 import static com.google.errorprone.util.AnnotationNames.LAZY_INIT_ANNOTATION;
@@ -53,10 +54,8 @@ import com.sun.source.tree.StatementTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.VariableTree;
 import com.sun.source.util.TreeScanner;
-import com.sun.tools.javac.code.Flags;
 import com.sun.tools.javac.code.Symbol;
 import com.sun.tools.javac.code.Symbol.ClassSymbol;
-import com.sun.tools.javac.code.Symbol.MethodSymbol;
 import com.sun.tools.javac.code.Symbol.TypeVariableSymbol;
 import com.sun.tools.javac.code.Symbol.VarSymbol;
 import com.sun.tools.javac.code.Type;
@@ -466,8 +465,7 @@ public final class ImmutableAnalysis {
       if (member instanceof MethodTree method
           && method.getReturnType() == null
           && method.getBody() != null) {
-        MethodSymbol methodSym = getSymbol(method);
-        if (methodSym != null && (methodSym.flags() & Flags.COMPACT_RECORD_CONSTRUCTOR) != 0) {
+        if (isCompactRecordConstructor(method)) {
           if (!isCompactConstructorAssigningImmutableCollection(method, var, immutableTyParams)) {
             return false;
           }
