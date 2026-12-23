@@ -46,6 +46,7 @@ import com.sun.source.tree.VariableTree;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.TreePathScanner;
 import com.sun.tools.javac.code.Symbol;
+import com.sun.tools.javac.code.Symbol.ClassSymbol;
 import com.sun.tools.javac.code.Symbol.VarSymbol;
 import java.lang.annotation.ElementType;
 import java.util.Collection;
@@ -276,7 +277,7 @@ public final class FieldCanBeLocal extends BugChecker implements CompilationUnit
           }
         }
       }
-      // Strip "this." off any uses of the field.
+      // Strip "this." (or the class name, for static fields) off any uses of the field.
       for (TreePath usagePath : uses.get(varSymbol)) {
         var usage = usagePath.getLeaf();
         if (deletedTrees.contains(usage)
@@ -288,7 +289,7 @@ public final class FieldCanBeLocal extends BugChecker implements CompilationUnit
         if (!(selected instanceof IdentifierTree ident)) {
           continue;
         }
-        if (ident.getName().contentEquals("this")) {
+        if (ident.getName().contentEquals("this") || getSymbol(ident) instanceof ClassSymbol) {
           fix.replace(getStartPosition(ident), state.getEndPosition(ident) + 1, "");
         }
       }
