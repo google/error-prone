@@ -718,10 +718,6 @@ class Test {
             """
             import static org.junit.Assert.assertThrows;
 
-            import java.util.ArrayList;
-            import java.util.List;
-            import java.util.function.Supplier;
-
             class Test {
               void f() {
                 Foo.Builder builder = Foo.builder();
@@ -738,8 +734,6 @@ class Test {
             """
             import static org.junit.Assert.assertThrows;
 
-            import java.util.ArrayList;
-            import java.util.List;
             import java.util.function.Supplier;
 
             class Test {
@@ -1173,6 +1167,170 @@ class Test {
               abstract void doSomething(String s);
 
               abstract String getString();
+            }
+            """)
+        .doTest();
+  }
+
+  private BugCheckerRefactoringTestHelper junit5CompilationHelper() {
+    return compilationHelper
+        .addInputLines(
+            "org/junit/jupiter/api/function/Executable.java",
+            """
+            package org.junit.jupiter.api.function;
+
+            @FunctionalInterface
+            public interface Executable {
+              void execute() throws Throwable;
+            }
+            """)
+        .expectUnchanged()
+        .addInputLines(
+            "org/junit/jupiter/api/Assertions.java",
+            """
+            package org.junit.jupiter.api;
+
+            import java.util.function.Supplier;
+            import org.junit.jupiter.api.function.Executable;
+
+            public class Assertions {
+              public static <T extends Throwable> T assertThrows(Class<T> expectedType, Executable executable) {
+                return null;
+              }
+
+              public static <T extends Throwable> T assertThrows(
+                  Class<T> expectedType, Executable executable, String message) {
+                return null;
+              }
+
+              public static <T extends Throwable> T assertThrows(
+                  Class<T> expectedType, Executable executable, Supplier<String> messageSupplier) {
+                return null;
+              }
+
+              public static <T extends Throwable> T assertThrowsExactly(
+                  Class<T> expectedType, Executable executable) {
+                return null;
+              }
+
+              public static <T extends Throwable> T assertThrowsExactly(
+                  Class<T> expectedType, Executable executable, String message) {
+                return null;
+              }
+
+              public static <T extends Throwable> T assertThrowsExactly(
+                  Class<T> expectedType, Executable executable, Supplier<String> messageSupplier) {
+                return null;
+              }
+            }
+            """)
+        .expectUnchanged();
+  }
+
+  @Test
+  public void junit5() {
+    junit5CompilationHelper()
+        .addInputLines(
+            "Test.java",
+            """
+            import static org.junit.jupiter.api.Assertions.assertThrows;
+            import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
+
+            class Test {
+              void f() {
+                assertThrows(
+                    IllegalStateException.class,
+                    () -> {
+                      Foo.builder().setBar(new Bar());
+                    });
+                assertThrows(IllegalStateException.class, () -> Foo.builder().setBar(new Bar()), "message");
+                assertThrows(
+                    IllegalStateException.class,
+                    () -> Foo.builder().setBar(new Bar()),
+                    () -> new Bar().toString());
+                assertThrowsExactly(IllegalStateException.class, () -> Foo.builder().setBar(new Bar()));
+                assertThrowsExactly(
+                    IllegalStateException.class, () -> Foo.builder().setBar(new Bar()), "message");
+                assertThrowsExactly(
+                    IllegalStateException.class, () -> Foo.builder().setBar(new Bar()), () -> "message");
+              }
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            import static org.junit.jupiter.api.Assertions.assertThrows;
+            import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
+
+            class Test {
+              void f() {
+                Foo.Builder builder = Foo.builder();
+                Bar bar = new Bar();
+                assertThrows(IllegalStateException.class, () -> builder.setBar(bar));
+                Foo.Builder builder2 = Foo.builder();
+                Bar bar2 = new Bar();
+                assertThrows(IllegalStateException.class, () -> builder2.setBar(bar2), "message");
+                Foo.Builder builder3 = Foo.builder();
+                Bar bar3 = new Bar();
+                assertThrows(
+                    IllegalStateException.class, () -> builder3.setBar(bar3), () -> new Bar().toString());
+                Foo.Builder builder4 = Foo.builder();
+                Bar bar4 = new Bar();
+                assertThrowsExactly(IllegalStateException.class, () -> builder4.setBar(bar4));
+                Foo.Builder builder5 = Foo.builder();
+                Bar bar5 = new Bar();
+                assertThrowsExactly(IllegalStateException.class, () -> builder5.setBar(bar5), "message");
+                Foo.Builder builder6 = Foo.builder();
+                Bar bar6 = new Bar();
+                assertThrowsExactly(IllegalStateException.class, () -> builder6.setBar(bar6), () -> "message");
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void junit5_checkedException() {
+    junit5CompilationHelper()
+        .addInputLines(
+            "Test.java",
+            """
+            import static org.junit.jupiter.api.Assertions.assertThrows;
+            import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
+
+            import java.io.IOException;
+
+            class Test {
+              void noHoist(Helper helper) {
+                assertThrows(IOException.class, () -> helper.consume(Helper.onlyUnchecked()), "message");
+                assertThrowsExactly(
+                    IOException.class, () -> helper.consume(Helper.onlyUnchecked()), () -> "message");
+              }
+
+              void hoist(Helper helper) {
+                assertThrowsExactly(IOException.class, () -> helper.consume(Helper.checked()), "message");
+              }
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            import static org.junit.jupiter.api.Assertions.assertThrows;
+            import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
+
+            import java.io.IOException;
+
+            class Test {
+              void noHoist(Helper helper) {
+                assertThrows(IOException.class, () -> helper.consume(Helper.onlyUnchecked()), "message");
+                assertThrowsExactly(
+                    IOException.class, () -> helper.consume(Helper.onlyUnchecked()), () -> "message");
+              }
+
+              void hoist(Helper helper) throws Exception {
+                int i = Helper.checked();
+                assertThrowsExactly(IOException.class, () -> helper.consume(i), "message");
+              }
             }
             """)
         .doTest();

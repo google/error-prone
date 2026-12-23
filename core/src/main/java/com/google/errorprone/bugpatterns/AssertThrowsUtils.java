@@ -19,6 +19,7 @@ package com.google.errorprone.bugpatterns;
 import static com.google.common.collect.ImmutableList.toImmutableList;
 import static com.google.common.collect.Iterables.getLast;
 import static com.google.errorprone.fixes.SuggestedFixes.renameVariableUsages;
+import static com.google.errorprone.matchers.method.MethodMatchers.staticMethod;
 import static com.google.errorprone.util.ASTHelpers.getStartPosition;
 import static com.google.errorprone.util.ASTHelpers.getSymbol;
 import static java.util.stream.Collectors.joining;
@@ -29,12 +30,15 @@ import com.google.errorprone.VisitorState;
 import com.google.errorprone.fixes.Fix;
 import com.google.errorprone.fixes.SuggestedFix;
 import com.google.errorprone.fixes.SuggestedFixes.VariableNamer;
+import com.google.errorprone.matchers.Matcher;
 import com.google.errorprone.util.ErrorProneComment;
 import com.sun.source.tree.AssignmentTree;
 import com.sun.source.tree.CatchTree;
 import com.sun.source.tree.ExpressionStatementTree;
 import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.IdentifierTree;
+import com.sun.source.tree.LambdaExpressionTree;
+import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.StatementTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.TryTree;
@@ -43,10 +47,34 @@ import com.sun.source.util.TreeScanner;
 import com.sun.tools.javac.code.Symbol.VarSymbol;
 import java.util.List;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 
-/// Utility methods for refactoring try-fail pattern to assertThrows, which is preferred. Used by
-/// [TryFailRefactoring] and [MissingFail].
+/// Utility methods for checks and refactorings involving `assertThrows`.
 public final class AssertThrowsUtils {
+
+  private static final Matcher<ExpressionTree> JUNIT4_ASSERT_THROWS =
+      staticMethod().onClass("org.junit.Assert").named("assertThrows");
+
+  private static final Matcher<ExpressionTree> JUNIT5_ASSERT_THROWS =
+      staticMethod()
+          .onClass("org.junit.jupiter.api.Assertions")
+          .namedAnyOf("assertThrows", "assertThrowsExactly");
+
+  /// Returns the lambda argument passed to a JUnit 4 `Assert.assertThrows` or JUnit 5
+  /// `Assertions.assertThrows` / `assertThrowsExactly` call, or `null` if `tree` does not match or
+  /// its executable argument is not a [LambdaExpressionTree].
+  static @Nullable LambdaExpressionTree findAssertThrowsLambda(
+      MethodInvocationTree tree, VisitorState state) {
+    ExpressionTree arg;
+    if (JUNIT4_ASSERT_THROWS.matches(tree, state)) {
+      arg = getLast(tree.getArguments());
+    } else if (JUNIT5_ASSERT_THROWS.matches(tree, state)) {
+      arg = tree.getArguments().get(1);
+    } else {
+      return null;
+    }
+    return arg instanceof LambdaExpressionTree lambda ? lambda : null;
+  }
 
   /// Transforms a try-catch block in the try-fail pattern into a call to JUnit's `assertThrows`,
   /// inserting the behavior of the `try` block into a lambda parameter, and assigning the thrown

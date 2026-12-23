@@ -77,9 +77,6 @@ import org.jspecify.annotations.Nullable;
 @BugPattern(summary = "Minimize the amount of logic in assertThrows", severity = WARNING)
 public class AssertThrowsMinimizer extends BugChecker implements MethodTreeMatcher {
 
-  private static final Matcher<ExpressionTree> MATCHER =
-      anyOf(staticMethod().onClass("org.junit.Assert").named("assertThrows"));
-
   private final ConstantExpressions constantExpressions;
   private final boolean useVarType;
 
@@ -111,15 +108,13 @@ public class AssertThrowsMinimizer extends BugChecker implements MethodTreeMatch
 
   private Optional<AssertThrows> matchMethodInvocation(
       MethodInvocationTree tree, VisitorState state) {
-    if (!MATCHER.matches(tree, state)) {
+    LambdaExpressionTree lambdaExpressionTree = findLambda(tree, state);
+    if (lambdaExpressionTree == null) {
       return Optional.empty();
     }
     if (!(state.getPath().getParentPath().getLeaf() instanceof StatementTree parent)) {
       // We need a scope to declare variables in, assertThrows is usually an expression statement or
       // a variable initializer
-      return Optional.empty();
-    }
-    if (!(tree.getArguments().getLast() instanceof LambdaExpressionTree lambdaExpressionTree)) {
       return Optional.empty();
     }
     Type exceptionType = getExceptionType(tree, state);
@@ -334,6 +329,11 @@ public class AssertThrowsMinimizer extends BugChecker implements MethodTreeMatch
     // Hoist implementations that could throw in constructors or class initializers (in static
     // blocks or field initializers)
     return !tree.getClassBody().getMembers().stream().allMatch(m -> m instanceof MethodTree);
+  }
+
+  private static @Nullable LambdaExpressionTree findLambda(
+      MethodInvocationTree tree, VisitorState state) {
+    return AssertThrowsUtils.findAssertThrowsLambda(tree, state);
   }
 
   private static @Nullable Type getExceptionType(MethodInvocationTree tree, VisitorState state) {
