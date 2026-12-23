@@ -104,7 +104,13 @@ public class DeadException extends BugChecker implements NewClassTreeMatcher {
       if (enclosing instanceof BlockTree blockTree) {
         return blockTree.getStatements();
       } else if (enclosing instanceof CaseTree caseTree) {
-        return caseTree.getStatements();
+        // The statements of an arrow-style case are null; the single statement is its body.
+        if (caseTree.getStatements() != null) {
+          return caseTree.getStatements();
+        }
+        return caseTree.getBody() instanceof StatementTree body
+            ? ImmutableList.of(body)
+            : ImmutableList.of();
       } else {
         // findEnclosing given two types must return something of one of those types
         throw new IllegalStateException("enclosing tree not a BlockTree or CaseTree");
