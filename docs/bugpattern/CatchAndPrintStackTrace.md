@@ -1,6 +1,10 @@
 Discarding an exception after calling `printStackTrace` should usually be
 avoided.
 
+This check reports only when the catch block consists of a single expression
+statement that calls the no-argument `printStackTrace` method. A catch block
+that calls `printStackTrace` along with another statement is not reported.
+
 ```java
 try {
   // ...
