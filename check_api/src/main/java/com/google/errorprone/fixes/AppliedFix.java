@@ -18,6 +18,7 @@ package com.google.errorprone.fixes;
 
 import static com.google.common.base.Preconditions.checkArgument;
 
+import com.google.common.base.CharMatcher;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Range;
 import java.util.ArrayList;
@@ -80,8 +81,18 @@ public record AppliedFix(String snippet, boolean isRemoveLine) {
     }
     String replaced =
         applyReplacements(sourceSequence.subSequence(startOffset, endOffset), shiftedReplacements);
-    // Find the changed line containing the first edit
-    return firstEditedLine(replaced, shiftedReplacements.getFirst());
+    Replacement shiftedFirstEdit = shiftedReplacements.getFirst();
+    int previewPosition = shiftedFirstEdit.startPosition();
+    String snippet = firstEditedLine(replaced, previewPosition);
+    if (snippet.isEmpty() && shiftedFirstEdit.length() == 0) {
+      // The first edit may insert code after one or more blank lines.
+      int firstNonWhitespace =
+          CharMatcher.whitespace().negate().indexIn(shiftedFirstEdit.replaceWith());
+      if (firstNonWhitespace > 0) {
+        return firstEditedLine(replaced, previewPosition + firstNonWhitespace);
+      }
+    }
+    return snippet;
   }
 
   public static String applyReplacements(
@@ -123,11 +134,11 @@ public record AppliedFix(String snippet, boolean isRemoveLine) {
   /// \n characters". We don't handle \r\n specially, because the strings that javac provides to
   /// Error Prone have already been transformed from platform line endings to newlines (and even if
   /// it didn't, the dangling \r characters would be handled by a trim() call).
-  private static String firstEditedLine(String content, Replacement firstEdit) {
+  private static String firstEditedLine(String content, int position) {
     // We subtract 1 here because we want to find the first newline *before* the edit, not one
     // at its beginning.
-    int startOfFirstEditedLine = content.lastIndexOf("\n", firstEdit.startPosition() - 1);
-    int endOfFirstEditedLine = content.indexOf("\n", firstEdit.startPosition());
+    int startOfFirstEditedLine = content.lastIndexOf("\n", position - 1);
+    int endOfFirstEditedLine = content.indexOf("\n", position);
     if (startOfFirstEditedLine == -1) {
       startOfFirstEditedLine = 0; // Change to start of file with no preceding newline
     }
