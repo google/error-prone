@@ -48,6 +48,7 @@ import com.sun.source.tree.VariableTree;
 import com.sun.source.util.TreePath;
 import com.sun.tools.javac.code.Symbol;
 import com.sun.tools.javac.code.Symbol.PackageSymbol;
+import com.sun.tools.javac.util.Position;
 import java.util.Set;
 import javax.inject.Inject;
 import javax.lang.model.element.Name;
@@ -244,7 +245,12 @@ public class BadImport extends BugChecker implements ImportTreeMatcher {
               return null;
             }
             Symbol nodeSymbol = getSymbol(node);
-            if (symbols.contains(nodeSymbol) && !isSuppressed(node, state)) {
+            if (symbols.contains(nodeSymbol)
+                && !isSuppressed(node, state)
+                // Skip trees that javac synthesizes, e.g. the parameters of a record's canonical
+                // constructor, which are copies of the record components without end positions.
+                // The component itself is fixed where it appears in the source.
+                && state.getEndPosition(node) != Position.NOPOS) {
               if (!(getCurrentPath().getParentPath().getLeaf() instanceof CaseTree)) {
                 builder.prefixWith(node, enclosingReplacement);
                 moveTypeAnnotations(node);
