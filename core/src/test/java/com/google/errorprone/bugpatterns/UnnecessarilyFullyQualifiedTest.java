@@ -31,6 +31,51 @@ public final class UnnecessarilyFullyQualifiedTest {
       CompilationTestHelper.newInstance(UnnecessarilyFullyQualified.class, getClass());
 
   @Test
+  public void generatedClass_notReported() {
+    compilationHelper
+        .addSourceLines(
+            "Test.java",
+            """
+            import javax.annotation.processing.Generated;
+
+            @Generated("some-tool")
+            interface Test {
+              java.util.List foo();
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void generatedClass_jakarta_notReported() {
+    compilationHelper
+        .addSourceLines(
+            "jakarta/annotation/Generated.java",
+            """
+            package jakarta.annotation;
+
+            import java.lang.annotation.Retention;
+            import java.lang.annotation.RetentionPolicy;
+
+            @Retention(RetentionPolicy.SOURCE)
+            public @interface Generated {
+              String[] value();
+            }
+            """)
+        .addSourceLines(
+            "Test.java",
+            """
+            import jakarta.annotation.Generated;
+
+            @Generated("some-tool")
+            interface Test {
+              java.util.List foo();
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
   public void singleUse() {
     helper
         .addInputLines(
