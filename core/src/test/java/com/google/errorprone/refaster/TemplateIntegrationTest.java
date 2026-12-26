@@ -1449,4 +1449,99 @@ public class TemplateIntegrationTest extends CompilerBasedTest {
             }
             """));
   }
+
+  @Test
+  public void typeVariableBoundReferencesCapturedType() throws IOException {
+    CodeTransformer transformer =
+        extractRefasterRule(
+            forSourceString(
+                "ListIsEmptyTemplate",
+                """
+                import com.google.errorprone.refaster.annotation.AfterTemplate;
+                import com.google.errorprone.refaster.annotation.BeforeTemplate;
+                import java.util.List;
+
+                public class ListIsEmptyTemplate<E, L extends List<E>> {
+                  @BeforeTemplate
+                  boolean before(L list) {
+                    return list.size() == 0;
+                  }
+
+                  @AfterTemplate
+                  boolean after(L list) {
+                    return list.isEmpty();
+                  }
+                }
+                """));
+
+    expectTransforms(
+        transformer,
+        forSourceString(
+            "Example",
+            """
+            import java.util.List;
+
+            class Example {
+              boolean test(List<?> list) {
+                return list.size() == 0;
+              }
+            }
+            """),
+        forSourceString(
+            "Example",
+            """
+            import java.util.List;
+
+            class Example {
+              boolean test(List<?> list) {
+                return list.isEmpty();
+              }
+            }
+            """));
+  }
+
+  @Test
+  public void unconstrainedTypeVariablesWithMutuallyDependentBounds() throws IOException {
+    CodeTransformer transformer =
+        extractRefasterRule(
+            forSourceString(
+                "IsEmptyTemplate",
+                """
+                import com.google.errorprone.refaster.annotation.AfterTemplate;
+                import com.google.errorprone.refaster.annotation.BeforeTemplate;
+
+                public class IsEmptyTemplate<A extends Comparable<B>, B extends Comparable<A>> {
+                  @BeforeTemplate
+                  boolean before(String s) {
+                    return s.length() == 0;
+                  }
+
+                  @AfterTemplate
+                  boolean after(String s) {
+                    return s.isEmpty();
+                  }
+                }
+                """));
+
+    expectTransforms(
+        transformer,
+        forSourceString(
+            "Example",
+            """
+            class Example {
+              boolean test(String s) {
+                return s.length() == 0;
+              }
+            }
+            """),
+        forSourceString(
+            "Example",
+            """
+            class Example {
+              boolean test(String s) {
+                return s.isEmpty();
+              }
+            }
+            """));
+  }
 }
