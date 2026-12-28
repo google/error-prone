@@ -37,6 +37,7 @@ public class SystemOutTest {
             "Test.java",
             """
             import java.io.PrintStream;
+            import java.util.function.Consumer;
 
             class Test {
               void f() {
@@ -51,7 +52,13 @@ public class SystemOutTest {
                 // BUG: Diagnostic contains: SystemOut
                 Thread.dumpStack();
                 // BUG: Diagnostic contains: SystemOut
+                Runnable r1 = Thread::dumpStack;
+                // BUG: Diagnostic contains: SystemOut
                 new Exception().printStackTrace();
+                // BUG: Diagnostic contains: SystemOut
+                Consumer<Throwable> c = Throwable::printStackTrace;
+                // BUG: Diagnostic contains: SystemOut
+                Runnable r2 = new Exception()::printStackTrace;
               }
 
               private void p(PrintStream ps) {}
@@ -67,6 +74,8 @@ public class SystemOutTest {
         .addSourceLines(
             "Test.java",
             """
+            import java.util.List;
+
             class Test {
               void main() {
                 // BUG: Diagnostic contains: SystemOut
@@ -75,6 +84,9 @@ public class SystemOutTest {
                 IO.println();
                 // BUG: Diagnostic contains: SystemOut
                 IO.println("hello JDK 25");
+                var list = List.of(1, 2, 3);
+                // BUG: Diagnostic contains: SystemOut
+                list.forEach(IO::println);
               }
             }
             """)
@@ -88,11 +100,14 @@ public class SystemOutTest {
             "Test.java",
             """
             import java.io.*;
+            import java.util.function.BiConsumer;
 
             class Test {
               void f() {
                 new Exception().printStackTrace(new PrintStream((OutputStream) null));
                 new Exception().printStackTrace(new PrintWriter((OutputStream) null));
+                BiConsumer<Throwable, PrintStream> c1 = Throwable::printStackTrace;
+                BiConsumer<Throwable, PrintWriter> c2 = Throwable::printStackTrace;
               }
             }
             """)

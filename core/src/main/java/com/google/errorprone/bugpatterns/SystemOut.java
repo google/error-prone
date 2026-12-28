@@ -26,11 +26,13 @@ import static com.google.errorprone.matchers.field.FieldMatchers.staticField;
 import com.google.errorprone.BugPattern;
 import com.google.errorprone.BugPattern.StandardTags;
 import com.google.errorprone.VisitorState;
+import com.google.errorprone.bugpatterns.BugChecker.MemberReferenceTreeMatcher;
 import com.google.errorprone.bugpatterns.BugChecker.MemberSelectTreeMatcher;
 import com.google.errorprone.bugpatterns.BugChecker.MethodInvocationTreeMatcher;
 import com.google.errorprone.matchers.Description;
 import com.google.errorprone.matchers.Matcher;
 import com.sun.source.tree.ExpressionTree;
+import com.sun.source.tree.MemberReferenceTree;
 import com.sun.source.tree.MemberSelectTree;
 import com.sun.source.tree.MethodInvocationTree;
 
@@ -42,7 +44,7 @@ import com.sun.source.tree.MethodInvocationTree;
     severity = WARNING,
     tags = StandardTags.LIKELY_ERROR)
 public final class SystemOut extends BugChecker
-    implements MethodInvocationTreeMatcher, MemberSelectTreeMatcher {
+    implements MethodInvocationTreeMatcher, MemberSelectTreeMatcher, MemberReferenceTreeMatcher {
 
   private static final Matcher<ExpressionTree> BAD_FIELDS =
       staticField().onClass("java.lang.System").namedAnyOf("out", "err");
@@ -63,6 +65,11 @@ public final class SystemOut extends BugChecker
 
   @Override
   public Description matchMethodInvocation(MethodInvocationTree tree, VisitorState state) {
+    return BAD_METHODS.matches(tree, state) ? describeMatch(tree) : NO_MATCH;
+  }
+
+  @Override
+  public Description matchMemberReference(MemberReferenceTree tree, VisitorState state) {
     return BAD_METHODS.matches(tree, state) ? describeMatch(tree) : NO_MATCH;
   }
 }
