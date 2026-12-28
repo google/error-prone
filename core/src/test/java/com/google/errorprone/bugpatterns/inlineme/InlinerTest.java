@@ -2378,6 +2378,196 @@ public final class Caller {
         .doTest();
   }
 
+  // TODO(b/583897542): Do not drop side-effecting argument expressions.
+  @Test
+  public void droppedArgument_sideEffectsVsSideEffectFree() {
+    refactoringTestHelper
+        .addInputLines(
+            "Client.java",
+            """
+            import com.google.errorprone.annotations.InlineMe;
+
+            public final class Client {
+              @Deprecated
+              @InlineMe(replacement = "this.call()")
+              public void call(Object unused) {
+                call();
+              }
+
+              public void call() {}
+
+              static String compute() {
+                return "x";
+              }
+
+              void test(String local, int count) {
+                call("literal");
+                call(local);
+                call(compute());
+                call(new Object());
+                call(count++);
+              }
+            }
+            """)
+        .addOutputLines(
+            "Client.java",
+            """
+            import com.google.errorprone.annotations.InlineMe;
+
+            public final class Client {
+              @Deprecated
+              @InlineMe(replacement = "this.call()")
+              public void call(Object unused) {
+                call();
+              }
+
+              public void call() {}
+
+              static String compute() {
+                return "x";
+              }
+
+              void test(String local, int count) {
+                call();
+                call();
+                call();
+                call();
+                call();
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  // TODO(b/583897542): Do not drop side-effecting or exception-throwing argument expressions
+  // when inlining replacement = "this".
+  @Test
+  public void droppedArgument_returnThis() {
+    refactoringTestHelper
+        .allowBreakingChanges()
+        .addInputLines(
+            "Client.java",
+            """
+            import com.google.errorprone.annotations.InlineMe;
+            import java.io.IOException;
+
+            public final class Client {
+              @Deprecated
+              @InlineMe(replacement = "this")
+              public Client setPolicy(String unused) {
+                return this;
+              }
+
+              public void build() {}
+
+              static String readPolicy() throws IOException {
+                throw new IOException();
+              }
+
+              void test(Client client) {
+                client.setPolicy("literal").build();
+                try {
+                  client.setPolicy(readPolicy());
+                  client.setPolicy(readPolicy()).build();
+                } catch (IOException e) {
+                  throw new RuntimeException(e);
+                }
+                client.setPolicy("literal");
+              }
+            }
+            """)
+        .addOutputLines(
+            "Client.java",
+            """
+            import com.google.errorprone.annotations.InlineMe;
+            import java.io.IOException;
+
+            public final class Client {
+              @Deprecated
+              @InlineMe(replacement = "this")
+              public Client setPolicy(String unused) {
+                return this;
+              }
+
+              public void build() {}
+
+              static String readPolicy() throws IOException {
+                throw new IOException();
+              }
+
+              void test(Client client) {
+                client.build();
+                try {
+
+                  client.build();
+                } catch (IOException e) {
+                  throw new RuntimeException(e);
+                }
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  // TODO(b/583897542): Do not drop side-effecting varargs argument expressions.
+  @Test
+  public void droppedVarargsArgumentWithSideEffect() {
+    refactoringTestHelper
+        .addInputLines(
+            "Client.java",
+            """
+            import com.google.errorprone.annotations.InlineMe;
+
+            public final class Client {
+              @Deprecated
+              @InlineMe(replacement = "this.after(first)")
+              public void ignoreVarargs(int first, int... inputs) {
+                after(first);
+              }
+
+              public void after(int first) {}
+
+              static int compute() {
+                return 1;
+              }
+
+              void test(Client client) {
+                client.ignoreVarargs(42);
+                client.ignoreVarargs(42, 1, 2);
+                client.ignoreVarargs(42, compute());
+                client.ignoreVarargs(42, 1, compute());
+              }
+            }
+            """)
+        .addOutputLines(
+            "Client.java",
+            """
+            import com.google.errorprone.annotations.InlineMe;
+
+            public final class Client {
+              @Deprecated
+              @InlineMe(replacement = "this.after(first)")
+              public void ignoreVarargs(int first, int... inputs) {
+                after(first);
+              }
+
+              public void after(int first) {}
+
+              static int compute() {
+                return 1;
+              }
+
+              void test(Client client) {
+                client.after(42);
+                client.after(42);
+                client.after(42);
+                client.after(42);
+              }
+            }
+            """)
+        .doTest();
+  }
+
   // TODO(b/584202599): Inlining a poly-expression argument into receiver position drops
   // the target type, producing uncompilable Stream<Object>.
   @Test
