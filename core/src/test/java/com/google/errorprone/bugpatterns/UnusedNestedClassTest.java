@@ -271,4 +271,49 @@ public class UnusedNestedClassTest {
             """)
         .doTest();
   }
+
+  @Test
+  public void exemptedByR8KeepAnnoAnnotations() {
+    compilationHelper
+        .addSourceLines(
+            "com/android/tools/r8/keepanno/annotations/KeepForApi.java",
+            """
+            package com.android.tools.r8.keepanno.annotations;
+
+            public @interface KeepForApi {}
+            """)
+        .addSourceLines(
+            "com/android/tools/r8/keepanno/annotations/UsedByNative.java",
+            """
+            package com.android.tools.r8.keepanno.annotations;
+
+            public @interface UsedByNative {}
+            """)
+        .addSourceLines(
+            "com/android/tools/r8/keepanno/annotations/UsedByReflection.java",
+            """
+            package com.android.tools.r8.keepanno.annotations;
+
+            public @interface UsedByReflection {}
+            """)
+        .addSourceLines(
+            "Test.java",
+            """
+            import com.android.tools.r8.keepanno.annotations.KeepForApi;
+            import com.android.tools.r8.keepanno.annotations.UsedByNative;
+            import com.android.tools.r8.keepanno.annotations.UsedByReflection;
+
+            class A {
+              @KeepForApi
+              private class KeptForApi {}
+
+              @UsedByNative
+              private class UsedByNativeClass {}
+
+              @UsedByReflection
+              private class UsedByReflectionClass {}
+            }
+            """)
+        .doTest();
+  }
 }

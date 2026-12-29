@@ -43,6 +43,9 @@ public final class WellKnownKeep {
   /// same effect; this list is chiefly for third-party annotations which cannot be annotated.
   private static final ImmutableSet<String> EXEMPTING_VARIABLE_ANNOTATIONS =
       ImmutableSet.of(
+          "com.android.tools.r8.keepanno.annotations.KeepForApi",
+          "com.android.tools.r8.keepanno.annotations.UsedByNative",
+          "com.android.tools.r8.keepanno.annotations.UsedByReflection",
           "com.google.gson.annotations.Expose",
           "com.google.gson.annotations.SerializedName",
           "com.google.gwtmockito.GwtMock",
@@ -89,6 +92,9 @@ public final class WellKnownKeep {
           .addAll(InjectMatchers.MULTIBINDINGS_ANNOTATIONS)
           .add(
               "android.webkit.JavascriptInterface",
+              "com.android.tools.r8.keepanno.annotations.KeepForApi",
+              "com.android.tools.r8.keepanno.annotations.UsedByNative",
+              "com.android.tools.r8.keepanno.annotations.UsedByReflection",
               "com.fasterxml.jackson.annotation.JsonCreator",
               "com.fasterxml.jackson.annotation.JsonProperty",
               "com.fasterxml.jackson.annotation.JsonSetter",
@@ -163,8 +169,16 @@ public final class WellKnownKeep {
               "org.junit.jupiter.params.ParameterizedTest")
           .build();
 
+  /// Annotations that exempt classes from being considered unused.
+  ///
+  /// Try to avoid adding more annotations here. Annotating these annotations with `@Keep` has the
+  /// same effect; this list is chiefly for third-party annotations which cannot be annotated.
   private static final ImmutableSet<String> EXEMPTING_CLASS_ANNOTATIONS =
-      ImmutableSet.of("org.junit.jupiter.api.Nested");
+      ImmutableSet.of(
+          "com.android.tools.r8.keepanno.annotations.KeepForApi",
+          "com.android.tools.r8.keepanno.annotations.UsedByNative",
+          "com.android.tools.r8.keepanno.annotations.UsedByReflection",
+          "org.junit.jupiter.api.Nested");
 
   private final ImmutableSet<String> exemptingMethodAnnotations;
 
