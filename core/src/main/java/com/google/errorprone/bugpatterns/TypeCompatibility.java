@@ -34,6 +34,7 @@ import static com.google.errorprone.util.ASTHelpers.isSubtype;
 
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Streams;
+import com.google.errorprone.ClassName;
 import com.google.errorprone.ErrorProneFlags;
 import com.google.errorprone.VisitorState;
 import com.google.errorprone.suppliers.Supplier;
@@ -66,12 +67,15 @@ public final class TypeCompatibility {
   private static final String WITHOUT_EQUALS_REASON =
       ". Though these types are the same, the type doesn't implement equals.";
   private final boolean treatBuildersAsIncomparable;
+  private final boolean treatSetAndListMultimapsAsIncomparable;
   private final Supplier<ImmutableSet<Name>> classesWithNonInheritedEquals;
 
   @Inject
   TypeCompatibility(ErrorProneFlags flags) {
     this.treatBuildersAsIncomparable =
         flags.getBoolean("TypeCompatibility:TreatBuildersAsIncomparable").orElse(true);
+    this.treatSetAndListMultimapsAsIncomparable =
+        flags.getBoolean("TypeCompatibility:TreatSetAndListMultimapsAsIncomparable").orElse(true);
     var extraTypes = flags.getSetOrEmpty("TypeCompatibility:ClassesWithNonInheritedEquals");
     this.classesWithNonInheritedEquals =
         memoize(state ->
@@ -178,6 +182,7 @@ public final class TypeCompatibility {
     // compatible, but due to the way that certain classes' equals methods are constructed, they
     // deceive the normal processing into thinking they're compatible, but they are not.
     return areTypesIncompatibleCollections(leftType, rightType, commonSupertype, state)
+            || areIncompatibleMultimaps(erasedLeftType, erasedRightType, state)
             || areIncompatibleProtoTypes(erasedLeftType, erasedRightType, commonSupertype, state)
         ? TypeCompatibilityReport.incompatible(leftType, rightType)
         : TypeCompatibilityReport.compatible();
@@ -236,6 +241,18 @@ public final class TypeCompatibility {
     return isSameType(nearestCommonSupertype, collectionType, state)
         && !isSameType(leftType, collectionType, state)
         && !isSameType(rightType, collectionType, state);
+  }
+
+  /// Detects comparisons between a `SetMultimap` and a `ListMultimap`.
+  ///
+  /// Per `Multimap.equals`, a `SetMultimap` and a `ListMultimap` can be equal only if both are
+  /// empty, so comparing them for equality is almost always a bug.
+  private boolean areIncompatibleMultimaps(Type leftType, Type rightType, VisitorState state) {
+    if (!treatSetAndListMultimapsAsIncomparable) {
+      return false;
+    }
+    return (isSubtype(leftType, SET_MULTIMAP, state) && isSubtype(rightType, LIST_MULTIMAP, state))
+        || (isSubtype(leftType, LIST_MULTIMAP, state) && isSubtype(rightType, SET_MULTIMAP, state));
   }
 
   private boolean areIncompatibleProtoTypes(
@@ -394,4 +411,10 @@ public final class TypeCompatibility {
       VisitorState.memoize(state -> state.getName("equals"));
 
   private static final Supplier<Type> JAVA_UTIL_COLLECTION = typeFromString("java.util.Collection");
+
+  private static final ClassName LIST_MULTIMAP =
+      ClassName.of("com.google.common.collect.ListMultimap");
+
+  private static final ClassName SET_MULTIMAP =
+      ClassName.of("com.google.common.collect.SetMultimap");
 }

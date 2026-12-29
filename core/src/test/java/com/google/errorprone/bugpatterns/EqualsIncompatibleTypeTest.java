@@ -1382,6 +1382,109 @@ public class Test {
         .doTest();
   }
 
+  @Test
+  public void setMultimapAndListMultimapIncompatible() {
+    compilationHelper
+        .addSourceLines(
+            "Test.java",
+            """
+            import com.google.common.collect.ArrayListMultimap;
+            import com.google.common.collect.HashMultimap;
+            import com.google.common.collect.ImmutableListMultimap;
+            import com.google.common.collect.ImmutableMultimap;
+            import com.google.common.collect.ImmutableSetMultimap;
+            import com.google.common.collect.LinkedListMultimap;
+            import com.google.common.collect.ListMultimap;
+            import com.google.common.collect.Multimap;
+            import com.google.common.collect.SetMultimap;
+            import com.google.common.collect.SortedSetMultimap;
+            import java.util.List;
+
+            class Test {
+              <T extends SetMultimap<String, Integer>> void test(
+                  SetMultimap<String, Integer> setMultimap,
+                  SortedSetMultimap<String, Integer> sortedSetMultimap,
+                  ListMultimap<String, Integer> listMultimap,
+                  ImmutableSetMultimap<String, Integer> immutableSetMultimap,
+                  ImmutableListMultimap<String, Integer> immutableListMultimap,
+                  HashMultimap<String, Integer> hashMultimap,
+                  ArrayListMultimap<String, Integer> arrayListMultimap,
+                  LinkedListMultimap<String, Integer> linkedListMultimap,
+                  Multimap<String, Integer> multimap,
+                  ImmutableMultimap<String, Integer> immutableMultimap,
+                  List<SetMultimap<String, Integer>> listOfSetMultimaps,
+                  List<ListMultimap<String, Integer>> listOfListMultimaps,
+                  T typeVarSetMultimap) {
+                // BUG: Diagnostic contains: incompatible types
+                setMultimap.equals(listMultimap);
+                // BUG: Diagnostic contains: incompatible types
+                listMultimap.equals(setMultimap);
+                // BUG: Diagnostic contains: incompatible types
+                sortedSetMultimap.equals(listMultimap);
+                // BUG: Diagnostic contains: incompatible types
+                immutableSetMultimap.equals(immutableListMultimap);
+                // BUG: Diagnostic contains: incompatible types
+                hashMultimap.equals(arrayListMultimap);
+                // BUG: Diagnostic contains: incompatible types
+                hashMultimap.equals(linkedListMultimap);
+                // BUG: Diagnostic contains: incompatible types
+                setMultimap.equals(arrayListMultimap);
+                // BUG: Diagnostic contains: incompatible types
+                hashMultimap.equals(listMultimap);
+                // BUG: Diagnostic contains: incompatible types
+                listOfSetMultimaps.equals(listOfListMultimaps);
+                // BUG: Diagnostic contains: incompatible types
+                typeVarSetMultimap.equals(listMultimap);
+
+                // Compatible multimap comparisons
+                setMultimap.equals(sortedSetMultimap);
+                hashMultimap.equals(immutableSetMultimap);
+                listMultimap.equals(arrayListMultimap);
+                arrayListMultimap.equals(immutableListMultimap);
+                multimap.equals(setMultimap);
+                multimap.equals(listMultimap);
+                immutableMultimap.equals(immutableSetMultimap);
+                immutableMultimap.equals(immutableListMultimap);
+                immutableMultimap.equals(hashMultimap);
+                immutableMultimap.equals(arrayListMultimap);
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void setMultimapAndListMultimapFlagDisabled() {
+    compilationHelper
+        .setArgs("-XepOpt:TypeCompatibility:TreatSetAndListMultimapsAsIncomparable=false")
+        .addSourceLines(
+            "Test.java",
+            """
+            import com.google.common.collect.ArrayListMultimap;
+            import com.google.common.collect.HashMultimap;
+            import com.google.common.collect.ImmutableListMultimap;
+            import com.google.common.collect.ImmutableSetMultimap;
+            import com.google.common.collect.ListMultimap;
+            import com.google.common.collect.SetMultimap;
+
+            class Test {
+              void test(
+                  SetMultimap<String, Integer> setMultimap,
+                  ListMultimap<String, Integer> listMultimap,
+                  ImmutableSetMultimap<String, Integer> immutableSetMultimap,
+                  ImmutableListMultimap<String, Integer> immutableListMultimap,
+                  HashMultimap<String, Integer> hashMultimap,
+                  ArrayListMultimap<String, Integer> arrayListMultimap) {
+                setMultimap.equals(listMultimap);
+                listMultimap.equals(setMultimap);
+                immutableSetMultimap.equals(immutableListMultimap);
+                hashMultimap.equals(arrayListMultimap);
+              }
+            }
+            """)
+        .doTest();
+  }
+
   private Path compileWithMissingClass(
       String classFileToDelete, Map<String, String> sourcesByFileName) throws IOException {
     var srcDir = tempFolder.newFolder("src").toPath();
