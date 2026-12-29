@@ -2314,7 +2314,6 @@ public final class Caller {
   @Test
   public void droppedArgumentThrowingCheckedExceptionInTryBlock() {
     refactoringTestHelper
-        .allowBreakingChanges()
         .addInputLines(
             "Client.java",
             """
@@ -2336,8 +2335,6 @@ public final class Caller {
 
               void test() {
                 try {
-                  // TODO(b/583897542): Do not drop an argument expression that throws a checked
-                  // exception caught by an enclosing try-catch block (or side-effecting call).
                   call(readValue());
                 } catch (IOException e) {
                   throw new RuntimeException(e);
@@ -2345,40 +2342,10 @@ public final class Caller {
               }
             }
             """)
-        .addOutputLines(
-            "Client.java",
-            """
-            import com.google.errorprone.annotations.InlineMe;
-            import java.io.IOException;
-
-            public final class Client {
-              @Deprecated
-              @InlineMe(replacement = "this.call()")
-              public void call(String unused) {
-                call();
-              }
-
-              public void call() {}
-
-              static String readValue() throws IOException {
-                throw new IOException();
-              }
-
-              void test() {
-                try {
-                  // TODO(b/583897542): Do not drop an argument expression that throws a checked
-                  // exception caught by an enclosing try-catch block (or side-effecting call).
-                  call();
-                } catch (IOException e) {
-                  throw new RuntimeException(e);
-                }
-              }
-            }
-            """)
+        .expectUnchanged()
         .doTest();
   }
 
-  // TODO(b/583897542): Do not drop side-effecting argument expressions.
   @Test
   public void droppedArgument_sideEffectsVsSideEffectFree() {
     refactoringTestHelper
@@ -2406,6 +2373,9 @@ public final class Caller {
                 call(compute());
                 call(new Object());
                 call(count++);
+                call(count += 1);
+                call(count = 1);
+                call((count = 1) + 2);
               }
             }
             """)
@@ -2430,21 +2400,21 @@ public final class Caller {
               void test(String local, int count) {
                 call();
                 call();
-                call();
-                call();
-                call();
+                call(compute());
+                call(new Object());
+                call(count++);
+                call(count += 1);
+                call(count = 1);
+                call((count = 1) + 2);
               }
             }
             """)
         .doTest();
   }
 
-  // TODO(b/583897542): Do not drop side-effecting or exception-throwing argument expressions
-  // when inlining replacement = "this".
   @Test
   public void droppedArgument_returnThis() {
     refactoringTestHelper
-        .allowBreakingChanges()
         .addInputLines(
             "Client.java",
             """
@@ -2452,6 +2422,8 @@ public final class Caller {
             import java.io.IOException;
 
             public final class Client {
+              Client field;
+
               @Deprecated
               @InlineMe(replacement = "this")
               public Client setPolicy(String unused) {
@@ -2464,11 +2436,28 @@ public final class Caller {
                 throw new IOException();
               }
 
-              void test(Client client) {
+              static Client getClient() {
+                return new Client();
+              }
+
+              void test(Client client, Client[] clients, int i, String policy, IOException ex) {
+                Client assigned;
                 client.setPolicy("literal").build();
+                client.setPolicy(policy = "a");
+                (assigned = client).setPolicy("literal");
+                clients[i++].setPolicy("literal");
+                getClient().field.setPolicy("literal");
+                (getClient()).setPolicy("literal");
+                getClient().setPolicy("literal");
+                new Client().setPolicy("literal");
                 try {
                   client.setPolicy(readPolicy());
                   client.setPolicy(readPolicy()).build();
+                  (switch (i) {
+                        case 1 -> client;
+                        default -> throw ex;
+                      })
+                      .setPolicy("literal");
                 } catch (IOException e) {
                   throw new RuntimeException(e);
                 }
@@ -2483,6 +2472,8 @@ public final class Caller {
             import java.io.IOException;
 
             public final class Client {
+              Client field;
+
               @Deprecated
               @InlineMe(replacement = "this")
               public Client setPolicy(String unused) {
@@ -2495,11 +2486,28 @@ public final class Caller {
                 throw new IOException();
               }
 
-              void test(Client client) {
-                client.build();
-                try {
+              static Client getClient() {
+                return new Client();
+              }
 
-                  client.build();
+              void test(Client client, Client[] clients, int i, String policy, IOException ex) {
+                Client assigned;
+                client.build();
+                client.setPolicy(policy = "a");
+                (assigned = client).setPolicy("literal");
+                clients[i++].setPolicy("literal");
+                getClient().field.setPolicy("literal");
+                (getClient()).setPolicy("literal");
+                getClient();
+                new Client();
+                try {
+                  client.setPolicy(readPolicy());
+                  client.setPolicy(readPolicy()).build();
+                  (switch (i) {
+                        case 1 -> client;
+                        default -> throw ex;
+                      })
+                      .setPolicy("literal");
                 } catch (IOException e) {
                   throw new RuntimeException(e);
                 }
@@ -2509,7 +2517,112 @@ public final class Caller {
         .doTest();
   }
 
-  // TODO(b/583897542): Do not drop side-effecting varargs argument expressions.
+  @Test
+  public void droppedArgument_switchExpression() {
+    refactoringTestHelper
+        .addInputLines(
+            "Client.java",
+            """
+            import com.google.errorprone.annotations.InlineMe;
+            import java.io.Closeable;
+            import java.io.IOException;
+
+            public final class Client {
+              @Deprecated
+              @InlineMe(replacement = "this.call()")
+              public void call(String unused) {
+                call();
+              }
+
+              public void call() {}
+
+              void testThrow(int x, IOException ex) {
+                try {
+                  call(
+                      switch (x) {
+                        case 1 -> "a";
+                        default -> throw ex;
+                      });
+                } catch (IOException e) {
+                  throw new RuntimeException(e);
+                }
+              }
+
+              void testTryWithResources(int x, Closeable resource) {
+                try {
+                  call(
+                      switch (x) {
+                        case 1 -> {
+                          try (resource) {
+                            yield "a";
+                          }
+                        }
+                        default -> "b";
+                      });
+                } catch (IOException e) {
+                  throw new RuntimeException(e);
+                }
+              }
+            }
+            """)
+        .expectUnchanged()
+        .doTest();
+  }
+
+  @Test
+  public void droppedArgument_constructor() {
+    refactoringTestHelper
+        .addInputLines(
+            "Client.java",
+            """
+            import com.google.errorprone.annotations.InlineMe;
+
+            public final class Client {
+              @Deprecated
+              @InlineMe(replacement = "this()")
+              public Client(String unused) {
+                this();
+              }
+
+              public Client() {}
+
+              static String compute() {
+                return "x";
+              }
+
+              void test() {
+                Client c1 = new Client("literal");
+                Client c2 = new Client(compute());
+              }
+            }
+            """)
+        .addOutputLines(
+            "Client.java",
+            """
+            import com.google.errorprone.annotations.InlineMe;
+
+            public final class Client {
+              @Deprecated
+              @InlineMe(replacement = "this()")
+              public Client(String unused) {
+                this();
+              }
+
+              public Client() {}
+
+              static String compute() {
+                return "x";
+              }
+
+              void test() {
+                Client c1 = new Client();
+                Client c2 = new Client(compute());
+              }
+            }
+            """)
+        .doTest();
+  }
+
   @Test
   public void droppedVarargsArgumentWithSideEffect() {
     refactoringTestHelper
@@ -2560,8 +2673,8 @@ public final class Caller {
               void test(Client client) {
                 client.after(42);
                 client.after(42);
-                client.after(42);
-                client.after(42);
+                client.ignoreVarargs(42, compute());
+                client.ignoreVarargs(42, 1, compute());
               }
             }
             """)
