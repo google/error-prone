@@ -175,6 +175,20 @@ public final class PrivateConstructorForUtilityClassTest {
   }
 
   @Test
+  public void diagnosticPreviewsThePrivateConstructor() {
+    CompilationTestHelper.newInstance(PrivateConstructorForUtilityClass.class, getClass())
+        .addSourceLines(
+            "Test.java",
+            """
+            // BUG: Diagnostic contains: Did you mean 'private Test() {}'?
+            final class Test {
+              static void blah() {}
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
   public void utilityClassesGetAPrivateConstructor_onlyNestedClasses() {
     testHelper
         .addInputLines(

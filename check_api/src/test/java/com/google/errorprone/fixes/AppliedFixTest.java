@@ -65,6 +65,26 @@ public class AppliedFixTest {
   }
 
   @Test
+  public void shouldPreviewAnInsertionAfterLeadingBlankLines() {
+    String source =
+        """
+        public final class Foo {
+          static void run() {}
+        }
+        """;
+    int position = source.lastIndexOf('}');
+
+    AppliedFix fix =
+        AppliedFix.apply(
+            source,
+            endPositions,
+            SuggestedFix.replace(position, position, "\n\nprivate Foo() {}\n"));
+
+    assertThat(fix.snippet()).isEqualTo("private Foo() {}");
+    assertThat(fix.isRemoveLine()).isFalse();
+  }
+
+  @Test
   public void shouldReturnNullOnEmptyFix() {
     AppliedFix fix = AppliedFix.apply("public class Foo {}", endPositions, SuggestedFix.emptyFix());
     assertThat(fix).isNull();
@@ -129,6 +149,7 @@ public class AppliedFixTest {
             endPositions,
             SuggestedFix.delete(node));
     assertThat(fix.snippet()).isEqualTo("to remove this line");
+    assertThat(fix.isRemoveLine()).isTrue();
   }
 
   @Test
