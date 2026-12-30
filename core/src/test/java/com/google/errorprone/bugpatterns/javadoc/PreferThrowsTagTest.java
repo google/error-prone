@@ -16,6 +16,8 @@
 
 package com.google.errorprone.bugpatterns.javadoc;
 
+import static com.google.common.truth.TruthJUnit.assume;
+
 import com.google.errorprone.BugCheckerRefactoringTestHelper;
 import com.google.errorprone.CompilationTestHelper;
 import org.junit.Test;
@@ -104,6 +106,52 @@ public final class PreferThrowsTagTest {
               /**
                * @throws IOException if something goes wrong
                */
+              void test() throws IOException;
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void replaceExceptionWithThrows_markdown() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            import java.io.IOException;
+
+            interface Test {
+              /// @exception IOException if something goes wrong
+              /// @exception RuntimeException if something else happens
+              void test() throws IOException;
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            import java.io.IOException;
+
+            interface Test {
+              /// @throws IOException if something goes wrong
+              /// @throws RuntimeException if something else happens
+              void test() throws IOException;
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void alreadyUsingThrows_markdown() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    testHelper
+        .addSourceLines(
+            "Test.java",
+            """
+            import java.io.IOException;
+
+            interface Test {
+              /// @throws IOException if something goes wrong
               void test() throws IOException;
             }
             """)

@@ -282,4 +282,29 @@ public final class InvalidBlockTagTest {
             """)
         .doTest();
   }
+
+  // TODO(b/601600021): InvalidBlockTag does not recognize raw HTML <pre>/<code> blocks in Markdown
+  // Javadoc and recommends {@code ...} instead of backticks for parameter names.
+  @Test
+  @SuppressWarnings("MisformattedTestData")
+  public void markdown_rawHtmlPreAndParamMessage() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    helper
+        .addSourceLines(
+            "Test.java",
+            """
+            interface Test {
+              /// <pre>
+              // BUG: Diagnostic contains: Tag name `Override` is unknown.
+              /// @Override
+              /// </pre>
+              void inPre();
+
+              // BUG: Diagnostic contains: Use {@code a} to refer to parameter names inline.
+              /// @a blah
+              void paramNameAsBlockTag(int a);
+            }
+            """)
+        .doTest();
+  }
 }

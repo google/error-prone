@@ -16,6 +16,8 @@
 
 package com.google.errorprone.bugpatterns.javadoc;
 
+import static com.google.common.truth.TruthJUnit.assume;
+
 import com.google.errorprone.CompilationTestHelper;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -73,6 +75,47 @@ public final class EscapedEntityTest {
             "Test.java",
             """
             /** <pre> &#064;Override </pre> */
+            interface Test {}
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void positive_markdown_codeTag() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    helper
+        .addSourceLines(
+            "Test.java",
+            """
+            // BUG: Diagnostic contains:
+            /// {@code A &amp; B}
+            interface Test {}
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void negative_markdown_pre() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    helper
+        .addSourceLines(
+            "Test.java",
+            """
+            /// <pre> &#064;Override </pre>
+            interface Test {}
+            """)
+        .doTest();
+  }
+
+  // TODO(b/601601490): EscapedEntity should flag HTML entities inside Markdown backtick code spans.
+  @Test
+  public void negative_markdown_backtickCodeSpan() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    helper
+        .addSourceLines(
+            "Test.java",
+            """
+            /// `A &amp; B` and `&#064;Override`
             interface Test {}
             """)
         .doTest();
