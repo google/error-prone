@@ -16,6 +16,8 @@
 
 package com.google.errorprone.bugpatterns.javadoc;
 
+import static com.google.common.truth.TruthJUnit.assume;
+
 import com.google.errorprone.BugCheckerRefactoringTestHelper;
 import com.google.errorprone.CompilationTestHelper;
 import org.junit.Test;
@@ -209,6 +211,48 @@ public final class MissingJavadocTest {
             /** This is class doc. */
             public class Test {
               class Inner {}
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void publicClassWithMarkdownJavadoc_passes() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    compilationHelper
+        .addSourceLines(
+            "Test.java",
+            """
+            /// This is a class doc.
+            public class Test {
+              /// Inner class doc.
+              public class Inner {}
+            }
+            """)
+        .doTest();
+  }
+
+  // TODO(b/601600401): MissingJavadoc Builder quick-fix emits traditional Javadoc even in files
+  // using /// Markdown Javadoc.
+  @Test
+  public void builderClassSuggestedFix_inMarkdownFile() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    refactoringHelper
+        .addInputLines(
+            "Test.java",
+            """
+            /// This is class doc.
+            public class Test {
+              public static final class Builder {}
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            /// This is class doc.
+            public class Test {
+              /** A builder for {@link Test}. */
+              public static final class Builder {}
             }
             """)
         .doTest();

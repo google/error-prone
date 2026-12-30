@@ -16,6 +16,8 @@
 
 package com.google.errorprone.bugpatterns.javadoc;
 
+import static com.google.common.truth.TruthJUnit.assume;
+
 import com.google.errorprone.BugCheckerRefactoringTestHelper;
 import com.google.errorprone.CompilationTestHelper;
 import org.junit.Test;
@@ -320,6 +322,110 @@ public final class EmptyBlockTagTest {
                */
               @SuppressWarnings("EmptyBlockTag")
               void foo(int p);
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void removes_emptyParam_markdown() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    refactoring
+        .addInputLines(
+            "Test.java",
+            """
+            interface Test {
+              /// @param p
+              void foo(int p);
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            interface Test {
+              ///
+              void foo(int p);
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void removes_emptyThrows_markdown() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    refactoring
+        .addInputLines(
+            "Test.java",
+            """
+            interface Test {
+              /// @throws Exception
+              void foo() throws Exception;
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            interface Test {
+              ///
+              void foo() throws Exception;
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void removes_emptyReturn_markdown() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    refactoring
+        .addInputLines(
+            "Test.java",
+            """
+            interface Test {
+              /// @return
+              int foo();
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            interface Test {
+              ///
+              int foo();
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void removes_emptyDeprecated_markdown() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    refactoring
+        .addInputLines(
+            "Test.java",
+            """
+            interface Test {
+              /// @deprecated
+              int foo();
+            }
+            """)
+        .expectUnchanged()
+        .doTest();
+  }
+
+  @Test
+  public void keeps_allTheThingsWithDescriptions_markdown() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    compilationTestHelper
+        .addSourceLines(
+            "Test.java",
+            """
+            interface Test {
+              /// @param p is important
+              /// @return a value
+              /// @throws Exception because
+              /// @deprecated Very old
+              @Deprecated
+              int foo(int p) throws Exception;
             }
             """)
         .doTest();

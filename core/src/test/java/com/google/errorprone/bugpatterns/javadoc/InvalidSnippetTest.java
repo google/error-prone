@@ -16,6 +16,8 @@
 
 package com.google.errorprone.bugpatterns.javadoc;
 
+import static com.google.common.truth.TruthJUnit.assume;
+
 import com.google.errorprone.CompilationTestHelper;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -124,6 +126,50 @@ public final class InvalidSnippetTest {
              *    I have a colon
              *  }
              */
+            interface Test {}
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void snippetWithoutColonOrFile_markdown() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    helper
+        .addSourceLines(
+            "Test.java",
+            """
+            // BUG: Diagnostic contains:
+            /// {@snippet
+            ///    I have no colon
+            /// }
+            interface Test {}
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void snippetWithoutBody_butWithFile_markdown() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    helper
+        .addSourceLines(
+            "Test.java",
+            """
+            /// {@snippet file="foo.java"}
+            interface Test {}
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void snippetWithColon_markdown() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    helper
+        .addSourceLines(
+            "Test.java",
+            """
+            /// {@snippet :
+            ///    I have a colon
+            /// }
             interface Test {}
             """)
         .doTest();

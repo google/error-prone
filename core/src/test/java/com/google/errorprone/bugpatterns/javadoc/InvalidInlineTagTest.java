@@ -332,6 +332,7 @@ public final class InvalidInlineTagTest {
         .doTest();
   }
 
+  // TODO(b/601601091): Suggest `[Test]` instead of `{@link Test}` in Markdown Javadoc.
   @Test
   public void markdown_malformedAndIncorrectParens() {
     assume().that(Runtime.version().feature()).isAtLeast(23);
@@ -445,6 +446,35 @@ public final class InvalidInlineTagTest {
               // BUG: Diagnostic contains: tags: {@code
               /// Frobnicates a (@code foo).
               void parens(String foo);
+            }
+            """)
+        .doTest();
+  }
+
+  // TODO(b/601601091): InvalidInlineTag should exclude HTML blocks, link reference definitions, and
+  // link destinations/titles when checking Markdown prose.
+  @Test
+  public void markdown_htmlBlockAndLinkDestination() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    refactoring
+        .addInputLines(
+            "Test.java",
+            """
+            interface Test {
+              /// <!-- @param foo -->
+              ///
+              /// See [docs](https://example.com/@param foo).
+              void frobnicate(String foo);
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            interface Test {
+              /// <!-- `foo` -->
+              ///
+              /// See [docs](https://example.com/`foo`).
+              void frobnicate(String foo);
             }
             """)
         .doTest();

@@ -16,6 +16,8 @@
 
 package com.google.errorprone.bugpatterns.javadoc;
 
+import static com.google.common.truth.TruthJUnit.assume;
+
 import com.google.errorprone.BugCheckerRefactoringTestHelper;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -56,6 +58,39 @@ public final class UrlInSeeTest {
             /**
              * @see java.util.List
              */
+            class Test {}
+            """)
+        .expectUnchanged()
+        .doTest();
+  }
+
+  @Test
+  public void positive_markdown() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    helper
+        .addInputLines(
+            "Test.java",
+            """
+            /// @see https://foo for more details
+            class Test {}
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            /// See https://foo for more details
+            class Test {}
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void negative_markdown() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    helper
+        .addInputLines(
+            "Test.java",
+            """
+            /// @see java.util.List
             class Test {}
             """)
         .expectUnchanged()

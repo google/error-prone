@@ -15,6 +15,8 @@
  */
 package com.google.errorprone.bugpatterns;
 
+import static com.google.common.truth.TruthJUnit.assume;
+
 import com.google.errorprone.BugCheckerRefactoringTestHelper;
 import com.google.errorprone.CompilationTestHelper;
 import org.junit.Test;
@@ -710,6 +712,41 @@ public class RemoveUnusedImportsTest {
                     };
               }
             }
+            """)
+        .expectUnchanged()
+        .doTest();
+  }
+
+  @Test
+  public void useInMarkdownJavadocLinks() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    testHelper
+        .addInputLines(
+            "in/Test.java",
+            """
+            import java.util.Collection;
+            import java.util.List;
+            import java.util.Map;
+            import java.util.Set;
+
+            /// References [Map], [entries][Set], [Map#get], and [List#containsAll(Collection)].
+            public class Test {}
+            """)
+        .expectUnchanged()
+        .doTest();
+  }
+
+  @Test
+  public void useInMarkdownJavadocSee() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    testHelper
+        .addInputLines(
+            "in/Test.java",
+            """
+            import java.util.Map;
+
+            /// @see Map#get
+            public class Test {}
             """)
         .expectUnchanged()
         .doTest();

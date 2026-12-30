@@ -16,6 +16,8 @@
 
 package com.google.errorprone.bugpatterns.javadoc;
 
+import static com.google.common.truth.TruthJUnit.assume;
+
 import com.google.errorprone.CompilationTestHelper;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -93,6 +95,83 @@ public final class InheritDocTest {
             class Test {
               // BUG: Diagnostic contains: InheritDoc
               /** {@inheritDoc} */
+              private static final int a = 1;
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void nonOverridingMethod_markdown() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    helper
+        .addSourceLines(
+            "Test.java",
+            """
+            class Test {
+              // BUG: Diagnostic contains: InheritDoc
+              /// {@inheritDoc}
+              void test() {}
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void overridingMethod_markdown() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    helper
+        .addSourceLines(
+            "Test.java",
+            """
+            class Test {
+              /// {@inheritDoc}
+              @Override
+              public boolean equals(Object o) {
+                return true;
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void nonOverridingClass_markdown() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    helper
+        .addSourceLines(
+            "Test.java",
+            """
+            // BUG: Diagnostic contains: InheritDoc
+            /// {@inheritDoc}
+            class Test {}
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void overridingClass_markdown() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    helper
+        .addSourceLines(
+            "Test.java",
+            """
+            /// {@inheritDoc}
+            class Test extends java.util.ArrayList {}
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void variable_markdown() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    helper
+        .addSourceLines(
+            "Test.java",
+            """
+            class Test {
+              // BUG: Diagnostic contains: InheritDoc
+              /// {@inheritDoc}
               private static final int a = 1;
             }
             """)

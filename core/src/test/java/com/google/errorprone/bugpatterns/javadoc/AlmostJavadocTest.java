@@ -16,6 +16,8 @@
 
 package com.google.errorprone.bugpatterns.javadoc;
 
+import static com.google.common.truth.TruthJUnit.assume;
+
 import com.google.errorprone.BugCheckerRefactoringTestHelper;
 import com.google.errorprone.CompilationTestHelper;
 import org.junit.Test;
@@ -330,6 +332,54 @@ public final class AlmostJavadocTest {
             public class Test {
               String s = "/* {@link Test} */";
               void foo() {}
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void alreadyHasMarkdownJavadoc_noMatch() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    helper
+        .addSourceLines(
+            "Test.java",
+            """
+            public class Test {
+              /// Foo.
+              /* Strange extra documentation with {@link tags}. */
+              void foo() {}
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void markdownDocCommentEndingInStarSlash_noMatch() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    helper
+        .addSourceLines(
+            "Test.java",
+            """
+            public class Test {
+              /// Foo {@link Test}. */
+              void foo() {}
+            }
+            """)
+        .doTest();
+  }
+
+  // TODO(b/601601289): AlmostJavadoc does not detect // comments intended to be /// Markdown
+  // Javadoc.
+  @Test
+  public void lineCommentWithJavadocTag_noMatch() {
+    assume().that(Runtime.version().feature()).isAtLeast(23);
+    helper
+        .addSourceLines(
+            "Test.java",
+            """
+            public class Test {
+              // Foo @param x the value
+              void foo(int x) {}
             }
             """)
         .doTest();

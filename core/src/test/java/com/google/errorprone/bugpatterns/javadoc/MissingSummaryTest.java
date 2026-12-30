@@ -429,6 +429,8 @@ public final class MissingSummaryTest {
         .doTest();
   }
 
+  // TODO(b/601601158): Emit Markdown link syntax instead of `{@link ...}` for bracketed labels in
+  // Markdown Javadoc (`testBracketedLabel`).
   @Test
   public void replaceSee_markdown() {
     assume().that(Runtime.version().feature()).isAtLeast(23);
