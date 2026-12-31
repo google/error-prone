@@ -583,6 +583,50 @@ class BadImportPositiveCases {
   }
 
   @Test
+  public void nestedTypeUseAnnotation_recordComponent() {
+    refactoringTestHelper
+        .addInputLines(
+            "input/TypeUseAnnotation.java",
+            """
+            package test;
+
+            import java.lang.annotation.ElementType;
+            import java.lang.annotation.Target;
+
+            @Target({ElementType.TYPE_PARAMETER, ElementType.TYPE_USE})
+            @interface TypeUseAnnotation {}
+            """)
+        .expectUnchanged()
+        .addInputLines(
+            "input/SomeClass.java",
+            """
+            package test;
+
+            class SomeClass {
+              static class Builder {}
+            }
+            """)
+        .expectUnchanged()
+        .addInputLines(
+            "input/Test.java",
+            """
+            package test;
+
+            import test.SomeClass.Builder;
+
+            record Test(@TypeUseAnnotation Builder builder) {}
+            """)
+        .addOutputLines(
+            "output/Test.java",
+            """
+            package test;
+
+            record Test(SomeClass.@TypeUseAnnotation Builder builder) {}
+            """)
+        .doTest();
+  }
+
+  @Test
   public void negative_truth8AssertThatFalseFlag() {
     compilationTestHelper
         .setArgs("-XepOpt:BadImport:Truth8=false")
