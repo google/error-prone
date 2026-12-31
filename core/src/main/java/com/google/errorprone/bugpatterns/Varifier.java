@@ -82,7 +82,6 @@ public final class Varifier extends BugChecker implements VariableTreeMatcher {
     ExpressionTree initializer = tree.getInitializer();
     var type = getType(tree);
     if (!symbol.getKind().equals(LOCAL_VARIABLE)
-        || !isConsideredFinal(symbol)
         || initializer == null
         || hasImplicitType(tree, state)
         || type == null
