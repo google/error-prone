@@ -44,7 +44,7 @@
     <maven-deploy-plugin.version>3.2.0</maven-deploy-plugin.version>
     <artifactregistry-maven-wagon.version>2.2.5</artifactregistry-maven-wagon.version>
     <central-publishing-maven-plugin.version>0.12.0</central-publishing-maven-plugin.version>
-    <protobuf.version>4.36.2</protobuf.version>
+    <protobuf.version>4.37.0</protobuf.version>
     <grpc.version>1.43.3</grpc.version>
     <jspecify.version>1.0.1</jspecify.version>
     <google-java-format.version>2.0.0</google-java-format.version>
@@ -271,7 +271,7 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
-        <version>3.6.1</version>
+        <version>3.7.0</version>
         <configuration>
           <jdkToolchain>
             <!--
