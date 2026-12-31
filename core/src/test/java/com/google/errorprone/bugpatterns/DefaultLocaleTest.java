@@ -167,6 +167,70 @@ class Test {
   }
 
   @Test
+  public void ignoreStringFormatting() {
+    compilationHelper
+        .setArgs("-XepOpt:DefaultLocale:IgnoreStringFormatting=true")
+        .addSourceLines(
+            "Test.java",
+            """
+            import java.io.*;
+            import java.util.Formattable;
+
+            class Test {
+              void f(PrintStream ps, PrintWriter pw, Formattable formattable) throws Exception {
+                String.format("%d", 42);
+                String.format("%s", formattable);
+                "%d".formatted(42);
+                "%s".formatted(formattable);
+                ps.format("%d", 42);
+                ps.printf("%d", 42);
+                pw.format("%d", 42);
+                pw.printf("%d", 42);
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void ignoreStringFormatting_otherFindingsUnaffected() {
+    compilationHelper
+        .setArgs("-XepOpt:DefaultLocale:IgnoreStringFormatting=true")
+        .addSourceLines(
+            "Test.java",
+"""
+import java.text.*;
+import java.util.*;
+
+class Test {
+  void f(Currency currency) throws Exception {
+    // BUG: Diagnostic contains: new MessageFormat("%d", Locale.getDefault(FORMAT)).format(42);
+    MessageFormat.format("%d", 42);
+    // BUG: Diagnostic contains: currency.getSymbol(Locale.getDefault(DISPLAY));
+    currency.getSymbol();
+    // BUG: Diagnostic contains: Collator.getInstance(Locale.getDefault());
+    Collator.getInstance();
+    // BUG: Diagnostic contains: NumberFormat.getInstance(Locale.getDefault(FORMAT));
+    NumberFormat.getInstance();
+    // BUG: Diagnostic contains: DateFormat.getDateInstance(DEFAULT, Locale.getDefault(FORMAT));
+    DateFormat.getDateInstance();
+    // BUG: Diagnostic contains: ResourceBundle.getBundle("name", Locale.getDefault());
+    ResourceBundle.getBundle("name");
+    // BUG: Diagnostic contains: new MessageFormat("%d", Locale.getDefault(FORMAT));
+    new MessageFormat("%d");
+    // BUG: Diagnostic contains: new DecimalFormat("000",
+    new DecimalFormat("000");
+    // BUG: Diagnostic contains: new SimpleDateFormat("yMd", Locale.getDefault(FORMAT));
+    new SimpleDateFormat("yMd");
+    // BUG: Diagnostic contains: new Formatter(Locale.getDefault(FORMAT));
+    new Formatter();
+  }
+}
+""")
+        .doTest();
+  }
+
+  @Test
   public void displayMethods() {
     compilationHelper
         .addSourceLines(

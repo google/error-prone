@@ -32,6 +32,7 @@ import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Iterables;
 import com.google.errorprone.BugPattern;
 import com.google.errorprone.ClassName;
+import com.google.errorprone.ErrorProneFlags;
 import com.google.errorprone.VisitorState;
 import com.google.errorprone.bugpatterns.BugChecker.MethodInvocationTreeMatcher;
 import com.google.errorprone.bugpatterns.BugChecker.NewClassTreeMatcher;
@@ -52,6 +53,7 @@ import com.sun.tools.javac.code.Type;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import javax.inject.Inject;
 import org.safere.Pattern;
 
 /// A [BugChecker]; see the associated [BugPattern] annotation for details.
@@ -266,12 +268,23 @@ public class DefaultLocale extends BugChecker
               .forClass("java.util.Formatter")
               .withParameters("java.io.OutputStream", "java.lang.String"));
 
+  /// if true, don't warn on `String.format`, `String.formatted`, and the `format` and `printf`
+  /// methods of `PrintStream` and `PrintWriter`
+  private final boolean ignoreStringFormatting;
+
+  @Inject
+  DefaultLocale(ErrorProneFlags flags) {
+    this.ignoreStringFormatting =
+        flags.getBoolean("DefaultLocale:IgnoreStringFormatting").orElse(false);
+  }
+
   @Override
   public Description matchMethodInvocation(MethodInvocationTree tree, VisitorState state) {
     // String.toUpperCase/toLowerCase are already handled by StringCaseLocaleUsage
     if (FORMAT_METHODS.matches(tree, state)) {
       // Allow System.out and System.err
-      if (SYSTEM_OUT_RECEIVER.matches(tree, state)
+      if (ignoreStringFormatting
+          || SYSTEM_OUT_RECEIVER.matches(tree, state)
           || !shouldRefactorStringFormat(
               tree.getArguments().getFirst(),
               tree.getArguments().stream().skip(1).collect(toImmutableList()),
@@ -342,7 +355,8 @@ public class DefaultLocale extends BugChecker
   }
 
   private Description handleStringFormatted(MethodInvocationTree tree, VisitorState state) {
-    if (!shouldRefactorStringFormat(ASTHelpers.getReceiver(tree), tree.getArguments(), state)) {
+    if (ignoreStringFormatting
+        || !shouldRefactorStringFormat(ASTHelpers.getReceiver(tree), tree.getArguments(), state)) {
       return NO_MATCH;
     }
     var description = buildDescription(tree);
