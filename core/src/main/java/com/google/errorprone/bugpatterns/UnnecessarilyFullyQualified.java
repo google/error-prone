@@ -98,7 +98,7 @@ public final class UnnecessarilyFullyQualified extends BugChecker
   @Override
   public Description matchCompilationUnit(CompilationUnitTree tree, VisitorState state) {
     if (tree.getTypeDecls().stream()
-        .anyMatch(t -> getSymbol(tree) != null && !getGeneratedBy(getSymbol(tree)).isEmpty())) {
+        .anyMatch(t -> getSymbol(t) != null && !getGeneratedBy(getSymbol(t)).isEmpty())) {
       return NO_MATCH;
     }
     if (isPackageInfo(tree)) {
