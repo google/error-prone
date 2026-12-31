@@ -34,7 +34,6 @@ import static com.google.errorprone.util.ASTHelpers.getType;
 import static com.google.errorprone.util.ASTHelpers.isConsideredFinal;
 import static com.google.errorprone.util.ASTHelpers.isSubtype;
 import static com.google.errorprone.util.ASTHelpers.sameVariable;
-import static com.google.errorprone.util.ASTHelpers.stripParentheses;
 import static com.google.errorprone.util.ASTHelpers.unboxedType;
 import static java.lang.Math.max;
 import static java.lang.Math.min;
@@ -65,7 +64,6 @@ import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.IdentifierTree;
 import com.sun.source.tree.IfTree;
 import com.sun.source.tree.InstanceOfTree;
-import com.sun.source.tree.LiteralTree;
 import com.sun.source.tree.MemberSelectTree;
 import com.sun.source.tree.StatementTree;
 import com.sun.source.tree.SwitchExpressionTree;
@@ -476,9 +474,9 @@ public final class IfChainToSwitch extends BugChecker implements IfTreeMatcher {
         && cases.stream().noneMatch(CaseIr::hasCaseNull);
   }
 
-  /// Determines whether the given case IR has a "guarded" pattern. As defined in the JLS,
-  /// "unguarded" means that either there is no guard or the guard is the boolean literal `true`,
-  /// and "guarded" is the logical negation of "unguarded".
+  /// Determines whether the given case IR has a "guarded" pattern. As defined in JLS 21 §14.11.1,
+  /// "unguarded" means that either there is no guard or the guard is a constant expression with
+  /// value `true`, and "guarded" is the logical negation of "unguarded".
   private static boolean isGuarded(CaseIr caseIr) {
     // Not a pattern
     if (caseIr.instanceOfOptional().isEmpty()) {
@@ -489,12 +487,8 @@ public final class IfChainToSwitch extends BugChecker implements IfTreeMatcher {
       return false;
     }
 
-    // Guard is present and is `true`
-    ExpressionTree guard = stripParentheses(caseIr.guardOptional().get());
-    return !(isBooleanLiteral(guard)
-        && guard instanceof LiteralTree literalTree
-        && literalTree.getValue() instanceof Boolean b
-        && b);
+    // Guard is present and is a constant expression with value `true`
+    return !Objects.equals(constValue(caseIr.guardOptional().get(), Boolean.class), true);
   }
 
   /// Analyzes the supplied case IRs for a switch statement for issues related default/unconditional
@@ -1054,11 +1048,9 @@ public final class IfChainToSwitch extends BugChecker implements IfTreeMatcher {
               CaseIr oldLastCase = cases.get(currentCasesSize);
               ExpressionTree rightOperandNoParentheses =
                   ASTHelpers.stripParentheses(binaryTree.getRightOperand());
-              // A guard cannot just be `false` (not valid Java)
-              if (isBooleanLiteral(rightOperandNoParentheses)
-                  && rightOperandNoParentheses instanceof LiteralTree literalTree
-                  && literalTree.getValue() instanceof Boolean b
-                  && !b) {
+              // A guard cannot be a constant expression with value `false` (not valid Java;
+              // see JLS 21 §14.11.1).
+              if (Objects.equals(constValue(rightOperandNoParentheses, Boolean.class), false)) {
                 return Optional.empty();
               }
               // A guard cannot reference a local variable that is not final nor effectively final;
@@ -1096,10 +1088,6 @@ public final class IfChainToSwitch extends BugChecker implements IfTreeMatcher {
 
     // Predicate not a supported style
     return Optional.empty();
-  }
-
-  private static boolean isBooleanLiteral(ExpressionTree tree) {
-    return tree.getKind() == Kind.BOOLEAN_LITERAL;
   }
 
   /// Validates whether the `binaryTree` represents a series of conditional-ORs that can be
@@ -1427,37 +1415,31 @@ public final class IfChainToSwitch extends BugChecker implements IfTreeMatcher {
       return Optional.empty();
     }
 
+    Type switchExpressionType = getType(subject.orElse(testExpression));
+    if (switchExpressionType == null) {
+      return Optional.empty();
+    }
+
     // Using a non-null case constant requires the switch subject to be a type in
     // ALLOWED_SWITCH_CASE_CONSTANT_TYPES
-    if (subject.isPresent()) {
-      Type switchExpressionType = getType(subject.get());
-      if (switchExpressionType != null) {
-        boolean switchSubjectTypeWorksWithConstants =
-            ALLOWED_SWITCH_CASE_CONSTANT_TYPES.stream()
-                .map(state::getTypeFromString)
-                .filter(Objects::nonNull)
-                .anyMatch(t -> types.isSameType(switchExpressionType, t));
-        boolean validConstantSubject =
-            compileTimeConstant.getKind() == Kind.NULL_LITERAL
-                || switchSubjectTypeWorksWithConstants;
-        if (!validConstantSubject) {
-          return Optional.empty();
-        }
-      }
+    boolean switchSubjectTypeWorksWithConstants =
+        ALLOWED_SWITCH_CASE_CONSTANT_TYPES.stream()
+            .map(state::getTypeFromString)
+            .filter(Objects::nonNull)
+            .anyMatch(t -> types.isSameType(switchExpressionType, t));
+    boolean validConstantSubject =
+        compileTimeConstant.getKind() == Kind.NULL_LITERAL || switchSubjectTypeWorksWithConstants;
+    if (!validConstantSubject) {
+      return Optional.empty();
     }
 
     // The variable being switched on must also be one of the following types; this is
     // an outer bound (relaxed in preview features, which this checker does not yet support)
-    if (subject.isPresent()) {
-      var switchExpressionType = getType(subject.get());
-      boolean validSwitchExpressionType =
-          switchExpressionType != null // Should never be null
-              && (switchExpressionType.isReference()
-                  || ALLOWED_SWITCH_SUBJECT_NON_REFERENCE_TYPES.contains(
-                      switchExpressionType.getKind()));
-      if (!validSwitchExpressionType) {
-        return Optional.empty();
-      }
+    boolean validSwitchExpressionType =
+        switchExpressionType.isReference()
+            || ALLOWED_SWITCH_SUBJECT_NON_REFERENCE_TYPES.contains(switchExpressionType.getKind());
+    if (!validSwitchExpressionType) {
+      return Optional.empty();
     }
 
     boolean addDefault = hasElse && !hasElseIf;
