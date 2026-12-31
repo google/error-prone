@@ -226,26 +226,12 @@ public abstract class Template<M extends TemplateMatch> implements Serializable 
       List<Type> actualTypes) {
     try {
       ImmutableList<UTypeVar> freeTypeVars = freeTypeVars(unifier);
-      var unused =
+      List<Type> instantiations =
           infer(
-              warner,
-              inliner,
-              inliner.<Type>inlineList(freeTypeVars),
-              expectedTypes,
-              inliner.symtab().voidType,
-              actualTypes);
-
-      for (UTypeVar var : freeTypeVars) {
-        Type instantiationForVar =
-            infer(
-                warner,
-                inliner,
-                inliner.<Type>inlineList(freeTypeVars),
-                expectedTypes,
-                var.inline(inliner),
-                actualTypes);
+              warner, inliner, inliner.<Type>inlineList(freeTypeVars), expectedTypes, actualTypes);
+      for (int i = 0; i < freeTypeVars.size(); i++) {
         unifier.putBinding(
-            var.key(), TypeWithExpression.create(instantiationForVar.getReturnType()));
+            freeTypeVars.get(i).key(), TypeWithExpression.create(instantiations.get(i)));
       }
 
       if (!checkBounds(unifier, inliner, warner)) {
@@ -278,7 +264,7 @@ public abstract class Template<M extends TemplateMatch> implements Serializable 
       if (!types.isSubtypeUnchecked(unifier.getBinding(typeVar.key()).type(), bounds, warner)) {
         logger.log(
             FINE,
-            String.format("%s is not a subtype of %s", inliner.getBinding(typeVar.key()), bounds));
+            String.format("%s is not a subtype of %s", unifier.getBinding(typeVar.key()), bounds));
         return false;
       }
     }
@@ -583,22 +569,27 @@ public abstract class Template<M extends TemplateMatch> implements Serializable 
     }
   }
 
-  /// Returns the inferred method type of the template based on the given actual argument types.
+  /// Returns the instantiations of the given type variables, inferred from the given actual
+  /// argument types.
+  ///
+  /// All type variables are inferred at once, as separate inferences may yield types that are
+  /// mutually inconsistent, e.g. because each captures the same wildcard anew.
   ///
   /// @throws InferException if no instances of the specified type variables would allow the
   ///   `actualArgTypes` to match the `expectedArgTypes`
-  private Type infer(
+  private List<Type> infer(
       Warner warner,
       Inliner inliner,
       List<Type> freeTypeVariables,
       List<Type> expectedArgTypes,
-      Type returnType,
       List<Type> actualArgTypes)
       throws InferException {
     Symtab symtab = inliner.symtab();
 
+    // The type variables are declared as thrown types solely to have javac instantiate them.
     Type methodType =
-        new Type.MethodType(expectedArgTypes, returnType, List.<Type>nil(), symtab.methodClass);
+        new Type.MethodType(
+            expectedArgTypes, symtab.voidType, freeTypeVariables, symtab.methodClass);
     if (!freeTypeVariables.isEmpty()) {
       methodType = new ForAll(freeTypeVariables, methodType);
     }
@@ -643,7 +634,7 @@ public abstract class Template<M extends TemplateMatch> implements Serializable 
       if (!diagnostics.isEmpty()) {
         throw new InferException(diagnostics);
       }
-      return result;
+      return result.getThrownTypes();
     } finally {
       Log.instance(inliner.getContext()).popDiagnosticHandler(handler);
     }
