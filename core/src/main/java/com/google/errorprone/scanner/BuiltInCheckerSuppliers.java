@@ -94,6 +94,7 @@ import com.google.errorprone.bugpatterns.ComparableAndComparator;
 import com.google.errorprone.bugpatterns.ComparableType;
 import com.google.errorprone.bugpatterns.CompareToZero;
 import com.google.errorprone.bugpatterns.ComparingThisWithNull;
+import com.google.errorprone.bugpatterns.ComparatorCombinators;
 import com.google.errorprone.bugpatterns.ComparisonContractViolated;
 import com.google.errorprone.bugpatterns.ComparisonOutOfRange;
 import com.google.errorprone.bugpatterns.CompileTimeConstantChecker;
@@ -1253,6 +1254,7 @@ public final class BuiltInCheckerSuppliers {
           ClassName.class,
           ClassNamedLikeTypeParameter.class,
           ClasspathShadowing.class,
+          ComparatorCombinators.class,
           ComparisonContractViolated.class,
           ConstantField.class,
           ConstantPatternCompile.class,
