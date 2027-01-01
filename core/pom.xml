@@ -264,6 +264,13 @@
       <scope>test</scope>
     </dependency>
     <dependency>
+      <!-- MIT -->
+      <groupId>org.projectlombok</groupId>
+      <artifactId>lombok</artifactId>
+      <version>1.18.48</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
       <!-- Apache 2.0 -->
       <groupId>com.google.auto.factory</groupId>
       <artifactId>auto-factory</artifactId>
