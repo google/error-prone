@@ -446,6 +446,45 @@ public final class FieldCanBeLocalTest {
   }
 
   @Test
+  public void staticQualifiedWithClassName_refactoringRemovesQualifier() {
+    refactoringTestHelper
+        .addInputLines(
+            "Test.java",
+            """
+            class Test {
+              private static int a;
+
+              static int foo() {
+                Test.a = 1;
+                return Test.a;
+              }
+
+              static int bar() {
+                Test.a = 2;
+                return Test.a;
+              }
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            class Test {
+
+              static int foo() {
+                int a = 1;
+                return a;
+              }
+
+              static int bar() {
+                int a = 2;
+                return a;
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
   public void assignmentToFieldOfSameName_isRemoved() {
     refactoringTestHelper
         .addInputLines(
