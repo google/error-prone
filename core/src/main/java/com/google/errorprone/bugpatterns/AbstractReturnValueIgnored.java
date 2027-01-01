@@ -70,6 +70,7 @@ import com.google.errorprone.matchers.Description;
 import com.google.errorprone.matchers.Matcher;
 import com.google.errorprone.matchers.UnusedReturnValueMatcher;
 import com.google.errorprone.util.SourceVersion;
+import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.ExpressionStatementTree;
 import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.LambdaExpressionTree;
@@ -81,9 +82,13 @@ import com.sun.source.tree.MethodTree;
 import com.sun.source.tree.NewClassTree;
 import com.sun.source.tree.ReturnTree;
 import com.sun.source.tree.Tree;
+import com.sun.source.tree.VariableTree;
+import com.sun.source.util.TreeScanner;
+import com.sun.tools.javac.code.Flags;
 import com.sun.tools.javac.code.Symbol;
 import com.sun.tools.javac.code.Symbol.MethodSymbol;
 import com.sun.tools.javac.code.Symbol.TypeVariableSymbol;
+import com.sun.tools.javac.code.Symbol.VarSymbol;
 import com.sun.tools.javac.code.Type;
 import com.sun.tools.javac.code.TypeTag;
 import java.lang.reflect.InvocationHandler;
@@ -95,6 +100,7 @@ import java.util.Queue;
 import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
+import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.Name;
 import javax.lang.model.type.TypeKind;
 
@@ -211,6 +217,31 @@ public abstract class AbstractReturnValueIgnored extends BugChecker
     return true;
   }
 
+  /// Returns true if the current call site cannot assign to `symbol`: it is a `final` local
+  /// variable or parameter, or a local variable declared outside the lambda or class that contains
+  /// the call.
+  private static boolean isLocalCapturedOrFinal(Symbol symbol, VisitorState state) {
+    if (symbol.getKind() == ElementKind.FIELD || !(symbol instanceof VarSymbol)) {
+      return false;
+    }
+    if ((symbol.flags() & Flags.FINAL) != 0) {
+      return true;
+    }
+    Tree enclosing = state.findEnclosing(LambdaExpressionTree.class, ClassTree.class);
+    if (enclosing == null) {
+      return false;
+    }
+    boolean[] declaredInside = {false};
+    new TreeScanner<Void, Void>() {
+      @Override
+      public Void visitVariable(VariableTree tree, Void unused) {
+        declaredInside[0] |= symbol.equals(getSymbol(tree));
+        return super.visitVariable(tree, null);
+      }
+    }.scan(enclosing, null);
+    return !declaredInside[0];
+  }
+
   /// Fixes the error by assigning the result of the call to the receiver reference, or deleting the
   /// method call. Subclasses may override if they prefer a different description.
   protected Description describeReturnValueIgnored(
@@ -320,6 +351,7 @@ public abstract class AbstractReturnValueIgnored extends BugChecker
     if (identifierExpr != null
         && symbol != null
         && !symbol.name.contentEquals("this")
+        && !isLocalCapturedOrFinal(symbol, state)
         && resultType != null
         && state.getTypes().isAssignable(resultType, identifierType)) {
       fixes.put(

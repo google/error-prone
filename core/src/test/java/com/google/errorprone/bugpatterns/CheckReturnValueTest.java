@@ -1223,6 +1223,119 @@ class Test {
   }
 
   @Test
+  public void refactoringDoesNotAssignToLocalCapturedByLambda() {
+    refactoringHelper
+        .addInputLines(
+            "Foo.java",
+            """
+            @com.google.errorprone.annotations.CheckReturnValue
+            interface Foo {
+              Foo get();
+            }
+            """)
+        .expectUnchanged()
+        .addInputLines(
+            "Test.java",
+            """
+            import java.util.List;
+
+            class Test {
+              void f(Foo foo) {
+                var variable = foo;
+                List.of(1).forEach(unused -> variable.get());
+                List.of(1).forEach(unused -> foo.get());
+              }
+            }
+            """)
+        .expectUnchanged()
+        .doTest();
+  }
+
+  @Test
+  public void refactoringDoesNotAssignToFinalLocalOrParameter() {
+    refactoringHelper
+        .addInputLines(
+            "Foo.java",
+            """
+            @com.google.errorprone.annotations.CheckReturnValue
+            interface Foo {
+              Foo get();
+            }
+            """)
+        .expectUnchanged()
+        .addInputLines(
+            "Test.java",
+            """
+            class Test {
+              void f(final Foo foo) {
+                final Foo local = foo;
+                local.get();
+                foo.get();
+              }
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            class Test {
+              void f(final Foo foo) {
+                final Foo local = foo;
+                var _ = local.get();
+                var _ = foo.get();
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void refactoringDoesNotAssignToLocalCapturedByAnonymousClass() {
+    refactoringHelper
+        .addInputLines(
+            "Foo.java",
+            """
+            @com.google.errorprone.annotations.CheckReturnValue
+            interface Foo {
+              Foo get();
+            }
+            """)
+        .expectUnchanged()
+        .addInputLines(
+            "Test.java",
+            """
+            class Test {
+              void f(Foo foo) {
+                var variable = foo;
+                new Runnable() {
+                  @Override
+                  public void run() {
+                    variable.get();
+                    foo.get();
+                  }
+                };
+              }
+            }
+            """)
+        .addOutputLines(
+            "Test.java",
+            """
+            class Test {
+              void f(Foo foo) {
+                var variable = foo;
+                new Runnable() {
+                  @Override
+                  public void run() {
+                    var _ = variable.get();
+                    var _ = foo.get();
+                  }
+                };
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
   public void refactoringAssignsToOriginalBasedOnSubstitutedTypes() {
     refactoringHelper
         .addInputLines(
