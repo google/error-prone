@@ -102,6 +102,26 @@ public class DeadExceptionTest {
   }
 
   @Test
+  public void ruleCase() {
+    compilationHelper
+        .addSourceLines(
+            "Test.java",
+            """
+            class Test {
+              void f(int x) {
+                switch (x) {
+                  case 1 -> System.err.println("one");
+                  default ->
+                      // BUG: Diagnostic contains: throw new UnsupportedOperationException
+                      new UnsupportedOperationException("unsupported: " + x);
+                }
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
   public void negativeCase() {
     compilationHelper
         .addSourceLines(
