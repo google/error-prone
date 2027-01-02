@@ -326,6 +326,43 @@ public final class UnnecessaryQualifierTest {
   }
 
   @Test
+  public void junit5TestAndLifecycleParameters() {
+    helper
+        .addSourceLines(
+            "org/junit/jupiter/api/BeforeEach.java",
+            """
+            package org.junit.jupiter.api;
+
+            public @interface BeforeEach {}
+            """)
+        .addSourceLines(
+            "org/junit/jupiter/api/Test.java",
+            """
+            package org.junit.jupiter.api;
+
+            public @interface Test {}
+            """)
+        .addSourceLines(
+            "JupiterTest.java",
+            """
+            class JupiterTest {
+              @org.junit.jupiter.api.BeforeEach
+              void setUp(@Qual int x) {}
+
+              @org.junit.jupiter.api.Test
+              void test(@Qual int x) {}
+
+              @interface BeforeEach {}
+
+              @BeforeEach
+              // BUG: Diagnostic contains: Qualifier annotation @Qual has no effect here
+              void helper(@Qual int x) {}
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
   public void jukitoTestRunner_noFinding() {
     helper
         .addSourceLines(

@@ -33,6 +33,7 @@ import static com.google.errorprone.matchers.InjectMatchers.DAGGER_PROVIDES_ANNO
 import static com.google.errorprone.matchers.InjectMatchers.DAGGER_SUBCOMPONENT_BUILDER_ANNOTATION;
 import static com.google.errorprone.matchers.InjectMatchers.GUICE_BINDING_ANNOTATION;
 import static com.google.errorprone.matchers.InjectMatchers.JAVAX_QUALIFIER_ANNOTATION;
+import static com.google.errorprone.matchers.JUnitMatchers.JUNIT5_TEST_OR_LIFECYCLE_METHOD;
 import static com.google.errorprone.matchers.JUnitMatchers.TEST_CASE;
 import static com.google.errorprone.matchers.JUnitMatchers.isJUnit4TestRunnerOfType;
 import static com.google.errorprone.matchers.Matchers.annotations;
@@ -141,6 +142,10 @@ public final class UnnecessaryQualifier extends BugChecker
         }
         if (SUPERTYPES_DENOTING_INJECTION_POINTS.stream()
             .anyMatch(st -> isSubtype(methodSymbol.owner.type, st, state))) {
+          return NO_MATCH;
+        }
+        // A JUnit Jupiter ParameterResolver can use qualifiers to select an argument.
+        if (JUNIT5_TEST_OR_LIFECYCLE_METHOD.matches(method, state)) {
           return NO_MATCH;
         }
         var enclosingClass = state.findEnclosing(ClassTree.class);
