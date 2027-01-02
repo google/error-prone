@@ -385,11 +385,15 @@ public abstract class AbstractMustBeClosedChecker extends BugChecker {
     if (!(path.getParentPath().getLeaf() instanceof BlockTree block)) {
       return false;
     }
-    int idx = block.getStatements().indexOf(path.getLeaf());
-    if (idx == -1 || idx == block.getStatements().size() - 1) {
-      return false;
-    }
-    StatementTree next = block.getStatements().get(idx + 1);
+    // Declarations without initializers cannot throw before the try block is entered.
+    StatementTree next =
+        block.getStatements().stream()
+            .dropWhile(statement -> statement != path.getLeaf())
+            .skip(1)
+            .dropWhile(
+                statement -> statement instanceof VariableTree v && v.getInitializer() == null)
+            .findFirst()
+            .orElse(null);
     if (!(next instanceof TryTree tryTree) || tryTree.getFinallyBlock() == null) {
       return false;
     }

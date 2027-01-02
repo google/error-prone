@@ -851,6 +851,48 @@ class MustBeClosedCheckerPositiveCases {
   }
 
   @Test
+  public void closedInFinallyAfterDeclarations() {
+    compilationHelper
+        .addSourceLines(
+            "Test.java",
+            """
+            import com.google.errorprone.annotations.MustBeClosed;
+            import java.io.IOException;
+            import java.io.InputStream;
+
+            abstract class Test {
+              @MustBeClosed
+              abstract InputStream open();
+
+              int read() throws IOException {
+                InputStream in = open();
+                int first;
+                int second;
+                try {
+                  first = in.read();
+                  second = in.read();
+                } finally {
+                  in.close();
+                }
+                return first + second;
+              }
+
+              int readBeforeTry() throws IOException {
+                // BUG: Diagnostic contains:
+                InputStream in = open();
+                int first = in.read();
+                try {
+                  return first + in.read();
+                } finally {
+                  in.close();
+                }
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
   public void exceptionTesting() {
     compilationHelper
         .addSourceLines(
